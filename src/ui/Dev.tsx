@@ -1,0 +1,59 @@
+import { useEffect } from 'react';
+import { useThree } from '@react-three/fiber';
+import { Leva } from 'leva';
+import { Perf } from 'r3f-perf';
+
+const IS_DEV = import.meta.env.DEV;
+
+/** Leva tuning panel. Renders outside <Canvas>. */
+export function Dev() {
+  return <Leva collapsed hidden={!IS_DEV} />;
+}
+
+/**
+ * Draw calls / triangles / GPU memory. Stays on screen for the rest of the
+ * project — the budget in TECHNICAL.md is a ceiling, and an unwatched ceiling
+ * gets breached. Renders inside <Canvas>.
+ */
+export function DevPerf() {
+  return (
+    <>
+      <DevBudget />
+      {IS_DEV && <Perf position="top-left" />}
+    </>
+  );
+}
+
+/**
+ * Exposes `window.__budget()` in dev — draw calls, triangles, programs.
+ *
+ * The r3f-perf overlay is the human-facing version; this one exists so the
+ * numbers can be read programmatically during a budget audit. It renders one
+ * frame on demand and reads `renderer.info` rather than sampling the frame
+ * loop, so it answers immediately.
+ */
+function DevBudget() {
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  const camera = useThree((s) => s.camera);
+
+  useEffect(() => {
+    if (!IS_DEV) return;
+    Object.assign(window, {
+      __budget: () => {
+        gl.info.reset();
+        gl.render(scene, camera);
+        const { render, memory, programs } = gl.info;
+        return {
+          drawCalls: render.calls,
+          triangles: render.triangles,
+          geometries: memory.geometries,
+          textures: memory.textures,
+          programs: programs?.length ?? 0,
+        };
+      },
+    });
+  }, [gl, scene, camera]);
+
+  return null;
+}

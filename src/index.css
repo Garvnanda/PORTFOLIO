@@ -1,0 +1,15 @@
+/* The canvas is the whole page. No scroll, no margins, no page chrome. */
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #15181c;
+}
+
+canvas {
+  display: block;
+  /* Cockpit is never a text surface — stop drag-selection on the canvas. */
+  touch-action: none;
+}
