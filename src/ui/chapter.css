@@ -1,0 +1,118 @@
+/* The flight display. Phosphor-on-black, because that is what an MFD is. */
+.fms {
+  box-sizing: border-box;
+  width: 520px;
+  height: 380px;
+  padding: 18px 20px;
+  overflow: hidden;
+  background: #060a0d;
+  border: 1px solid #1d2a31;
+  color: #7de3c3;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  user-select: none;
+}
+
+.fms--open {
+  display: flex;
+  flex-direction: column;
+  user-select: text;
+}
+
+.fms__head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #1d2a31;
+}
+
+.fms__code {
+  color: #ffb020;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.fms__title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+.fms__body {
+  flex: 1;
+  padding-top: 10px;
+  overflow-y: auto;
+}
+
+.fms__text {
+  margin: 0 0 10px;
+  color: #a8c4bd;
+}
+
+.fms__project {
+  margin: 0 0 14px;
+  padding-left: 10px;
+  border-left: 2px solid #ffb020;
+}
+
+.fms__projectName {
+  margin: 0;
+  font-size: 13px;
+  color: #7de3c3;
+}
+
+.fms__role {
+  margin: 0 0 4px;
+  color: #ffb020;
+  font-size: 11px;
+  text-transform: uppercase;
+}
+
+.fms__imageSlot {
+  display: grid;
+  place-items: center;
+  height: 90px;
+  margin: 0 0 12px;
+  border: 1px dashed #24343c;
+  color: #35505a;
+  font-size: 11px;
+}
+
+.fms__foot {
+  padding-top: 8px;
+  border-top: 1px solid #1d2a31;
+  color: #ffb020;
+  font-size: 11px;
+  text-align: right;
+}
+
+.fms__standby {
+  display: grid;
+  place-content: center;
+  height: 100%;
+  text-align: center;
+}
+
+.fms__score {
+  font-size: 56px;
+  font-weight: 700;
+  line-height: 1;
+  color: #7de3c3;
+}
+
+.fms__verdict {
+  margin-top: 6px;
+  color: #ffb020;
+  letter-spacing: 0.14em;
+}
+
+.fms__detail {
+  margin-top: 4px;
+  color: #4d6b73;
+  font-size: 11px;
+}

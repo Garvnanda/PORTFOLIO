@@ -30,8 +30,17 @@ export const RUNWAY: Runway = {
   halfWidth: 22.5, // m — a 45m runway, wide-body standard
 };
 
-/** Where a rewind puts you: far enough out to set up, close enough to not be a commute. */
-export const REWIND_DISTANCE = 5000; // m from threshold
+/**
+ * Where `R` puts you: on final, close enough that a retry costs seconds rather
+ * than a commute. There is no fail state, so this gets pressed a lot.
+ */
+export const REWIND_DISTANCE = 2000; // m from threshold
+
+/** The first approach starts further out, to leave room to get a feel for it. */
+export const START_DISTANCE = 5000; // m from threshold
+
+/** How far out guidance begins. Beyond this the corridor is not yet narrowing. */
+export const APPROACH_LENGTH = 6000; // m
 
 /** 3° glideslope, the real-world standard. */
 export const GLIDESLOPE = (3 * Math.PI) / 180; // rad

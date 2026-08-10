@@ -3,7 +3,7 @@
 Derived from `IMPLEMENTATION.md`. Update after every meaningful change.
 A phase is done only when its exit criterion passes.
 
-**Current phase:** Phase 1 complete. Phase 2 — Vertical slice is next.
+**Current phase:** Phase 2 built, awaiting the stranger test. Phase 3 after that.
 
 ---
 
@@ -117,22 +117,77 @@ near a ceiling — the budget only starts mattering at Phase 3.
 
 ## Phase 2 — Vertical slice
 
-- [ ] `sim/corridor.ts` — invisible approach cone
-- [ ] `scene/Chevrons.tsx` — instanced guidance markers, static positions, colour changes with corridor state
-- [ ] TARGET marker showing next altitude
-- [ ] `sim/grading.ts` — score, bands, ATC verdict lines
-- [ ] Context action system + `SPACE — X` prompt in the HUD
-- [ ] Gear up/down state and animation hook
-- [ ] `R` rewind to 2km from threshold
-- [ ] `store/useGame.ts` phase machine: boot → briefing → flying → landed → chapter
-- [ ] `content/chapters.ts` with four PLACEHOLDER chapters
-- [ ] `ui/Chapter.tsx` on the FMS via `<Html transform occlude>`
-- [ ] GSAP camera tween into and out of the reading view
-- [ ] Minimal HUD: speed, altitude, vertical speed
+- [x] `sim/corridor.ts` — invisible approach cone
+- [x] `scene/Chevrons.tsx` — instanced guidance markers, static positions, colour changes with corridor state
+- [x] TARGET marker showing next altitude
+- [x] `sim/grading.ts` — score, bands, ATC verdict lines
+- [x] Context action system + `SPACE — X` prompt in the HUD
+- [x] Gear up/down state and animation hook
+- [x] `R` rewind to 2km from threshold
+- [x] `store/useGame.ts` phase machine: briefing → flying → landed → chapter
+      (`boot` arrives with `ui/Boot.tsx` in Phase 4)
+- [x] `content/chapters.ts` with four PLACEHOLDER chapters
+- [x] `ui/Chapter.tsx` on the FMS via `<Html transform occlude>`
+- [x] GSAP camera tween into and out of the reading view
+- [x] Minimal HUD: speed, altitude, vertical speed
 
 **Exit:** a stranger flies the approach, lands, and reads a placeholder chapter with
 no instructions. Full loop, no art.
-- [ ] Exit criterion passed
+- [ ] Exit criterion passed — the loop was driven end to end in the browser and
+      every stage works. Whether a *stranger* can do it without instructions
+      still needs an actual stranger.
+
+49 tests across `flightModel`, `loop`, `presets`, `corridor`, `grading`, `context`.
+Measured in browser: **7 draw calls, 310 triangles, 82-96fps**.
+
+### Fixed during browser verification
+
+Five bugs that only showed up on screen — none of them catchable by a unit test:
+
+1. **The briefing never placed the camera.** `applyTransforms` sat inside the
+   `phase !== 'briefing'` guard, so before START the camera was at the renderer's
+   default origin, at ground level, facing backwards.
+2. **The chevron ladder spans the aircraft's start point**, so the nearest gates
+   were metres from the eye and filled the screen with green walls. Gates outside
+   a 350m-4500m window ahead are now scaled to nothing, fading in rather than
+   popping.
+3. **`<Html distanceFactor>` sizes DOM independently of the mesh it is anchored
+   to**, rendering the chapter as a black slab several times the panel's width.
+   Replaced with an explicit scale, calibrated by measurement — drei's transform
+   mode applies its own pixel-to-world ratio (~32) on top of `scale`.
+   **Recheck `DREI_TRANSFORM_RATIO` in `Fms.tsx` if drei is upgraded.**
+4. **The TARGET marker was invisible for the entire approach.** A `ringGeometry`
+   faces +Z, the approach comes from -Z, and the default `FrontSide` material
+   culled it. Now `DoubleSide`.
+5. **The perf overlay sat exactly on top of the HUD readout.** Moved to
+   bottom-left.
+
+Also: the HUD now fades out during the chapter — instruments have no business in
+the reading view.
+
+### Known, not yet addressed
+
+- Chevrons rewrite their instance matrices every frame (24 writes plus a buffer
+  upload). Cost is visible but small: CPU went from ~2.7ms to ~4.3ms. Fine at 7
+  draw calls; revisit if Phase 3 leaves no headroom.
+- The reading view inherits the panel's tilt, so the horizon sits skewed behind
+  the chapter. Reads as deliberate for now; worth a look once there is a cockpit.
+
+### Deviations from the docs, for the record
+
+- **The corridor is asymmetric.** TECHNICAL.md's cone is symmetric about the
+  glideslope, which makes the "too low" correction unreachable: the vertical
+  slack (30-430m) is wider than the glideslope's own height (0-314m) at every
+  distance, so nothing catches an undershoot. Below-slope slack is now
+  proportional to the slope height. A unit test covers the case that failed.
+- **`GEAR UP` is gated on climbing.** TECHNICAL.md offers it on altitude alone,
+  so descending through 800m the prompt asks for gear down and then instantly
+  asks to raise it again.
+- **`REWIND_DISTANCE` is 2km** per IMPLEMENTATION.md, but the *first* approach
+  starts at 5km (`START_DISTANCE`) to leave room to settle in.
+- Camera ownership during the chapter tween is tracked by a flag in
+  `ChapterCamera.tsx`, not by the phase — the journey back to the seat outlives
+  the `chapter` phase, and without it CameraRig fights the tween.
 
 ---
 
@@ -251,3 +306,8 @@ and mobile build both work.
 - 2026-08-11 — Owner flew it: feel confirmed. Sliders replaced with two
   low/med/high presets in `sim/presets.ts`; constants deliberately not
   hard-coded. Phase 1 closed. 23 tests pass.
+- 2026-08-11 — Phase 2 built: corridor, grading, context action, phase machine,
+  chevrons, TARGET marker, HUD, FMS chapters, GSAP reading view. 49 tests pass.
+  Corridor bug found and fixed by test: undershoot was uncatchable.
+- 2026-08-11 — Full loop driven end to end in the browser. Five rendering bugs
+  found and fixed (see Phase 2 notes). 7 draw calls, 310 triangles, 82-96fps.

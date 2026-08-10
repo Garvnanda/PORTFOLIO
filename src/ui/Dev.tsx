@@ -19,7 +19,8 @@ export function DevPerf() {
   return (
     <>
       <DevBudget />
-      {IS_DEV && <Perf position="top-left" />}
+      {/* Bottom-left: the HUD readout owns the top-left corner. */}
+      {IS_DEV && <Perf position="bottom-left" />}
     </>
   );
 }

@@ -1,4 +1,4 @@
-import { GLIDESLOPE, REWIND_DISTANCE, RUNWAY } from './runway';
+import { GLIDESLOPE, RUNWAY, START_DISTANCE } from './runway';
 
 export interface Vec3 {
   x: number;
@@ -34,6 +34,18 @@ export interface Flight {
   onGround: boolean;
   /** Set for exactly one step on touchdown, so the renderer can react once. */
   justTouched: boolean;
+
+  gearDown: boolean;
+  /** 0 = up, 1 = down. Damped, so Phase 3 can drive a model straight off it. */
+  gearPos: number;
+
+  // Written by corridor.ts every step, read by the guidance meshes. Derived
+  // values live here rather than being recomputed per frame in the renderer.
+  distToThreshold: number; // m, negative once past the threshold
+  latError: number; // m, +right of centreline in world terms (+X)
+  gsError: number; // m, + above the glideslope
+  /** 0 = dead centre, 1 = at the corridor edge, >1 = being pushed back. */
+  corridorDev: number;
 }
 
 /** Cruise-ish entry speed. Sits mid-range so the player has authority both ways. */
@@ -59,6 +71,12 @@ function createFlight(): Flight {
     inThrottle: 0,
     onGround: false,
     justTouched: false,
+    gearDown: false,
+    gearPos: 0,
+    distToThreshold: 0,
+    latError: 0,
+    gsError: 0,
+    corridorDev: 0,
   };
 }
 
@@ -67,7 +85,7 @@ function createFlight(): Flight {
  * glideslope. Mutates in place — no allocation, so this is safe to call from
  * anywhere including mid-frame.
  */
-export function resetFlight(f: Flight, dist = REWIND_DISTANCE): void {
+export function resetFlight(f: Flight, dist = START_DISTANCE): void {
   f.pos.x = RUNWAY.x;
   f.pos.y = RUNWAY.elevation + dist * Math.tan(GLIDESLOPE);
   f.pos.z = RUNWAY.z - dist;
@@ -92,4 +110,13 @@ export function resetFlight(f: Flight, dist = REWIND_DISTANCE): void {
 
   f.onGround = false;
   f.justTouched = false;
+
+  // Gear starts down: a rewind puts you on final, where it belongs.
+  f.gearDown = true;
+  f.gearPos = 1;
+
+  f.distToThreshold = dist;
+  f.latError = 0;
+  f.gsError = 0;
+  f.corridorDev = 0;
 }

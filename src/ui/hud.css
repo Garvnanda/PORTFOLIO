@@ -1,0 +1,91 @@
+/* Overlay only. Never intercepts a click — the canvas is underneath all of it. */
+.hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  color: #cfe6df;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  letter-spacing: 0.08em;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 60%);
+}
+
+/* Fades with the camera tween, so the instruments leave as the panel arrives. */
+.hud--stowed {
+  opacity: 0;
+}
+
+.hud {
+  transition: opacity 500ms ease;
+}
+
+.hud__strip {
+  display: flex;
+  gap: 28px;
+  margin: 0;
+  padding: 18px 22px;
+}
+
+.hud__item {
+  min-width: 74px;
+}
+
+.hud__item dt {
+  color: #8aa3a0;
+  font-size: 10px;
+}
+
+.hud__item dd {
+  margin: 0;
+  font-size: 22px;
+  /* Tabular figures stop the readout jittering as digits change width. */
+  font-variant-numeric: tabular-nums;
+}
+
+.hud__radio {
+  position: absolute;
+  top: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 6px 14px;
+  background: rgb(6 10 13 / 55%);
+  border-left: 2px solid #ffb020;
+  color: #ffd79a;
+  font-size: 13px;
+}
+
+.hud__prompt {
+  position: absolute;
+  bottom: 48px;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  font-size: 14px;
+  color: #ffffff;
+}
+
+.hud__prompt kbd {
+  padding: 2px 8px;
+  margin-right: 8px;
+  background: rgb(255 255 255 / 12%);
+  border: 1px solid rgb(255 255 255 / 35%);
+  border-radius: 3px;
+  font: inherit;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hud__prompt {
+    animation: hud-fade 240ms ease-out;
+  }
+}
+
+@keyframes hud-fade {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}

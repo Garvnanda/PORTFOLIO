@@ -29,6 +29,9 @@ const BRAKE_K = 0.35; // 1/s
 /** Throttle lever travel — 2.5s lock to lock, slow enough to feel mechanical. */
 const THROTTLE_TRAVEL = 0.4; // 1/s
 
+/** Gear travel rate. Hydraulics are slow and the sound of them is the point. */
+const GEAR_K = 1.2; // 1/s
+
 /**
  * Frame-rate independent easing. `k` is a rate in 1/s: the value closes
  * (1 - 1/e) ≈ 63% of the remaining gap every 1/k seconds, regardless of dt.
@@ -56,6 +59,10 @@ export function stepFlight(f: Flight, dt: number): void {
   f.prevPitch = f.pitch;
   f.prevRoll = f.roll;
   f.prevHeading = f.heading;
+
+  // Gear travel. Nothing reads this yet — Phase 3 binds a model to it, Phase 6
+  // hangs the thunk off it. Roughly 4s lock to lock, like real hydraulics.
+  f.gearPos = damp(f.gearPos, f.gearDown ? 1 : 0, GEAR_K, dt);
 
   const T = TUNING;
 
