@@ -3,7 +3,7 @@
 Derived from `IMPLEMENTATION.md`. Update after every meaningful change.
 A phase is done only when its exit criterion passes.
 
-**Current phase:** Phase 0 — Scaffold (built, awaiting owner's 60fps confirmation)
+**Current phase:** Phase 1 — Feel (built, awaiting the owner's two days of tuning)
 
 ---
 
@@ -41,20 +41,46 @@ A phase is done only when its exit criterion passes.
 
 ## Phase 1 — Feel
 
-- [ ] `sim/state.ts` — the mutable `flight` object
-- [ ] `sim/flightModel.ts` — `stepFlight`, `damp`, `TUNING`
-- [ ] `sim/loop.ts` — fixed timestep accumulator with delta clamping
-- [ ] `sim/input.ts` — W/S, A/D, Shift/Ctrl, blur handler
-- [ ] Flat ground plane, white runway box, plain gradient sky
-- [ ] `CameraRig` at seat position with damping, roll lean, FOV response
-- [ ] Ground contact detection logging `fpm` and `centreline` to console
-- [ ] `leva` sliders bound to all seven tuning constants
-- [ ] Render interpolation using the returned alpha
-- [ ] Two full days of flying it and moving sliders
+- [x] `sim/state.ts` — the mutable `flight` object
+- [x] `sim/flightModel.ts` — `stepFlight`, `damp`, `TUNING`
+- [x] `sim/loop.ts` — fixed timestep accumulator with delta clamping
+- [x] `sim/input.ts` — W/S, A/D, Shift/Ctrl, blur handler
+- [x] Flat ground plane, white runway box, plain gradient sky
+- [x] `CameraRig` at seat position with damping, roll lean, FOV response
+- [x] Ground contact detection logging `fpm` and `centreline` to console
+- [x] `leva` sliders bound to all seven tuning constants
+- [x] Render interpolation using the returned alpha
+- [ ] **Two full days of flying it and moving sliders — owner's, not the agent's**
 
 **Exit:** fly a descent, hold it steady without fighting, land on the rectangle.
 Feels good with zero art. Constants hard-coded, panel still available.
-- [ ] Exit criterion passed
+- [ ] Exit criterion passed — code is in place and 18 unit tests cover the model,
+      but "feels good" is not a thing an agent can sign off. Fly it.
+
+Also added: `sim/runway.ts` (runway geometry and the axis convention every other
+sim module depends on), `sim/ground.ts` (touchdown detection), 18 vitest tests
+across `flightModel` and `loop`.
+
+Measured: **3 draw calls, 4 triangles, 2 shaders**, 109fps windowed. Nothing is
+near a ceiling — the budget only starts mattering at Phase 3.
+
+### Deviations from the docs, for the record
+
+- **`TURN_GAIN` sign flipped.** TECHNICAL.md has `f.heading += f.roll * TURN_GAIN`.
+  With its own integration (`pos.x += sin(heading)`) a positive heading moves
+  toward +X, and in a right-handed world facing +Z the pilot's right is -X — so
+  as written, banking right turns left. Changed to `-=`. Two unit tests pin the
+  direction so it cannot silently flip back.
+- **`PITCH_RATE` / `ROLL_RATE` are now actually used.** TECHNICAL.md lists them
+  among the seven but `stepFlight` ignores them in favour of hardcoded damping
+  rates of 3.0 and 4.0. They are now the damping rate divided by the attitude
+  limit, which makes the documented unit ("rad/s at full input") true.
+- **Camera inherits full bank, not 0.15 of it.** TECHNICAL.md's `-flight.roll * 0.15`
+  leaves the horizon nearly level in a 34° turn. Exposed as `ROLL_VIEW_GAIN` in
+  `CameraRig.tsx`, currently 1.0. Revisit once there is a cockpit frame in Phase 3.
+- **`R` rewind landed early** (it is a Phase 2 line item). Phase 1 is two days of
+  repeated approaches and is impractical without a reset. Nothing else from
+  Phase 2 came with it.
 
 ---
 
@@ -186,3 +212,7 @@ and mobile build both work.
 - 2026-08-10 — Phase 0 built: Vite scaffold, deps installed, folder structure,
   grey canvas with grid, `r3f-perf` overlay, `leva` panel, boundary check script.
   `npm run lint`, `npm run check` and `npm run build` all pass.
+- 2026-08-10 — Phase 1 built: full sim layer (`state`, `flightModel`, `loop`,
+  `input`, `ground`, `runway`), `CameraRig` with alpha interpolation, grey-box
+  world, leva sliders on all seven constants. 18 tests pass. 3 draw calls.
+  Awaiting the owner's tuning pass before Phase 2 starts.
