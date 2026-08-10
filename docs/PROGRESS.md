@@ -3,7 +3,7 @@
 Derived from `IMPLEMENTATION.md`. Update after every meaningful change.
 A phase is done only when its exit criterion passes.
 
-**Current phase:** Phase 1 — Feel (built, awaiting the owner's two days of tuning)
+**Current phase:** Phase 1 complete. Phase 2 — Vertical slice is next.
 
 ---
 
@@ -48,18 +48,49 @@ A phase is done only when its exit criterion passes.
 - [x] Flat ground plane, white runway box, plain gradient sky
 - [x] `CameraRig` at seat position with damping, roll lean, FOV response
 - [x] Ground contact detection logging `fpm` and `centreline` to console
-- [x] `leva` sliders bound to all seven tuning constants
+- [x] ~~`leva` sliders bound to all seven tuning constants~~ — superseded, see below
 - [x] Render interpolation using the returned alpha
-- [ ] **Two full days of flying it and moving sliders — owner's, not the agent's**
+- [x] ~~Two full days of flying it and moving sliders~~ — superseded, see below
 
 **Exit:** fly a descent, hold it steady without fighting, land on the rectangle.
 Feels good with zero art. Constants hard-coded, panel still available.
-- [ ] Exit criterion passed — code is in place and 18 unit tests cover the model,
-      but "feels good" is not a thing an agent can sign off. Fly it.
+- [x] Exit criterion passed — owner flew it and confirmed it feels good.
 
 Also added: `sim/runway.ts` (runway geometry and the axis convention every other
-sim module depends on), `sim/ground.ts` (touchdown detection), 18 vitest tests
-across `flightModel` and `loop`.
+sim module depends on), `sim/ground.ts` (touchdown detection), `sim/presets.ts`
+(player-facing flight settings), 23 vitest tests.
+
+### Decision: the constants are a player setting, not a tuning target
+
+**Owner's call, 2026-08-11.** IMPLEMENTATION.md's Phase 1 assumes the seven
+constants get tuned once and hard-coded ("hard-code the winning values and delete
+the panel"). They are not being hard-coded, because how twitchy the controls
+should be and how fast the approach runs are *preferences* — they differ per
+player, and one person's tuned values are wrong for everyone else.
+
+Instead: sensible defaults ship, and the player adjusts two settings.
+
+| Setting | Drives | Options |
+|---|---|---|
+| sensitivity | `PITCH_RATE`, `ROLL_RATE`, `TURN_GAIN` | low / medium / high |
+| speed | `MIN_SPEED`, `MAX_SPEED` | low / medium / high |
+
+Speed bands: low 40–70, medium 55–90, high 90–150 m/s. High sits well past a
+real airliner's approach speed on purpose — the owner flew it and 70–115 still
+read as slow, because a grey box gives the eye nothing to measure against.
+Worth re-checking once Phase 3 puts real terrain outside the window.
+
+Three named options, never a slider and never a raw number — a visitor cannot
+form an opinion about `CLIMB_GAIN` before they have flown, and being asked to is
+how a portfolio loses someone in the first ten seconds.
+
+`CLIMB_GAIN` and `THROTTLE_K` stay fixed. They set the aircraft's character
+rather than the player's comfort.
+
+Values live in `sim/presets.ts`; medium is the default and matches the constants
+declared in `flightModel.ts` (a test enforces that, so they cannot drift apart).
+**Phase 6 owes this the real settings UI on the overhead panel, plus persistence.**
+Until then only the dev panel switches between them.
 
 Measured: **3 draw calls, 4 triangles, 2 shaders**, 109fps windowed. Nothing is
 near a ceiling — the budget only starts mattering at Phase 3.
@@ -169,6 +200,8 @@ and mobile build both work.
 - [ ] Mouse look inside the cockpit with clamps and auto-recentre
 - [ ] Local logbook: flights, best score per airport, stamps
 - [ ] Overhead panel settings: quality override, HUD toggle, subtitles
+- [ ] Overhead panel: flight sensitivity and speed (low/med/high), persisted —
+      presets already exist in `sim/presets.ts`, this is the UI and the storage
 - [ ] Weather selectable before an approach
 - [ ] Easter eggs (owner's choice)
 
@@ -215,4 +248,6 @@ and mobile build both work.
 - 2026-08-10 — Phase 1 built: full sim layer (`state`, `flightModel`, `loop`,
   `input`, `ground`, `runway`), `CameraRig` with alpha interpolation, grey-box
   world, leva sliders on all seven constants. 18 tests pass. 3 draw calls.
-  Awaiting the owner's tuning pass before Phase 2 starts.
+- 2026-08-11 — Owner flew it: feel confirmed. Sliders replaced with two
+  low/med/high presets in `sim/presets.ts`; constants deliberately not
+  hard-coded. Phase 1 closed. 23 tests pass.

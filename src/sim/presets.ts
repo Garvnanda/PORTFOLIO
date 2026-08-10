@@ -60,7 +60,10 @@ interface Speed {
 export const SPEED_PRESETS: Record<PresetLevel, Speed> = {
   low: { MIN_SPEED: 40, MAX_SPEED: 70 },
   medium: { MIN_SPEED: 55, MAX_SPEED: 90 },
-  high: { MIN_SPEED: 70, MAX_SPEED: 115 },
+  // High is deliberately past what an airliner does on approach (~70 m/s). A
+  // grey box gives the eye almost nothing to measure speed against, so honest
+  // numbers read as slow; this is the arcade setting and it should feel like it.
+  high: { MIN_SPEED: 90, MAX_SPEED: 150 },
 };
 
 /** Mutates TUNING in place — safe to call at any time, including mid-flight. */

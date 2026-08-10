@@ -23,13 +23,13 @@ export function TuningPanel() {
   useControls('flight', {
     sensitivity: {
       value: DEFAULT_SENSITIVITY,
-      options: PRESET_LEVELS as unknown as PresetLevel[],
+      options: PRESET_LEVELS,
       hint: 'how eagerly the aircraft answers the controls',
       onChange: (v: PresetLevel) => applySensitivity(v),
     },
     speed: {
       value: DEFAULT_SPEED,
-      options: PRESET_LEVELS as unknown as PresetLevel[],
+      options: PRESET_LEVELS,
       hint: 'how fast the approach runs',
       onChange: (v: PresetLevel) => applySpeed(v),
     },
