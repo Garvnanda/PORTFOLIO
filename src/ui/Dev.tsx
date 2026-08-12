@@ -2,11 +2,19 @@ import { useEffect } from 'react';
 import { useThree } from '@react-three/fiber';
 import { Leva } from 'leva';
 import { Perf } from 'r3f-perf';
+import { initColdRun } from './coldRun';
 
 const IS_DEV = import.meta.env.DEV;
 
 /** Leva tuning panel. Renders outside <Canvas>. */
 export function Dev() {
+  // Discoverability counters for the Phase 2 exit criterion. Listener only, so
+  // it costs nothing until `window.__coldRun()` is called.
+  useEffect(() => {
+    if (!IS_DEV) return;
+    return initColdRun();
+  }, []);
+
   return <Leva collapsed hidden={!IS_DEV} />;
 }
 

@@ -62,8 +62,19 @@ Everything working end to end, still ugly.
 - [ ] GSAP camera tween into and out of the reading view
 - [ ] Minimal HUD: speed, altitude, vertical speed
 
-**Exit:** a stranger can be handed the keyboard with no instructions, fly the
-approach, land, and read a placeholder chapter. Full loop, no art.
+**Exit:** the full loop runs end to end, and a cold run reads clean on the three
+discoverability counters in `ui/coldRun.ts` (`window.__coldRun()`):
+
+| Counter | Passes at |
+|---|---|
+| `msToFirstInput` | < 8000 — the briefing prompt is doing its job |
+| `rewinds / touchdowns` | ≤ 1.0 — the first approach is reachable without a retry |
+| `strayKeys` | short list, no repeats — the interface is not inviting guesses |
+
+**The stranger test moves to Phase 4**, not because it doesn't matter but because
+it can't be run here. It needs a URL to share, and Phase 4 is where the URL
+exists. A ship checkpoint nobody outside the project has ever tried is not a
+ship checkpoint.
 
 ---
 
@@ -102,9 +113,12 @@ From the end of this phase, the site could go live at any moment.
 - [ ] Mobile detection → separate on-rails build (look around, auto-flight)
 - [ ] Deploy to Vercel/Netlify with immutable asset headers
 - [ ] Adaptive quality tiering from first-3s frame time
+- [ ] **The stranger test** (moved from Phase 2) — three people who have never
+      seen it get the URL and no instructions. They fly, land, read a chapter.
 
 **Exit:** deployed at a real URL. Boot completes in under 20s. Zero hitches after boot.
-Skip page and mobile build both work. **This is the anti-abandonment checkpoint.**
+Skip page and mobile build both work. Three strangers completed the loop unaided.
+**This is the anti-abandonment checkpoint.**
 
 ---
 

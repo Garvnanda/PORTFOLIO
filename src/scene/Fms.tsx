@@ -2,6 +2,7 @@ import { forwardRef } from 'react';
 import { Html } from '@react-three/drei';
 import type { Mesh } from 'three';
 import { Chapter } from '../ui/Chapter';
+import { PANEL_CENTRE, PANEL_RAKE } from './cockpitParts';
 
 /**
  * The flight display the chapters render on.
@@ -33,10 +34,25 @@ const DOM_H = 380;
 const DREI_TRANSFORM_RATIO = 32;
 const DOM_SCALE = (PANEL_W / DOM_W) * DREI_TRANSFORM_RATIO;
 
+/**
+ * The centre display slot on the main panel.
+ *
+ * Derived from the panel's own pose rather than typed in, so retuning the
+ * cockpit's rake cannot leave the chapter display floating off the panel it is
+ * supposed to be mounted in. `SLOT_Y` is the offset within the panel face;
+ * `PROUD` is how far the glass stands in front of it.
+ */
+const SLOT_Y = -0.06; // m, below the panel's centre, under the engine display
+const PROUD = 0.052; // m, clear of the panel face — matches the other displays
+
 /** Position relative to the pilot's eye, which is the rig's origin. */
-export const FMS_ANCHOR: [number, number, number] = [0.24, -0.24, -0.68];
-/** Tilted back toward the pilot, as a panel below the glareshield would be. */
-export const FMS_TILT: [number, number, number] = [-0.5, -0.22, 0];
+export const FMS_ANCHOR: [number, number, number] = [
+  PANEL_CENTRE[0],
+  PANEL_CENTRE[1] + SLOT_Y * Math.cos(PANEL_RAKE) - PROUD * Math.sin(PANEL_RAKE),
+  PANEL_CENTRE[2] + SLOT_Y * Math.sin(PANEL_RAKE) + PROUD * Math.cos(PANEL_RAKE),
+];
+/** Matches the panel's rake — it is mounted in the panel, not floating near it. */
+export const FMS_TILT: [number, number, number] = [PANEL_RAKE, 0, 0];
 
 export const Fms = forwardRef<Mesh>(function Fms(_props, ref) {
   return (

@@ -12,6 +12,12 @@ dist
 dist-ssr
 *.local
 
+# Reference footage and session transcripts. Hundreds of MB of video does not
+# belong in git history — it is reference material, not source.
+videos/
+*.mp4
+portfolio chat.txt
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

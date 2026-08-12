@@ -4,6 +4,7 @@ import type { Mesh } from 'three';
 import { CameraRig } from './scene/CameraRig';
 import { ChapterCamera } from './scene/ChapterCamera';
 import { Chevrons } from './scene/Chevrons';
+import { Cockpit } from './scene/Cockpit';
 import { Fms } from './scene/Fms';
 import { TargetMarker } from './scene/TargetMarker';
 import { World } from './scene/World';
@@ -42,6 +43,7 @@ export default function App() {
         <Chevrons />
         <TargetMarker />
         <CameraRig>
+          <Cockpit />
           <Fms ref={fms} />
         </CameraRig>
         <ChapterCamera panel={fms} />

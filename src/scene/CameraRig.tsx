@@ -13,6 +13,7 @@ import { applyDefaults } from '../sim/presets';
 import { REWIND_DISTANCE, RUNWAY } from '../sim/runway';
 import { flight, resetFlight } from '../sim/state';
 import { useGame } from '../store/useGame';
+import { recordTouchdown } from '../ui/coldRun';
 
 /** Eye height above the aircraft reference point. Phase 3 pins this to the seat. */
 const EYE_HEIGHT = 2.5; // m
@@ -24,6 +25,22 @@ const EYE_HEIGHT = 2.5; // m
  * cockpit frame in Phase 3 to reference against.
  */
 const ROLL_VIEW_GAIN = 1.0;
+
+/**
+ * How far the pilot's gaze sits below the aircraft's own pitch axis.
+ *
+ * Pilots do not stare at the horizon — they look over the glareshield and down
+ * across the panel, and every cockpit-view sim frames it that way. Without this
+ * the panel and yoke fall off the bottom of the viewport and the only fix is to
+ * build a cockpit at the wrong scale to compensate. Measured off the owner's
+ * reference footage, where the horizon sits at 34% of frame height rather than
+ * the 50% a level camera would put it at.
+ *
+ * NOTE: this is a *feel* constant, not just a framing one. It changes where the
+ * runway sits during the approach. Applied to the camera only — the rig keeps
+ * the airframe's true attitude, so the cockpit stays bolted to the aircraft.
+ */
+const VIEW_PITCH = 12 * (Math.PI / 180); // rad, downward
 
 /** FOV opens up with speed. The cheapest possible sense of acceleration. */
 const FOV_BASE = 62; // deg
@@ -94,6 +111,7 @@ export function CameraRig({ children }: { children?: ReactNode }) {
     applyTransforms(camera, rig.current, alpha, cameraOwnership.tweening);
 
     if (flight.justTouched) {
+      if (import.meta.env.DEV) recordTouchdown();
       const result = grade(flight, RUNWAY);
       game.setGrade(result);
       game.setRadio(result.verdict);
@@ -148,5 +166,5 @@ function applyTransforms(
   if (chapterOwnsCamera) return;
 
   camera.position.set(x, y + EYE_HEIGHT, z);
-  camera.rotation.set(pitch, heading + Math.PI, -roll * ROLL_VIEW_GAIN);
+  camera.rotation.set(pitch - VIEW_PITCH, heading + Math.PI, -roll * ROLL_VIEW_GAIN);
 }

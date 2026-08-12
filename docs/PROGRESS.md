@@ -3,7 +3,7 @@
 Derived from `IMPLEMENTATION.md`. Update after every meaningful change.
 A phase is done only when its exit criterion passes.
 
-**Current phase:** Phase 2 built, awaiting the stranger test. Phase 3 after that.
+**Current phase:** Phase 3 — cockpit shell built, awaiting visual verification.
 
 ---
 
@@ -131,11 +131,28 @@ near a ceiling — the budget only starts mattering at Phase 3.
 - [x] GSAP camera tween into and out of the reading view
 - [x] Minimal HUD: speed, altitude, vertical speed
 
-**Exit:** a stranger flies the approach, lands, and reads a placeholder chapter with
-no instructions. Full loop, no art.
-- [ ] Exit criterion passed — the loop was driven end to end in the browser and
-      every stage works. Whether a *stranger* can do it without instructions
-      still needs an actual stranger.
+- [x] `ui/coldRun.ts` — discoverability counters for the revised exit criterion
+
+**Exit:** full loop runs end to end, and a cold run reads clean on the three
+counters in `window.__coldRun()`. See `IMPLEMENTATION.md` for the thresholds.
+- [ ] Exit criterion passed — awaiting one cold run by the owner
+
+### Decision: the stranger test moves to Phase 4
+
+**Owner's call, 2026-08-11.** Phase 2's original exit was "a stranger flies it with
+no instructions". Correct instinct, wrong phase: there is no way to run it on a
+localhost build, and an exit criterion that cannot be run is one that gets waved
+through. It is now split.
+
+The measurable half stays here as `ui/coldRun.ts` — time to first input, rewinds
+per touchdown, and keys pressed that the sim does not use. Dev-only, one keydown
+listener, read via `window.__coldRun()`. It measures whether the *interface*
+explains itself; it cannot measure whether anyone enjoyed it.
+
+The stranger half is now a Phase 4 line item, where the site is deployed and
+sharing it costs one message. Phase 4 is the anti-abandonment ship checkpoint, so
+"three people who have never seen it completed the loop" belongs in its exit
+criterion rather than Phase 2's.
 
 49 tests across `flightModel`, `loop`, `presets`, `corridor`, `grading`, `context`.
 Measured in browser: **7 draw calls, 310 triangles, 82-96fps**.
@@ -193,7 +210,12 @@ the reading view.
 
 ## Phase 3 — Art direction
 
-- [ ] Cockpit interior model sourced, decimated, Draco+KTX2 processed
+- [x] Cockpit shell — **built in code, not sourced.** See the decision below.
+      `scene/cockpitParts.ts` (~110 boxes as data) + `scene/Cockpit.tsx` (merges
+      by material at mount). 9 draw calls, ~1400 triangles, 0 bytes downloaded.
+      Verified on screen against the owner's reference footage.
+- [ ] Cockpit materials — CC0 textures from Poly Haven / ambientCG
+- [ ] ~~Cockpit interior model sourced, decimated, Draco+KTX2 processed~~ — n/a
 - [ ] Lightmaps baked in Blender for cockpit and terrain
 - [ ] Modular terrain kit built (~6 building shapes, chunks, trees, runway pieces)
 - [ ] All repeated geometry converted to `InstancedMesh`
@@ -206,6 +228,69 @@ the reading view.
 
 **Exit:** airport 1 looks genuinely good; ≤100 draw calls, ≤150k triangles, locked 60fps.
 - [ ] Exit criterion passed
+
+### Decision: no purchased assets, cockpit written in code
+
+**Owner's call, 2026-08-11.** `TECHNICAL.md` calls the cockpit "the only asset
+worth real money". The owner is not spending money on this project, so the
+question became what free routes exist. Researched and rejected:
+
+| Route | Why not |
+|---|---|
+| Free Sketchfab / CGTrader cockpits | Free tier is spaceships and fighters; airliner flight decks are paid |
+| FlightGear / FGAddon | Real 737 decks, free — but GPLv2+, which would make the whole portfolio copyleft |
+| X-Plane / MSFS freeware | Almost never actually licensed for reuse; usually no license at all |
+| AI text-to-3D (Meshy, Tripo) | Hard-surface interiors are their worst case — non-planar, wrong scale |
+| Museum scans | Public domain but scan topology, not game-ready |
+
+What survived: **CC0 texture libraries** (Poly Haven, ambientCG, Kenney,
+Quaternius, KayKit, Poly Pizza) — and the observation that a flight deck is
+boxes. Flat panels, square bezels, extruded frame members. The reference footage
+the owner supplied confirms it: nothing in a 737 flight deck needs a modeller.
+
+So the geometry is written as data in `cockpitParts.ts` and merged by material
+at mount. This costs 5 draw calls and 408 triangles against ceilings of 100 and
+150k, adds nothing to the 40MB download budget, and skips the Draco/KTX2/gltfjsx
+pipeline entirely. Retuning the panel rake is editing one constant rather than a
+round trip through Blender.
+
+The trade-off, stated honestly: this will not reach the fine surface detail of a
+good paid model — screw heads, panel scuffs, placard text. Textures recover some
+of it. The rest is genuinely given up.
+
+### What the first pass got wrong, and how it was found
+
+Proportions were verified by screenshotting the running app and measuring it
+against the reference frames. Five errors, none of which a unit test or a type
+checker could have caught:
+
+1. **The flight deck was built symmetric about the eye.** It is symmetric about
+   the *aircraft centreline*, and the pilot sits in the left seat — `CX` metres
+   to the left of it. This is why the view ahead is one large windscreen with
+   the centre post off to the right, not two panes flanking your nose. Every
+   other proportion was wrong downstream of this one.
+2. **A sign error in the panel-plane transform.** The `proud` offset used
+   `+sin/−cos` where the rotation matrix calls for `−sin/+cos`, so every display
+   was pushed 5cm *behind* the panel it was mounted in. The panel rendered as a
+   featureless slab. The same error was in `FMS_ANCHOR`.
+3. **The glareshield's rear segment masked the top 60% of every display.** Found
+   by computing the sight line from the eye past its lower edge, not by looking.
+4. **The MCP was mounted on top of the hood**, which buries it inside the hood's
+   own box. It belongs on the aft face, the steep slope looking back at the pilots.
+5. **The panel was raked at 17° below the eye line when it should be ~32°** —
+   17° is what a panel looks like to somebody standing up in the flight deck.
+
+### Known ceiling
+
+This is a flight deck built from ~110 untextured boxes. It now matches the
+reference's *structure and proportions* — horizon at 34% of frame height,
+glareshield at 47%, centre post at 70%, displays at 81%, all within a couple of
+percent of the reference. It does not match its *surfaces*: no panel wear, no
+placard text, no screw heads, no specular falloff across the glareshield.
+
+That gap closes with materials, not geometry, and materials are the next task.
+Anyone expecting a commercial simulator's flight deck from untextured primitives
+should recalibrate now rather than after the texture pass.
 
 ---
 
@@ -222,9 +307,10 @@ the reading view.
 - [ ] Mobile detection → separate on-rails build (look around, auto-flight)
 - [ ] Deploy to Vercel/Netlify with immutable asset headers
 - [ ] Adaptive quality tiering from first-3s frame time
+- [ ] Stranger test — three unaided first-timers complete the loop (moved from Phase 2)
 
 **Exit:** deployed at a real URL. Boot under 20s. Zero hitches after boot. Skip page
-and mobile build both work.
+and mobile build both work. Three strangers completed the loop unaided.
 - [ ] Exit criterion passed
 
 ---
@@ -311,3 +397,18 @@ and mobile build both work.
   Corridor bug found and fixed by test: undershoot was uncatchable.
 - 2026-08-11 — Full loop driven end to end in the browser. Five rendering bugs
   found and fixed (see Phase 2 notes). 7 draw calls, 310 triangles, 82-96fps.
+- 2026-08-11 — Phase 2 exit criterion revised: measurable discoverability
+  counters here (`ui/coldRun.ts`), stranger test moved to Phase 4.
+- 2026-08-11 — Phase 3 art direction decided: cockpit geometry built in code
+  from primitives, surfaced with CC0 textures. No purchased assets. Owner is
+  supplying a screen recording as the visual reference.
+- 2026-08-11 — Cockpit shell built from the owner's reference footage, then
+  corrected across eight screenshot passes against the reference frames. ~110
+  boxes, 9 draw calls, ~1400 triangles. Hemisphere + two directional lights, no
+  shadow casters. Displays carry unlit PFD/ND content. `FMS_ANCHOR` derives from
+  the panel pose so the chapter display cannot drift off the panel.
+- 2026-08-11 — `VIEW_PITCH` added to `CameraRig`: the camera looks 12° below the
+  airframe's pitch axis. **This is a feel change, not just framing** — it moves
+  the horizon to 34% of frame height and changes where the runway sits on the
+  approach. Without it the panel and yoke fall off the bottom of the viewport.
+  Owner has not yet flown an approach with it.

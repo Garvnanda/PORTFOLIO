@@ -4,7 +4,7 @@ import type { Flight } from './state';
  * Five keys, no chords. W/S pitch, A/D roll, Shift/Ctrl throttle, Space
  * contextual (Phase 2), R rewind.
  */
-const SIM_KEYS = new Set([
+export const SIM_KEYS = new Set([
   'KeyW', 'KeyS', 'KeyA', 'KeyD',
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
   'ShiftLeft', 'ControlLeft',
