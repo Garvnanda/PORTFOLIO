@@ -18,6 +18,10 @@ videos/
 *.mp4
 portfolio chat.txt
 
+# Unprocessed model downloads. The raw Sketchfab archive is large and is not
+# what ships — the decimated .glb in public/ is. Keep the source out of history.
+assets-src/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

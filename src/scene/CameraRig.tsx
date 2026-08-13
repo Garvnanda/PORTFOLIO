@@ -39,8 +39,14 @@ const ROLL_VIEW_GAIN = 1.0;
  * NOTE: this is a *feel* constant, not just a framing one. It changes where the
  * runway sits during the approach. Applied to the camera only — the rig keeps
  * the airframe's true attitude, so the cockpit stays bolted to the aircraft.
+ *
+ * PARKED 2026-08-12 at 0. It exists only to frame the glareshield and panel,
+ * and the code-built cockpit is commented out of App.tsx while the owner
+ * evaluates the Sketchfab embed. With no cockpit to frame it just aims the view
+ * at the ground and changes an approach feel the owner already signed off in
+ * Phase 1. Restore to 12 alongside the cockpit.
  */
-const VIEW_PITCH = 12 * (Math.PI / 180); // rad, downward
+const VIEW_PITCH = 0; // rad, downward — was (12 * Math.PI) / 180
 
 /** FOV opens up with speed. The cheapest possible sense of acceleration. */
 const FOV_BASE = 62; // deg

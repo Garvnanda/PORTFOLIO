@@ -3,7 +3,8 @@
 Derived from `IMPLEMENTATION.md`. Update after every meaningful change.
 A phase is done only when its exit criterion passes.
 
-**Current phase:** Phase 3 — cockpit shell built, awaiting visual verification.
+**Current phase:** Phase 3 — code-built cockpit parked, Sketchfab embed under
+evaluation. See "Decision: cockpit parked" below.
 
 ---
 
@@ -292,6 +293,168 @@ That gap closes with materials, not geometry, and materials are the next task.
 Anyone expecting a commercial simulator's flight deck from untextured primitives
 should recalibrate now rather than after the texture pass.
 
+### Result: the Sketchfab embed failed, and why
+
+**2026-08-13.** Measured in the running app, then removed. It failed on two
+counts, the second worse than the first:
+
+- **Framerate**: median 48fps, p95 24fps, worst frame 69ms — with our own scene
+  at 6 draw calls and 308 triangles, i.e. *emptier* than before the embed went
+  in. Sketchfab runs its own render loop at full viewport with PBR, shadows and
+  an environment, and we control none of it.
+- **Occlusion**: Sketchfab's scene ships its own green ground plane, and the
+  model includes the aircraft's wing. Together they cover the lower half of the
+  view — exactly where the runway sits on final. Even at 120fps you could not
+  land.
+
+Neither was fixable from our side; that is simply what an iframe is. Removed.
+
+### Survey: most Sketchfab "cockpits" are exterior aircraft
+
+107 downloadable candidates were checked **by thumbnail, not triangle count**.
+Only six turned out to be cockpits you can sit in; everything else was an
+exterior aircraft model, an untextured blob, or a ragged photogrammetry scan.
+Two recommendations made on triangle count alone were both wrong.
+
+| Model | Triangles | Verdict |
+|---|---|---|
+| Spitfire with cockpit V3 | 17,040 | Exterior aircraft, cockpit is a stub |
+| Boeing CH-47 Chinook | 15,386 | Exterior helicopter |
+| WWII Soviet Plane (with interior) | 39,672 | Exterior; "interior" is a pilot under glass |
+| Kawasaki Ki-61 Hien | 136,180 | Exterior aircraft |
+| The Spitfire Cockpit experience | 427,641 | Real interior; owner rejected on looks |
+| Star Trek DS9 Runabout | 36,841 | Real and in-budget, but sci-fi. Runner-up |
+| **Airbus Military A400M Grizzly Flight Deck** | **334,032** | **Chosen** |
+
+**The lesson worth keeping:** on Sketchfab, "cockpit" in a title usually means
+an aircraft that has one, not a cockpit you can sit in. Always open the
+thumbnail before shortlisting on triangle count.
+
+### Decision: the A400M flight deck
+
+**Owner's call, 2026-08-13.** `Airbus Military A400M Grizzly Flight Deck` by
+NG (@XRTL), CC Attribution, downloadable, no animations,
+uid `b873e5300da24f79baa315385419d9a7`.
+
+It won on one decisive point: **it is the only candidate with glass displays.**
+The owner chose to keep chapters rendering inside the cockpit, and its PFD / ND
+/ map screens give that a home, so the `IDEA.md` mechanic survives intact rather
+than needing a kneeboard substitute. It also matches the airliner premise the
+rest of the project already assumes — runway approaches, gear prompts, ATC
+phraseology, a 3° glideslope.
+
+**Blocked on the owner:** Sketchfab downloads need an authenticated session, so
+the agent cannot fetch the file. The owner downloads it as glTF into
+`assets-src/a400m/` (gitignored). Nothing else can start until it exists.
+
+Budget tension to resolve once it lands: 334k triangles against a 150k ceiling,
+and the cockpit is on screen 100% of the time so it competes with terrain.
+Target ≤80k, reached by first deleting geometry not visible from the seat (free,
+no quality cost) before any decimation. If ≤80k can only be had by wrecking the
+panel, stop and bring the owner the trade-off.
+
+### Decision: multiple camera views — a deliberate departure from the docs
+
+**Owner's call, 2026-08-13.** The owner's reference footage is RFS (Real Flight
+Simulator) and Infinite Flight: switchable cockpit / chase / wing views with a
+visible exterior aircraft. They want the same.
+
+**This contradicts `TECHNICAL.md`**, which states: *"Never model the aircraft
+exterior. Pilot POV means it is never seen."* The 150k-triangle and 40MB budgets
+were both set on that assumption. The rule is being overridden knowingly, not
+forgotten — record it here so nobody "fixes" it back later.
+
+Scoped down from the full vision after discussion:
+
+| View | Status |
+|---|---|
+| Cockpit | Core, as before |
+| Chase / exterior | **In.** One extra asset, the biggest visual payoff |
+| Wing | **In.** Free — same exterior asset |
+| Cabin | **Deferred.** Highest cost, lowest payoff — it is rows of seats and shows nothing about flying |
+
+Only one view renders at a time, so the per-frame triangle ceiling survives with
+correct culling. **The binding constraint is the 40MB download**, not draw calls.
+
+Consequence for asset choice: cockpit and exterior must come from the *same*
+model, or the two views will visibly disagree. This rules out pairing the A400M
+flight deck with a separate airliner exterior.
+
+The owner also relaxed the aircraft type — anything that flies and lands.
+Weighting stays with **fixed-wing**: `sim/corridor.ts` and `sim/grading.ts`
+implement a 3° glideslope, a lateral runway corridor and touchdown grading. A
+jet or transport uses all of that unchanged; a helicopter descends vertically
+and would mean reworking the flight model that was signed off in Phase 1.
+
+### Rejected: Airbus A380 (full interior hd)
+
+Owner inspected it on Sketchfab: exterior good, **cockpit poor and window
+transparency broken**. Worth noting for future candidates that broken glass is
+usually a material export artifact and fixable in-engine; a poor cockpit is not.
+
+### Decision: cockpit parked, Sketchfab embed under evaluation
+
+**Owner's call, 2026-08-12.** The code-built cockpit is good enough structurally
+and not good enough visually. Rather than spend the texture pass on it, the
+owner is evaluating a Sketchfab model they prefer the look of — the
+Morane-Saulnier M.S.406 cockpit by Tom van de Wijdeven.
+
+**It cannot be loaded into the scene.** Sketchfab's API is unambiguous:
+
+```
+isDownloadable: false
+license: {}            (no reuse licence granted)
+faceCount: 10501
+```
+
+So the embed iframe is the only lawful option, and an iframe is a separate
+WebGL context: it cannot follow the aircraft's attitude, cannot share a depth
+buffer, and doubles the WebGL contexts on the page. It is in as
+`ui/SketchfabCockpit.tsx` purely so the owner can judge the look. It is not a
+candidate for shipping.
+
+Commented out, not deleted — `App.tsx` carries the restore instructions:
+
+- `<Cockpit />`, `<Fms />`, `<ChapterCamera />` and their imports
+- `const fms = useRef<Mesh>(null)`
+- `VIEW_PITCH` in `CameraRig.tsx`, set to 0 (was 12°)
+
+`scene/Cockpit.tsx`, `scene/cockpitParts.ts`, `scene/Fms.tsx` and
+`ui/Chapter.tsx` are untouched on disk. `scene/ChapterCamera.tsx` is
+deliberately still imported — `CameraRig` needs its `cameraOwnership` export.
+
+**Where chapters render is now an open question.** The M.S.406 has no flight
+display, and the FMS panel was the entire content mechanic from `IDEA.md`.
+Parked by the owner until the cockpit is settled. Nothing else in the project
+depends on the answer, so it does not block Phase 4.
+
+#### If the embed disappoints — downloadable fallbacks
+
+All CC Attribution, all `isDownloadable: true`, all inside the 150k ceiling.
+Each needs a credit line. Loading path is the `gltf-transform` → `useGLTF`
+pipeline already in `TECHNICAL.md`.
+
+| Triangles | Model |
+|---|---|
+| 10,636 | Accurate aircraft avionics pack |
+| 15,386 | Boeing CH-47 Chinook flight deck |
+| 20,339 | Russian Ka-52 Alligator |
+| 39,672 | WWII Soviet plane (with interior) |
+| 47,460 | Bat-Wing 1989 |
+
+#### For the record: the cockpit does not recur in a later phase
+
+The owner asked whether cockpit and aircraft design come back later, so it is
+worth stating plainly: they do not. Phase 3 is the only phase that touches the
+cockpit. Phase 5 is airports 2-4, and `ARCHITECTURE.md` is explicit that those
+are re-dressings — same geometry kit, different bake, palette, fog and wind.
+There is no later aircraft-design phase.
+
+Deferring cockpit art to the end of the project is therefore a deliberate
+reordering, not something the plan already allows for. It is defensible, but
+Phase 4 is the "deploy it at a real URL" checkpoint and would ship with
+whatever cockpit exists at that moment.
+
 ---
 
 ## Phase 4 — Shippable (SACRED)
@@ -407,6 +570,20 @@ and mobile build both work. Three strangers completed the loop unaided.
   boxes, 9 draw calls, ~1400 triangles. Hemisphere + two directional lights, no
   shadow casters. Displays carry unlit PFD/ND content. `FMS_ANCHOR` derives from
   the panel pose so the chapter display cannot drift off the panel.
+- 2026-08-13 — Sketchfab embed measured (48fps median / 24fps p95, and its own
+  ground plane hid the runway) and removed. `@gltf-transform/cli` added as a dev
+  dependency; `assets-src/` created and gitignored. Awaiting the owner's
+  download of `The Spitfire Cockpit experience`. Note: `npm i` rewrote
+  `package-lock.json` wholesale — a large diff, but only gltf-transform's own
+  dependencies were added and `r3f-perf`'s nested `drei@9` is intact.
+- 2026-08-13 — Spitfire rejected by the owner on looks. 107 downloadable
+  candidates surveyed by thumbnail; six were real cockpits. Owner chose the
+  Airbus A400M flight deck, the only one with glass displays — which keeps the
+  chapters-on-a-screen mechanic from `IDEA.md` intact. Awaiting the download.
+- 2026-08-12 — Code-built cockpit and FMS commented out of `App.tsx`; Sketchfab
+  M.S.406 embed added as `ui/SketchfabCockpit.tsx` for the owner to evaluate.
+  `VIEW_PITCH` back to 0. Model is not downloadable and carries no licence, so
+  the iframe is evaluation only, never shippable. 49 tests, lint and build pass.
 - 2026-08-11 — `VIEW_PITCH` added to `CameraRig`: the camera looks 12° below the
   airframe's pitch axis. **This is a feel change, not just framing** — it moves
   the horizon to 34% of frame height and changes where the runway sits on the
