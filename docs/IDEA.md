@@ -5,8 +5,13 @@
 A personal portfolio built as a browser flight simulator, played from the pilot's seat.
 
 The visitor sits in a cockpit. They fly an approach. They land. The chapter of the
-owner's life tied to that airport loads onto the flight display in front of them.
-Four airports, four chapters, one continuous experience they never leave the seat for.
+owner's life tied to that landing site loads onto the flight display in front of them.
+Four sites, four chapters, one continuous experience they never leave the seat for.
+
+**The aircraft is a helicopter and the sites are helipads** (owner's call,
+2026-08-15). The premise is unchanged — an approach, a landing, a chapter — but
+the approach ends in a hover over a pad rather than a touchdown on a runway.
+See `PROGRESS.md`, "Decision: the helicopter pivot", for why and what it cost.
 
 ## Why this instead of a normal portfolio
 
@@ -62,13 +67,13 @@ What to reject:
 
 | Decision | Rationale |
 |---|---|
-| Pilot POV, never passenger | Camera never leaves the seat. Forces every UI element to be an instrument. Also means no aircraft exterior model needed — all art budget goes into one cockpit. |
+| Pilot POV as the core view | The camera lives in the seat. Forces every UI element to be an instrument. Chase and wing views were added later (see `PROGRESS.md`) and cost nothing extra now that the aircraft is one downloaded model with an exterior. |
 | Stylized golden-hour, not photoreal | Photoreal at a 40MB budget looks like a bad PS2 game. Stylized at 40MB looks intentional and expensive. |
-| Arcade flight, invisible corridor | Full control, cannot crash. Landing quality is the variable, not landing success. |
+| Arcade flight, invisible funnel | Full control, cannot crash. Landing quality is the variable, not landing success. |
 | Landing is graded, never failed | A visitor who rage-quits leaves with a negative impression of the owner. |
-| Five keys, one context action | W/S pitch, A/D roll, Shift/Ctrl throttle, Space contextual, R rewind. Nothing else. |
+| Five keys, one context action | W/S cyclic, A/D bank, Shift/Ctrl collective, Space contextual, R rewind. Nothing else. |
 | Dry, professional ATC voice | Real radio phraseology. Restraint reads as authentic; jokes would cheapen it. |
-| Airports: mix of real and invented | Real ones ground it, invented ones let the chapters be shaped freely. |
+| Helipads: mix of real and invented | Real ones ground it, invented ones let the chapters be shaped freely. |
 | 15–20s loading screen is acceptable | Bought deliberately, to precompile shaders and fully resident assets. Zero jitter afterward is non-negotiable. |
 | No music in the cockpit | Engine, wind, and radio. Silence used deliberately. Music would fight immersion. |
 | Skip button, permanently visible | The gamble only works if there's an escape hatch to plain content. |
@@ -80,8 +85,9 @@ What to reject:
    have to carry the technical substance. The sim is the vessel, not the cargo.
 2. **Any stutter.** One hitch destroys the illusion more thoroughly than low-poly
    models ever would. Smoothness is the product.
-3. **A visitor who can't land.** Guidance must be generous and visible. The corridor
-   must be invisible but firm.
+3. **A visitor who can't land.** Guidance must be generous and visible. The
+   approach funnel must be invisible but firm. A hover is more forgiving than a
+   runway approach, which helps — but a pad is a much smaller target.
 4. **Never shipping.** The real risk. A beautiful 70%-built thing that's never live
    is worth less than an ugly one that is. Hence Phase 4 before Phase 5.
 

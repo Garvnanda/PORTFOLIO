@@ -27,21 +27,23 @@ with the same care as the sim.
 - Ends at `READY FOR DEPARTURE`
 
 ### FR2 — Flight
-- Player controls pitch, roll, and throttle only
-- Aircraft cannot crash, stall, or leave the approach corridor
-- Guidance chevrons show the glideslope; a TARGET marker shows next altitude
-- A context prompt (`SPACE — GEAR DOWN`) appears only when an action is available
-- `R` rewinds to 2km from threshold at any time
+- The aircraft is a helicopter; the landing sites are helipads
+- Player controls cyclic (pitch and bank) and collective only
+- Aircraft cannot crash, stall, or leave the approach funnel
+- Guidance chevrons show the descent path; a TARGET marker shows next altitude
+- A context prompt (`SPACE — X`) appears only when an action is available
+- `R` rewinds to 2km from the pad at any time
 - ATC lines play during the approach, dry and professional
 
 ### FR3 — Landing
-- Touchdown is graded on sink rate, centreline offset, touchdown zone, and flare
+- Touchdown is graded on sink rate, offset from the pad centre, drift, and heading
 - A score 0–100 and a one-line ATC-style verdict are shown
 - No landing outcome blocks progress
-- Aircraft decelerates; at low speed the context action becomes `OPEN CHAPTER`
+- Once the skids are down and settled, the context action becomes `OPEN CHAPTER`
 
 ### FR4 — Chapters
-- Content renders on the aircraft's flight display, in the seat, without a scene change
+- Content renders on the aircraft's flight display (the EC135's centre MFD), in the
+  seat, without a scene change
 - Clicking the display eases the camera to a straight-on reading view
 - Content is data-driven from `content/chapters.ts`
 - Supports text blocks, project blocks, images, and out-the-window personal images
@@ -59,7 +61,7 @@ with the same care as the sim.
 - Chapters open on the same display at each landing
 
 ### FR7 — Persistence (optional, Phase 6+)
-- A logbook stored locally: flights flown, best score per airport, stamps collected
+- A logbook stored locally: flights flown, best score per pad, stamps collected
 
 ## Non-functional requirements
 
@@ -86,10 +88,15 @@ data is poured in later by the owner.
 Four chapters. Organisation (chronological vs thematic) is undecided and does not
 block any engineering work.
 
+Third-party assets are a separate obligation from content: the EC135 and the pad
+are both CC-BY-4.0, so a credit line must be visible on the page wherever they
+render. It lives in `content/credits.ts`.
+
 ## Success criteria
 
-1. A stranger can land the aircraft on their first attempt without instructions.
-2. Framerate never drops below 55 during a full four-airport session.
+1. A stranger can put the helicopter on the pad on their first attempt without
+   instructions.
+2. Framerate never drops below 55 during a full four-pad session.
 3. A recruiter can reach contact details within 15 seconds of arriving.
 4. The site is live and shippable from the end of Phase 4 onward.
 5. Someone shares it without being asked to.

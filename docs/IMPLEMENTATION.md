@@ -30,7 +30,7 @@ A grey box you can fly toward a white rectangle. No textures. No art. Nothing pr
 - [ ] `sim/flightModel.ts` — `stepFlight`, `damp`, `TUNING`
 - [ ] `sim/loop.ts` — fixed timestep accumulator with delta clamping
 - [ ] `sim/input.ts` — W/S, A/D, Shift/Ctrl, blur handler
-- [ ] Flat ground plane, white runway box, plain gradient sky
+- [ ] Flat ground plane, white landing-target box, plain gradient sky
 - [ ] `CameraRig` at seat position with damping, roll lean, FOV response
 - [ ] Ground contact detection logging `fpm` and `centreline` to console
 - [ ] `leva` sliders bound to all seven tuning constants
@@ -48,14 +48,14 @@ rectangle. It *feels* good with zero art. Constants hard-coded, panel still avai
 
 Everything working end to end, still ugly.
 
-- [ ] `sim/corridor.ts` — invisible approach cone
+- [ ] `sim/corridor.ts` — invisible approach cone (becomes the pad funnel in Phase 3)
 - [ ] `scene/Chevrons.tsx` — instanced guidance markers, static positions,
       colour changes with corridor state
 - [ ] TARGET marker showing next altitude
 - [ ] `sim/grading.ts` — score, bands, ATC verdict lines
 - [ ] Context action system + `SPACE — X` prompt in the HUD
-- [ ] Gear up/down state and animation hook
-- [ ] `R` rewind to 2km from threshold
+- [ ] Gear up/down state and animation hook (removed by the helicopter pivot)
+- [ ] `R` rewind to 2km out
 - [ ] `store/useGame.ts` phase machine: boot → briefing → flying → landed → chapter
 - [ ] `content/chapters.ts` with four PLACEHOLDER chapters
 - [ ] `ui/Chapter.tsx` on the FMS via `<Html transform occlude>`
@@ -82,9 +82,27 @@ ship checkpoint.
 
 The phase where it stops looking like homework.
 
-- [ ] Cockpit interior model sourced, decimated, Draco+KTX2 processed
+**The aircraft is a helicopter and the airports are helipads** (owner's call,
+2026-08-15). Both models are in and rendering; see `PROGRESS.md`, "Decision:
+the helicopter pivot". That adds one block of work to this phase which the
+original plan never had, and it comes first because everything else in the
+project sits on top of it:
+
+- [x] Aircraft and pad sourced, processed (`scripts/build-models.mjs`), rendering
+- [x] Rotor driven from code; asset viewer at `?demo=heli`; CC-BY credits on page
+- [ ] **`sim/` rewritten from fixed-wing to rotary** — `flightModel`, `corridor`
+      → approach funnel, `grading`, `runway` → pad, `context` loses the gear
+      prompts, and the tests that go with them. See `TECHNICAL.md`
+- [ ] Re-tune the feel and re-run the Phase 1 exit criterion against it. **A
+      helicopter that flies badly is worse than an airliner that flies well** —
+      if the rotary feel cannot be made good, that is the moment to say so
+- [ ] Cockpit camera placed in the seat (`SEAT` in `scene/Helicopter.tsx`)
+- [ ] Triangles under 150k and download under 40MB — cut unseen geometry first
+- [ ] Chase and wing views + the view switcher
+- [ ] ~~Cockpit interior model sourced, decimated, Draco+KTX2 processed~~ — done
+      by the pivot above
 - [ ] Lightmaps baked in Blender for cockpit and terrain
-- [ ] Modular terrain kit built (~6 building shapes, chunks, trees, runway pieces)
+- [ ] Modular terrain kit built (~6 building shapes, chunks, trees, pad surrounds)
 - [ ] All repeated geometry converted to `InstancedMesh`
 - [ ] Texture atlases: one world, one cockpit
 - [ ] Sky: gradient or HDRI + cloud planes
@@ -93,8 +111,8 @@ The phase where it stops looking like homework.
 - [ ] DPR capped at 1.5
 - [ ] Budget audit against `TECHNICAL.md` ceilings
 
-**Exit:** airport 1 looks genuinely good, and the perf overlay reads ≤100 draw calls,
-≤150k triangles, locked 60fps.
+**Exit:** pad 1 looks genuinely good, the helicopter feels good to fly and land,
+and the perf overlay reads ≤100 draw calls, ≤150k triangles, locked 60fps.
 
 ---
 
@@ -122,17 +140,17 @@ Skip page and mobile build both work. Three strangers completed the loop unaided
 
 ---
 
-## Phase 5 — The remaining three airports
+## Phase 5 — The remaining three helipads
 
 Re-dressings, not new builds.
 
-- [ ] Airport 2: golden hour, light haze, amber palette
-- [ ] Airport 3: dusk, fog, cool blue, reduced visibility
-- [ ] Airport 4: night, crosswind, runway lighting, hardest approach
-- [ ] Wind constant per airport feeding the corridor and flight model
+- [ ] Pad 2: golden hour, light haze, amber palette
+- [ ] Pad 3: dusk, fog, cool blue, reduced visibility
+- [ ] Pad 4: night, crosswind, pad lighting, hardest approach
+- [ ] Wind constant per pad feeding the approach funnel and flight model
 - [ ] Departure board UI for selecting the next destination
-- [ ] Cruise segment that streams the next airport in the background
-- [ ] Per-airport lightmap bakes
+- [ ] Cruise segment that streams the next pad in the background
+- [ ] Per-pad lightmap bakes
 
 **Exit:** all four fly end to end in one session with no load hitch between them.
 
@@ -140,14 +158,14 @@ Re-dressings, not new builds.
 
 ## Phase 6 — Sound and polish
 
-- [ ] Engine loop with throttle-driven `rate()`
+- [ ] Rotor loop with collective-driven `rate()`
 - [ ] Wind loop with airspeed-driven volume
-- [ ] Gear thunk, flap whir, tyre squeal scaled by sink rate
-- [ ] Altitude callouts: five hundred / one hundred / minimums / retard
-- [ ] ATC lines per airport, dry and professional, radio-EQ filtered
+- [ ] Blade slap on descent, skid contact scaled by sink rate
+- [ ] Altitude callouts: five hundred / one hundred / fifty / over the pad
+- [ ] ATC lines per pad, dry and professional, radio-EQ filtered
 - [ ] Two seconds of deliberate silence at touchdown
 - [ ] Mouse look inside the cockpit with clamps and auto-recentre
-- [ ] Local logbook: flights, best score per airport, stamps
+- [ ] Local logbook: flights, best score per pad, stamps
 - [ ] Overhead panel settings: quality override, HUD toggle, subtitles
 - [ ] Weather selectable before an approach
 - [ ] Easter eggs (owner's choice — the seatbelt sign that does nothing)
@@ -176,11 +194,11 @@ Only if the owner wants it. The site must work identically without it.
 Owner's work, not the agent's.
 
 - [ ] Chapter organisation decided (chronological vs thematic)
-- [ ] Four airports named (mix of real and invented)
+- [ ] Four helipads named (mix of real and invented)
 - [ ] Real chapter copy replacing every PLACEHOLDER
 - [ ] Project blocks written
 - [ ] Personal images for the out-the-window blocks
-- [ ] ATC lines written per airport
+- [ ] ATC lines written per pad
 - [ ] Skip page content written
 
 **Exit:** no `TODO(content)` markers remain in the repo.
@@ -196,4 +214,4 @@ Owner's work, not the agent's.
 | Starting Phase 5 before Phase 4 ships | The classic route to a beautiful 70%-built thing that never launches. |
 | Draw calls creeping past 100 | Stop and merge/instance before adding anything else. |
 | Writing biography content | Not your job. `PLACEHOLDER` + `TODO(content)`. |
-| Adding a fifth airport, taxi, or ATC vectoring | Scope creep. Each is a month. |
+| Adding a fifth helipad, taxi, or ATC vectoring | Scope creep. Each is a month. |

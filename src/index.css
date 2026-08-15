@@ -13,3 +13,53 @@ canvas {
   /* Cockpit is never a text surface — stop drag-selection on the canvas. */
   touch-action: none;
 }
+
+/* CC-BY credit line. Required on the page by both model licences, so it is
+   styled to be readable and ignorable rather than hidden. */
+.credits {
+  position: fixed;
+  right: 0.75rem;
+  bottom: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  text-align: right;
+  font: 400 11px/1.5 ui-monospace, monospace;
+  color: #ffffffa0;
+  pointer-events: auto;
+}
+
+.credits a {
+  color: #ffffffd0;
+}
+
+/* Demo-only control strip. Not a product surface — the sim's HUD is. */
+.demo-bar {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  display: flex;
+  gap: 0.4rem;
+}
+
+.demo-bar button {
+  padding: 0.35rem 0.7rem;
+  border: 1px solid #ffffff40;
+  border-radius: 2px;
+  background: #0e1216c0;
+  color: #ffffffa0;
+  font: 500 11px/1 ui-monospace, monospace;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.demo-bar button[data-active='true'] {
+  border-color: #7fd0ff;
+  color: #d8f1ff;
+}
+
+.demo-readout {
+  align-self: center;
+  font: 400 11px/1 ui-monospace, monospace;
+  color: #ffffff80;
+}

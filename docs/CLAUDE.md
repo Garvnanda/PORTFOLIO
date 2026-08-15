@@ -5,7 +5,7 @@ starting each phase.
 
 ## Project
 
-A browser flight simulator portfolio, pilot POV, four airports, five keys, locked
+A browser flight simulator portfolio, pilot POV, four helipads, five keys, locked
 60fps. See `@docs/IDEA.md` for the concept and `@docs/PRD.md` for requirements.
 
 ## The three rules that matter most
@@ -36,7 +36,7 @@ with `_`.
 Flight values live in the mutable `flight` object in `sim/state.ts`. Read them with
 refs and write directly to `object3D.position` / `.rotation`.
 
-zustand is for **discrete** state only: phase, current airport, prompt text, radio
+zustand is for **discrete** state only: phase, current pad, prompt text, radio
 line, last score, quality tier. If a value changes more than a few times per session,
 it does not belong in zustand.
 
@@ -46,7 +46,7 @@ No biography, no project descriptions, no dates, no place names, no personal fac
 Use the literal string `PLACEHOLDER` and leave a `TODO(content)` comment. The owner
 fills these in during Phase 8.
 
-This applies to ATC lines, chapter titles, airport names, and anything on the skip page.
+This applies to ATC lines, chapter titles, pad names, and anything on the skip page.
 
 ## Architecture rules
 
@@ -76,7 +76,7 @@ or cut something first. Check `r3f-perf` after every visual change.
 - A physics engine (cannon, rapier, ammo). The flight model is seven constants.
 - Realtime shadows. Bake lightmaps instead.
 - SSAO, SSR, or depth of field. Bloom + LUT + vignette + grain only.
-- A fifth airport, taxi navigation, ATC vectoring, or a second aircraft type.
+- A fifth helipad, taxi navigation, ATC vectoring, or a second aircraft type.
 - A CMS, accounts, auth, or comments.
 - Chorded keyboard shortcuts. One context key, one action.
 - `localStorage`-free assumptions — the logbook uses it, but everything must work

@@ -3,8 +3,11 @@
 Derived from `IMPLEMENTATION.md`. Update after every meaningful change.
 A phase is done only when its exit criterion passes.
 
-**Current phase:** Phase 3 — code-built cockpit parked, Sketchfab embed under
-evaluation. See "Decision: cockpit parked" below.
+**Current phase:** Phase 3 — **the aircraft is now a helicopter and the airports
+are helipads.** The EC135 now rides in the real `CameraRig` at `localhost:5173`
+(not just `?demo=heli`), in a working cockpit view. `sim/` still implements the
+fixed-wing model and is the next job. See "Decision: the helicopter pivot" and
+"Fixed: fitModel broke under a rotated parent" below.
 
 ---
 
@@ -211,7 +214,25 @@ the reading view.
 
 ## Phase 3 — Art direction
 
-- [x] Cockpit shell — **built in code, not sourced.** See the decision below.
+- [x] Aircraft and landing site sourced, processed and rendering —
+      EC135 + heliport pad, see "Decision: the helicopter pivot"
+- [x] `scripts/build-models.mjs` — the raw-download → shippable `.glb` pipeline
+- [x] `scene/Helicopter.tsx`, `scene/Helipad.tsx`, `scene/fitModel.ts`
+- [x] Rotor driven from code, not from the model's baked animation
+- [x] `ui/HeliDemo.tsx` at `?demo=heli` — asset viewer, orbit + cockpit + rotor
+- [x] `content/credits.ts` + on-page credit line — both models are CC-BY-4.0
+- [x] EC135 wired into the real `CameraRig` in `App.tsx` — `localhost:5173`
+      shows the actual cockpit now, not just the demo. See "Fixed: fitModel
+      broke under a rotated parent" below.
+- [x] Cockpit camera placed in the seat — `SEAT` in `Helicopter.tsx`, tuned by
+      eye against the real rig. Still approximate (single point, no eye-relief
+      model) but genuinely inside the cabin looking at the panel, not a guess.
+- [ ] **`sim/` rewritten from fixed-wing to rotary.** The cockpit rides along
+      a fixed-wing approach for now — visually correct, physically not yet
+- [ ] Triangle and download budgets brought back under their ceilings
+- [ ] Chase and wing views + the view switcher
+- [x] ~~Cockpit shell built in code~~ — superseded by the pivot, kept on disk.
+      See the decision below.
       `scene/cockpitParts.ts` (~110 boxes as data) + `scene/Cockpit.tsx` (merges
       by material at mount). 9 draw calls, ~1400 triangles, 0 bytes downloaded.
       Verified on screen against the owner's reference footage.
@@ -229,6 +250,105 @@ the reading view.
 
 **Exit:** airport 1 looks genuinely good; ≤100 draw calls, ≤150k triangles, locked 60fps.
 - [ ] Exit criterion passed
+
+### Decision: the helicopter pivot
+
+**Owner's call, 2026-08-15.** The aircraft is a **Eurocopter EC135** and the
+four airports become **four helipads**. This supersedes every earlier cockpit
+decision in this file — the A400M, the code-built shell, the Spitfire, the
+M.S.406 embed. Those sections are kept below because the reasoning still
+applies to any future model hunt, not because any of them is still live.
+
+**How it got here.** Five fixed-wing candidates were shortlisted with real
+interiors; the owner inspected each on Sketchfab and rejected all five. The
+recurring blocker was not the models — it was that Sketchfab's viewer orbits
+from outside and usually refuses to go inside a fuselage, which made a good
+cockpit impossible to judge. Rather than keep hunting, the owner proposed
+helicopter + helipad. The assets available there are visibly better, and a pad
+replaces a 3km runway, its approach lighting, its taxiways and its terminal.
+
+| Asset | Licence | Raw | Shipped |
+|---|---|---|---|
+| `EC 135` by GRIP420 | CC-BY-4.0 | 201,260 tris, 65MB of PNG | 13.3MB `.glb` |
+| `Heliport Helipad air base helicopter` by ahmagh2e | CC-BY-4.0 | 56,678 tris, 77MB | 12.0MB `.glb` |
+
+Both are downloaded, not embedded. **There is no Sketchfab loading screen, no
+watermark and no third-party code in the page** — that was only ever a property
+of the iframe embed, which is gone. CC-BY requires the credit to appear on the
+page, so it lives in `content/credits.ts` and renders in the corner.
+
+**What was verified on screen** (`?demo=heli`, orbit view): the aircraft sits on
+the pad at the right scale, the textures survive the compression, the main rotor
+and fenestron spin, and the cockpit has a real instrument panel with a glass
+MFD — so the chapters-on-a-screen mechanic from `IDEA.md` survives the pivot.
+Measured: median 13.7ms/frame, p95 14.1ms, worst 27.6ms.
+
+**Rotor is code-driven, not the model's baked animation.** The model ships one
+animation track; it is deliberately unused. Its keyframes were read to find the
+axes (main rotor about local Z, fenestron about local X), and the blades are
+then turned in `useFrame`. Rotor speed can follow engine state that way, and
+there is no `AnimationMixer` to update. The blades are bones inside a skinned
+mesh, so the joint is rotated, not the mesh node.
+
+**What this costs — stated plainly.** `sim/` is the finished, tested,
+signed-off core of the project and most of it is fixed-wing by construction:
+
+| File | Fate |
+|---|---|
+| `flightModel.ts` | Rewritten. Pitch→VS-scaled-by-airspeed and roll→banked-turn become cyclic and collective |
+| `corridor.ts` | Replaced. A 3° glideslope narrowing onto a runway means nothing to a pad |
+| `grading.ts` | Mostly rewritten. Sink rate survives; centreline and flare do not |
+| `runway.ts` | Replaced by a pad |
+| `context.ts` | Gear prompts go — the EC135 has skids |
+| 49 tests | Most of them live in exactly those files |
+
+Phase 1's feel tuning, which the owner signed off, gets redone. This is
+replacement cost rather than added complexity — a pad approach has no stall
+speed and no lateral corridor — but it is real, and it is the price of the
+better art.
+
+**Known problems, none of them blocking the look:**
+
+- **201k triangles against a 150k ceiling**, before any terrain. Attack it by
+  deleting geometry never visible (the two rescue-crew figures alone are a
+  large share) before any decimation.
+- **25.3MB of a 40MB download budget** for two assets, with sky, terrain and
+  audio still to come. Textures are at 1024; dropping to 512 roughly quarters
+  them and is the obvious first cut.
+- **The cockpit seat is still a single tuned point**, not a modelled
+  eye-relief. Good enough to sit in and look forward; revisit once the panel
+  needs to be read precisely (e.g. instrument overlays).
+
+### Fixed: fitModel broke under a rotated parent
+
+**2026-08-15, found while wiring the EC135 into the real `CameraRig`** (the
+owner asked for the cockpit in the actual game, not just `?demo=heli` — see
+FR2/IDEA.md). The cockpit view came out looking up at the aircraft's belly
+from underneath, mirrored text and all.
+
+Root cause was in `scene/fitModel.ts`, not in `Helicopter.tsx`. It measures
+with `Box3.setFromObject`, which returns a **world-space** box, then writes the
+result straight into `object.position` — a **local** property, interpreted in
+the parent's space. Those are the same space only when the parent has no
+rotation, which is true for `?demo=heli` (a plain `<group position-y>`) and
+false for `CameraRig`'s `rig`, which carries the aircraft's heading. Every
+`Box3` measurement fitModel took was silently in the wrong frame the moment it
+sat under a rotating parent, and the corrective position it computed was
+consequently wrong in a way that doesn't fail loudly — it just points the
+model somewhere plausible-looking and wrong.
+
+Fix: carry the box back into the parent's own space (via the parent's inverse
+world matrix) before using it to set position. Confirmed against both
+`?demo=heli` (unaffected, as expected — its parent isn't rotated) and the real
+`CameraRig` (fixed). The earlier note above about `Box3` returning "bind pose"
+for a skinned mesh was chasing the wrong bug — the skeleton never leaves bind
+pose here, so `Box3` was fine; the parent-space bug was the actual cause.
+
+`SEAT` was re-measured and re-tuned after the fix (values had drifted with the
+old, wrong placement): `{ x: 0.3, y: 1.85, z: -3.15 }`. `CameraRig`'s
+`EYE_HEIGHT` now imports `SEAT.y` directly rather than carrying its own
+separate guess, so the two can't drift apart again. `VIEW_PITCH` came off its
+parked `0` to `-18°` (upward) so the panel doesn't fill the whole frame.
 
 ### Decision: no purchased assets, cockpit written in code
 
@@ -478,15 +598,15 @@ and mobile build both work. Three strangers completed the loop unaided.
 
 ---
 
-## Phase 5 — The remaining three airports
+## Phase 5 — The remaining three helipads
 
-- [ ] Airport 2: golden hour, light haze, amber palette
-- [ ] Airport 3: dusk, fog, cool blue, reduced visibility
-- [ ] Airport 4: night, crosswind, runway lighting, hardest approach
-- [ ] Wind constant per airport feeding the corridor and flight model
+- [ ] Pad 2: golden hour, light haze, amber palette
+- [ ] Pad 3: dusk, fog, cool blue, reduced visibility
+- [ ] Pad 4: night, crosswind, pad lighting, hardest approach
+- [ ] Wind constant per pad feeding the approach funnel and flight model
 - [ ] Departure board UI for selecting the next destination
-- [ ] Cruise segment that streams the next airport in the background
-- [ ] Per-airport lightmap bakes
+- [ ] Cruise segment that streams the next pad in the background
+- [ ] Per-pad lightmap bakes
 
 **Exit:** all four fly end to end in one session with no load hitch between them.
 - [ ] Exit criterion passed
@@ -531,7 +651,7 @@ and mobile build both work. Three strangers completed the loop unaided.
 ## Phase 8 — Content (owner's work, not the agent's)
 
 - [ ] Chapter organisation decided (chronological vs thematic)
-- [ ] Four airports named (mix of real and invented)
+- [ ] Four helipads named (mix of real and invented)
 - [ ] Real chapter copy replacing every PLACEHOLDER
 - [ ] Project blocks written
 - [ ] Personal images for the out-the-window blocks
@@ -545,6 +665,23 @@ and mobile build both work. Three strangers completed the loop unaided.
 
 ## Change log
 
+- 2026-08-15 — EC135 wired into the real `CameraRig` (`App.tsx`), not just
+  `?demo=heli` — the owner asked for it in the actual running site. Found and
+  fixed a real bug in the process: `fitModel.ts` measured in world space and
+  wrote the result into a local property, which only happens to be correct
+  under a non-rotating parent — silently wrong under the rig's heading
+  rotation, which is why the cockpit view was looking up at the aircraft's
+  belly. See "Fixed: fitModel broke under a rotated parent". `SEAT` re-measured
+  and re-tuned post-fix; `CameraRig.EYE_HEIGHT` now sources `SEAT.y` directly
+  instead of its own separate constant. `VIEW_PITCH` off its parked `0`, to
+  -18°. Lint/typecheck/49 tests/build all pass.
+- 2026-08-15 — **Helicopter pivot.** All five fixed-wing candidates rejected by
+  the owner; aircraft is now an EC135 and airports become helipads. Both models
+  downloaded, run through the new `scripts/build-models.mjs` pipeline
+  (sharp → webp → prune/dedup/weld → Draco) and rendering at `?demo=heli` with
+  a code-driven rotor. 13.7ms median frame. `IDEA`, `PRD`, `ARCHITECTURE`,
+  `TECHNICAL`, `IMPLEMENTATION` and `CLAUDE.md` updated to match. `sim/` is
+  untouched and still fixed-wing — that rewrite is the next task.
 - 2026-08-10 — Docs read, `PROGRESS.md` created. No code written yet.
 - 2026-08-10 — Phase 0 built: Vite scaffold, deps installed, folder structure,
   grey canvas with grid, `r3f-perf` overlay, `leva` panel, boundary check script.

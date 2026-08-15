@@ -18,7 +18,7 @@ Read them in this order. Do not skip any.
 ## The one-line summary
 
 A browser flight simulator, from the pilot's seat, where landing at each of four
-airports opens a chapter of the owner's life on the aircraft's flight display.
+helipads opens a chapter of the owner's life on the aircraft's flight display.
 Five keys. Locked 60fps. Zero jitter. A skip button for people who just want the resume.
 
 ## Ground rules you must not violate

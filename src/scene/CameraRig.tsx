@@ -5,6 +5,7 @@ import { clamp, damp, lerp, stepFlight, TUNING } from '../sim/flightModel';
 import { advance, resetLoop } from '../sim/loop';
 import { cameraOwnership } from './ChapterCamera';
 import { correct } from '../sim/corridor';
+import { SEAT } from './Helicopter';
 import { contextAction } from '../sim/context';
 import { grade } from '../sim/grading';
 import { checkGround } from '../sim/ground';
@@ -15,8 +16,13 @@ import { flight, resetFlight } from '../sim/state';
 import { useGame } from '../store/useGame';
 import { recordTouchdown } from '../ui/coldRun';
 
-/** Eye height above the aircraft reference point. Phase 3 pins this to the seat. */
-const EYE_HEIGHT = 2.5; // m
+/**
+ * Eye height above `flight.pos.y`, which tracks the skid-contact altitude.
+ * Sourced from the EC135's own seat geometry (`SEAT.y` in `Helicopter.tsx`)
+ * rather than a guessed constant — the two must agree, since the rig's origin
+ * is where the model's `-SEAT` offset (in `App.tsx`) puts the pilot's eye.
+ */
+const EYE_HEIGHT = SEAT.y; // m
 
 /**
  * How much of the aircraft's bank the view inherits. 1.0 = bolted to the
@@ -46,7 +52,7 @@ const ROLL_VIEW_GAIN = 1.0;
  * at the ground and changes an approach feel the owner already signed off in
  * Phase 1. Restore to 12 alongside the cockpit.
  */
-const VIEW_PITCH = 0; // rad, downward — was (12 * Math.PI) / 180
+const VIEW_PITCH = (-18 * Math.PI) / 180; // rad, downward (negative = up)
 
 /** FOV opens up with speed. The cheapest possible sense of acceleration. */
 const FOV_BASE = 62; // deg
