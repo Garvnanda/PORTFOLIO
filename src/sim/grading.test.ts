@@ -1,17 +1,35 @@
 import { describe, expect, it } from 'vitest';
 import { grade, verdictFor } from './grading';
-import { RUNWAY } from './runway';
+import { PAD } from './pad';
 import { flight, resetFlight, type Flight } from './state';
 
-/** A touchdown with the given sink rate, offset, and distance past the threshold. */
-function touchdown(vs: number, x: number, past: number, pitch = 0.05): Flight {
+interface Touchdown {
+  vs?: number; // m/s, negative is descending
+  x?: number; // m from the pad centre, +right
+  z?: number; // m from the pad centre, +long
+  speed?: number; // m/s forward at contact
+  latSpeed?: number; // m/s sideways at contact
+  heading?: number; // rad
+}
+
+/** Puts the aircraft on the deck with exactly the arrival being tested. */
+function touchdown({
+  vs = -0.4,
+  x = 0,
+  z = 0,
+  speed = 0,
+  latSpeed = 0,
+  heading = 0,
+}: Touchdown = {}): Flight {
   const f = flight;
   resetFlight(f);
   f.vs = vs;
-  f.pos.x = x;
-  f.pos.z = RUNWAY.z + past;
-  f.pos.y = RUNWAY.elevation;
-  f.pitch = pitch;
+  f.pos.x = PAD.x + x;
+  f.pos.z = PAD.z + z;
+  f.pos.y = PAD.elevation;
+  f.speed = speed;
+  f.latSpeed = latSpeed;
+  f.heading = heading;
   return f;
 }
 
@@ -33,46 +51,68 @@ describe('verdictFor', () => {
 });
 
 describe('grade', () => {
-  it('scores a perfect touchdown at or near 100', () => {
-    const g = grade(touchdown(-0.4, 0, 300), RUNWAY);
+  it('scores a still, centred, gentle arrival at or near 100', () => {
+    const g = grade(touchdown(), PAD);
     expect(g.score).toBeGreaterThan(95);
     expect(g.verdict).toBe('GREASER.');
-    expect(g.flared).toBe(true);
+    expect(g.onPad).toBe(true);
   });
 
   it('penalises sink rate', () => {
-    const soft = grade(touchdown(-0.4, 0, 300), RUNWAY).score;
-    const hard = grade(touchdown(-3, 0, 300), RUNWAY).score;
-    expect(hard).toBeLessThan(soft);
+    expect(grade(touchdown({ vs: -3 }), PAD).score).toBeLessThan(
+      grade(touchdown(), PAD).score,
+    );
   });
 
-  it('penalises being off the centreline', () => {
-    const centred = grade(touchdown(-0.4, 0, 300), RUNWAY).score;
-    const offset = grade(touchdown(-0.4, 15, 300), RUNWAY).score;
-    expect(offset).toBeLessThan(centred);
+  /**
+   * Radial, not lateral. A pad can be missed long and short exactly as easily
+   * as left and right, which was never true of a 3km runway — and the old
+   * grade, which only measured across the centreline, scored an overshoot into
+   * the next field as a perfect landing.
+   */
+  it('measures offset radially, so long and short count as much as sideways', () => {
+    const sideways = grade(touchdown({ x: 6 }), PAD);
+    const long = grade(touchdown({ z: 6 }), PAD);
+    expect(sideways.offset).toBeCloseTo(6, 6);
+    expect(long.offset).toBeCloseTo(6, 6);
+    expect(long.score).toBe(sideways.score);
+    expect(long.score).toBeLessThan(grade(touchdown(), PAD).score);
   });
 
-  it('penalises missing the touchdown zone in either direction', () => {
-    const onZone = grade(touchdown(-0.4, 0, 300), RUNWAY).score;
-    expect(grade(touchdown(-0.4, 0, 30), RUNWAY).score).toBeLessThan(onZone);
-    expect(grade(touchdown(-0.4, 0, 1200), RUNWAY).score).toBeLessThan(onZone);
+  /** The rotary failure mode: putting the skids down while still moving. */
+  it('penalises drift, from either axis', () => {
+    const still = grade(touchdown(), PAD).score;
+    expect(grade(touchdown({ speed: 6 }), PAD).score).toBeLessThan(still);
+    expect(grade(touchdown({ latSpeed: 6 }), PAD).score).toBeLessThan(still);
   });
 
-  it('penalises not flaring', () => {
-    const flared = grade(touchdown(-0.4, 0, 300, 0.05), RUNWAY).score;
-    const flat = grade(touchdown(-0.4, 0, 300, -0.01), RUNWAY).score;
-    expect(flared - flat).toBe(15);
+  it('penalises landing across the pad marking', () => {
+    const aligned = grade(touchdown(), PAD).score;
+    expect(grade(touchdown({ heading: Math.PI / 2 }), PAD).score).toBeLessThan(aligned);
+  });
+
+  it('treats a heading error as the shortest way round', () => {
+    // 350° off is 10° off, not 350°. Without the wrap, creeping a few degrees
+    // anticlockwise through zero would cost a full lap's worth of points.
+    const g = grade(touchdown({ heading: -0.02 }), PAD);
+    expect(g.headingError).toBeCloseTo(-0.02, 6);
+    expect(Math.abs(grade(touchdown({ heading: 2 * Math.PI - 0.02 }), PAD).headingError)).toBeLessThan(
+      0.05,
+    );
+  });
+
+  it('knows whether the skids ended up on the deck', () => {
+    expect(grade(touchdown({ x: PAD.deckRadius - 1 }), PAD).onPad).toBe(true);
+    expect(grade(touchdown({ x: PAD.deckRadius + 1 }), PAD).onPad).toBe(false);
   });
 
   /** No fail state, anywhere. The worst arrival imaginable still scores. */
   it('never returns a score outside 0..100, however bad the arrival', () => {
-    const awful = grade(touchdown(-40, 900, 2800, -0.3), RUNWAY);
-    expect(awful.score).toBeGreaterThanOrEqual(0);
-    expect(awful.score).toBeLessThanOrEqual(100);
+    const awful = grade(
+      touchdown({ vs: -40, x: 900, z: -400, speed: 50, latSpeed: 20, heading: Math.PI }),
+      PAD,
+    );
+    expect(awful.score).toBe(0);
     expect(awful.verdict).toBe('THAT WAS A CONTROLLED CRASH.');
-  });
-
-  it('reports centreline offset as a distance, not a signed position', () => {
-    expect(grade(touchdown(-0.4, -12, 300), RUNWAY).centreline).toBeCloseTo(12, 6);
   });
 });

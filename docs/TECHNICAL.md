@@ -87,104 +87,74 @@ Brotli enabled. `.glb` and `.ktx2` are already compressed — do not double-comp
 
 Seven tunable constants. Pure functions. No React.
 
-**The aircraft is a helicopter** (owner's call, 2026-08-15 — see `PROGRESS.md`).
-The section below is the target. `sim/flightModel.ts` still implements the
-fixed-wing model that shipped in Phase 1 and is kept here underneath, because
-the rewrite has not happened yet and a doc that describes code nobody has
-written is worse than one that says so.
+**The aircraft is a helicopter** (owner's call, 2026-08-15 — see `PROGRESS.md`),
+and as of 2026-08-17 `sim/` implements it. The fixed-wing model that shipped in
+Phase 1 is gone, along with `runway.ts` and `corridor.ts`.
 
-### The rotary model (target)
+### The rotary model
 
-Same shape as before: seven constants, damped, no physics engine. The
-substitution is small and the five keys do not change — only what they mean.
+Same shape as before: seven constants, damped, no physics engine. The five keys
+do not change — only what they mean.
 
 | Key | Fixed-wing meaning | Rotary meaning |
 |---|---|---|
 | W / S | Pitch | Cyclic fore/aft — nose down accelerates, nose up decelerates |
-| A / D | Roll | Cyclic lateral — bank, which turns the aircraft |
+| A / D | Roll | Cyclic lateral — bank, which turns *or* slides |
 | Shift / Ctrl | Throttle | Collective — climb and descend |
 
 ```ts
 export const TUNING = {
-  CYCLIC_RATE:   0.9,   // rad/s at full input — attitude response
-  BANK_RATE:     1.6,   // rad/s
-  TURN_GAIN:     0.9,   // rad/s of heading per rad of bank
-  MAX_SPEED:     55,    // m/s — a helicopter cruises far slower than an airliner
-  ACCEL_GAIN:    26,    // m/s² per rad of nose-down cyclic
-  DRAG_K:        0.35,  // 1/s — what makes a hover settle instead of drifting
-  COLLECTIVE_K:  6,     // m/s of vertical speed at full collective
+  CYCLIC_RATE:    1.1,   // rad/s at full input — attitude response
+  BANK_RATE:      1.6,   // rad/s
+  TURN_GAIN:      0.9,   // rad/s of heading per rad of bank, once moving
+  MAX_SPEED:      55,    // m/s — full nose-down settles here (107kt)
+  DRAG_K:         0.45,  // 1/s — how quickly speed follows the cyclic
+  COLLECTIVE_K:   5,     // m/s of vertical speed at full collective
+  COLLECTIVE_LAG: 2.0,   // 1/s — rotor inertia, the beat before it climbs
 };
 ```
 
-Three differences that matter, all of them consequences of the aircraft:
+Four differences that matter, all of them consequences of the aircraft:
 
-1. **Speed is not a lever, it is a result.** Nose-down accelerates, drag bleeds
-   speed back off. There is no `MIN_SPEED` — a helicopter can sit still, which
-   is the whole point of the landing.
-2. **Vertical speed is decoupled from attitude.** Collective drives it directly,
-   rather than pitch driving it through airspeed. This is the single biggest
-   change in feel and it is what makes a pad landing possible at all.
-3. **No stall, no gear.** The EC135 has skids. The `GEAR DOWN` context action
-   goes; something else takes that slot or the slot stays empty.
+1. **Speed is not a lever, it is a result.** Nose attitude commands a speed and
+   `DRAG_K` decides how fast it gets there, so releasing the cyclic brings the
+   aircraft to a hover. There is no `MIN_SPEED` — a helicopter can sit still,
+   and can back up, which is the whole point of the landing.
+2. **Vertical speed is decoupled from attitude.** Collective drives it directly.
+   This is the single biggest change in feel: on the old model the only way to
+   arrest a descent was to raise the nose, which also killed the speed holding
+   the aircraft up.
+3. **Bank does two different things.** Above `TURN_SPEED` it turns the aircraft;
+   in the hover it slides it sideways, and the two blend. Banking on the spot
+   and spinning like a top is the most obviously wrong thing a helicopter model
+   can do, and lining up on a pad is done by sliding.
+4. **No stall, no gear.** The EC135 has skids, so `GEAR UP` / `GEAR DOWN` are
+   gone from the context system and nothing has taken the slot.
 
-Signs the tuning is right: a hover holds without constant correction; small
-cyclic inputs translate the aircraft rather than swinging it; the aircraft
-settles when the controls are released instead of drifting away.
+**`ACCEL_GAIN` was dropped from the sketch above.** An acceleration gain and a
+drag coefficient are the same equation as a damp toward a pitch-proportional
+target — but written separately they set the top speed *implicitly*, at
+`ACCEL_GAIN * MAX_CYCLIC / DRAG_K`, which then silently disagrees with the
+`MAX_SPEED` sitting next to them. (With the numbers first sketched here it would
+have been 22 m/s against a declared 55.) Written as a damp, `MAX_SPEED` means
+what it says.
 
-### The fixed-wing model (what the code still does)
+**Collective is spring-centred, not a lever.** A real collective holds where you
+put it; this one returns to the hover when you let go. That is a deliberate
+arcade choice and the reason is the keyboard: `inThrottle` is only ever -1, 0 or
+1, so a lever would give three descent rates and no way to ask for a gentle one.
+Spring-centred plus `COLLECTIVE_LAG` turns a short tap into a small vertical
+speed, which is what makes the last few metres flyable. It also means releasing
+everything holds the altitude, which is the forgiving default a stranger needs.
 
-```ts
-// sim/flightModel.ts — TO BE REPLACED
-export const TUNING = {
-  PITCH_RATE:  0.7,    // rad/s at full input
-  ROLL_RATE:   1.4,
-  TURN_GAIN:   0.6,    // roll → heading change
-  MAX_SPEED:   90,     // m/s
-  MIN_SPEED:   55,
-  CLIMB_GAIN:  55,     // m/s vertical per rad pitch, at full speed
-  THROTTLE_K:  0.8,    // engine inertia
-};
+**Tuning is the job, not the maths.** Signs it's right: a hover holds without
+constant correction; small cyclic inputs translate the aircraft rather than
+swinging it; it settles when the controls are released instead of drifting away.
 
-// frame-rate independent easing
-export const damp = (cur: number, target: number, k: number, dt: number) =>
-  cur + (target - cur) * (1 - Math.exp(-k * dt));
-
-export function stepFlight(f: Flight, dt: number) {
-  const T = TUNING;
-
-  // 1. attitude follows input, damped — never snaps
-  f.pitch = damp(f.pitch, f.inPitch * 0.35, 3.0, dt);   // max ~20°
-  f.roll  = damp(f.roll,  f.inRoll  * 0.60, 4.0, dt);   // max ~34°
-
-  // 2. roll drives the turn — this is what makes it feel like flying
-  f.heading += f.roll * T.TURN_GAIN * dt;
-
-  // 3. throttle → speed, damped for engine inertia
-  f.throttle = clamp(f.throttle + f.inThrottle * 0.4 * dt, 0, 1);
-  const speedTarget = T.MIN_SPEED + f.throttle * (T.MAX_SPEED - T.MIN_SPEED);
-  f.speed = damp(f.speed, speedTarget, T.THROTTLE_K, dt);
-
-  // 4. vertical speed from pitch, scaled by energy
-  const ratio = (f.speed - T.MIN_SPEED) / (T.MAX_SPEED - T.MIN_SPEED);
-  f.vs = f.pitch * T.CLIMB_GAIN * (0.4 + 0.6 * ratio);
-
-  // 5. integrate
-  f.pos.x += Math.sin(f.heading) * f.speed * dt;
-  f.pos.z += Math.cos(f.heading) * f.speed * dt;
-  f.pos.y += f.vs * dt;
-}
-```
-
-**Tuning is the job, not the maths.** Expose all seven via `leva`. Signs it's right:
-
-- Small inputs give small, immediate response — no dead zone
-- Releasing controls settles smoothly, doesn't snap level
-- A steady descent holds without constant correction
-- Turns feel heavy but not sluggish
-
-The constants are **not** hard-coded in the end: the owner's Phase 1 call was
-that sensitivity and speed are player preferences, so they ship as low/med/high
-presets in `sim/presets.ts`. See `PROGRESS.md`. The rotary rewrite keeps that.
+The constants are **not** hard-coded: the owner's Phase 1 call was that
+sensitivity and speed are player preferences, so they ship as low/med/high
+presets in `sim/presets.ts`. The rotary rewrite keeps that — sensitivity drives
+the three rate constants, speed drives `MAX_SPEED` and `DRAG_K`.
 
 ---
 
@@ -210,52 +180,43 @@ Physics runs at exactly 60Hz regardless of display refresh. A 144Hz monitor and 
 
 ---
 
-## Invisible corridor → the approach funnel
+## The approach funnel
 
-**Superseded by the helicopter pivot.** The replacement is the same idea in a
-different shape, and it is not written yet:
+`sim/approach.ts`, which replaced `sim/corridor.ts` with the rewrite. Same idea,
+different shape:
 
 - The approach runs down a **6° path to a hover point 30m above the pad**, not a
-  3° glideslope to a 3km runway. Steeper because a helicopter can fly it and
-  because it keeps the pad in view over the nose.
-- Lateral slack narrows onto the **pad centre**, a ~15m target rather than a 45m
-  wide, 3km long runway. Tighter target, but the aircraft can stop and correct,
-  which a fixed-wing cannot.
-- Below the hover point the funnel is **vertical**: descend, no lateral freedom
-  worth speaking of, and the correction pushes toward the pad centre.
+  3° glideslope to a 3km runway. Steeper because a helicopter can fly it, and
+  because a shallow approach puts the pad under the nose where it cannot be
+  seen. The last 30m are flown vertically, on the collective alone.
+- Lateral slack narrows onto the **pad centre**: 200m at 1.6km out, 8m at the
+  pad. A far tighter target than a 45m-wide strip — but the aircraft can stop
+  and correct, which a fixed-wing cannot.
+- **The vertical correction moves the collective, not the pitch.** On the rotary
+  model pitch is speed; nudging it to fix an altitude error would quietly shove
+  the aircraft along the approach instead of down it. This is the one place the
+  old corridor's logic was actively wrong rather than just mis-shaped.
+- **The lateral correction steers when moving and slides when not**, mirroring
+  what bank does in the flight model. Yawing a stationary helicopter toward the
+  pad achieves nothing except a bad heading score at touchdown.
 - The rule that matters carries over unchanged: **inside the funnel the
-  correction is exactly zero**, so the player never feels it.
+  correction is exactly zero**, so the player never feels it. It only bites when
+  they are about to lose the pad.
 
-The fixed-wing corridor below is what `sim/corridor.ts` still implements.
+Slack *below* the path stays asymmetric, for the same reason it was on the
+runway: symmetric slack is wider than the path's own height for most of the
+approach, so "too low" becomes unreachable and the aircraft is free to descend
+into the ground short of the pad. A unit test covers the case.
 
-```ts
-// sim/corridor.ts — TO BE REPLACED
-export function correct(f: Flight, rw: Runway, dt: number) {
-  const dist = rw.z - f.pos.z;
-  if (dist <= 0) return;
+### Distances
 
-  const t = clamp(dist / 6000, 0, 1);
-  const allowedLateral  = 40 + t * 760;                        // 800m → 40m
-  const idealAlt        = dist * Math.tan(3 * Math.PI / 180);  // 3° glideslope
-  const allowedVertical = 30 + t * 400;
-
-  const dx = f.pos.x - rw.x;
-  if (Math.abs(dx) > allowedLateral) {
-    const push = Math.min((Math.abs(dx) - allowedLateral) / allowedLateral, 1) * 0.25;
-    f.heading = damp(f.heading, Math.atan2(-dx, dist), push, dt);
-  }
-
-  const dy = f.pos.y - idealAlt;
-  if (Math.abs(dy) > allowedVertical) {
-    const push = Math.min((Math.abs(dy) - allowedVertical) / allowedVertical, 1) * 0.3;
-    f.pitch = damp(f.pitch, dy > 0 ? -0.12 : 0.12, push, dt);
-  }
-}
-```
-
-The correction scales with how far outside the corridor you are, so **inside it the
-force is literally zero** and the player feels nothing. It only bites when they're
-about to lose the runway.
+`START_DISTANCE` is 1400m and `REWIND_DISTANCE` 900m, **not the 2km
+`IMPLEMENTATION.md` asks for**. That figure was set for an airliner holding
+55-90 m/s, where 2km is about half a minute. This helicopter cruises at 40 and
+can stop dead, so the same 2km is nearer fifty seconds of re-flying — and with
+no fail state anywhere, `R` gets pressed a lot. What the doc is protecting is
+that a retry costs seconds rather than a commute; these numbers protect it
+better than its own do.
 
 ---
 
@@ -279,19 +240,21 @@ The five keys survive the pivot unchanged; only their meaning moves, and
 `sim/input.ts` needs no edit at all — `inPitch`, `inRoll` and `inThrottle` are
 read as cyclic and collective instead.
 
-**Context action** — one key that is always correct:
+**Context action** — one key that is always correct. Two labels now, not four:
+the gear prompts described a control the EC135 does not have.
 
 ```ts
 export function contextAction(f: Flight, phase: Phase) {
-  if (phase === 'briefing')                              return { label: 'START' };
-  if (!f.onGround && f.pos.y > 400 &&  f.gearDown)       return { label: 'GEAR UP' };
-  if (!f.onGround && f.pos.y < 800 && !f.gearDown)       return { label: 'GEAR DOWN' };
-  if (f.onGround && f.speed < 5)                         return { label: 'OPEN CHAPTER' };
+  if (phase === 'briefing')  return 'START';
+  if (phase === 'chapter')   return null;
+  if (f.onGround)            return drift(f) < 2 ? 'OPEN CHAPTER' : null;
   return null;
 }
 ```
 
-HUD shows `SPACE — GEAR DOWN` only when an action exists; the ATC line reinforces it.
+Nothing has earned the freed slot, so it stays empty. Two labels is not a poorer
+context system than four — it is one with nothing in it that lies. The HUD shows
+`SPACE — OPEN CHAPTER` only when the action exists.
 
 **No chorded key combos.** Undiscoverable, awkward, and blocked by keyboard ghosting.
 
@@ -333,26 +296,16 @@ not apply to a pad. The rotary grade scores four things:
 | Drift — horizontal speed at touchdown | The rotary failure mode: landing while still sliding |
 | Heading versus the pad's marked direction | Cheap, readable, and it rewards a tidy approach |
 
+Offset is measured **radially**. A pad can be missed long and short exactly as
+easily as left and right, which was never true of a 3km runway — the old grade
+only measured across the centreline and would have scored an overshoot into the
+next field as a perfect landing.
+
 The verdict bands and their register stay exactly as below — dry ATC, no jokes,
-and no fail state. `R` still rewinds.
-
-```ts
-// sim/grading.ts — TO BE REPLACED
-export function grade(f: Flight, rw: Runway) {
-  const fpm           = Math.abs(f.vs) * 196.85;
-  const centreline    = Math.abs(f.pos.x - rw.x);
-  const fromThreshold = f.pos.z - rw.z;
-  const flared        = f.pitch > 0.02;
-
-  let score = 100;
-  score -= Math.max(0, fpm - 100) * 0.08;
-  score -= centreline * 1.5;
-  score -= Math.abs(fromThreshold - 300) * 0.03;
-  if (!flared) score -= 15;
-
-  return { score: clamp(Math.round(score), 0, 100), fpm, centreline, fromThreshold, flared };
-}
-```
+and no fail state. `R` still rewinds. `Grade` also carries `onPad`, because a
+gentle touchdown 30m off the pad is still a "GREASER." by sink rate alone; **the
+line for missing the pad is content, not engineering**, so it is the owner's to
+write in Phase 8 and the score carries it until then.
 
 | fpm | Verdict (dry ATC register) |
 |---|---|

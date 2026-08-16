@@ -7,15 +7,15 @@ import { TUNING } from './flightModel';
  * twitchy the controls should be and how fast the approach should run are
  * preferences, and they differ per player. So they are exposed as three
  * options, never as numbers: nobody arriving at a portfolio wants to be handed
- * a slider labelled `CLIMB_GAIN`.
+ * a slider labelled `COLLECTIVE_LAG`.
  *
  * Two independent settings:
- *   sensitivity → PITCH_RATE, ROLL_RATE, TURN_GAIN   (how eagerly it responds)
- *   speed       → MIN_SPEED, MAX_SPEED               (how fast the approach is)
+ *   sensitivity → CYCLIC_RATE, BANK_RATE, TURN_GAIN   (how eagerly it responds)
+ *   speed       → MAX_SPEED, DRAG_K                   (how fast the approach is)
  *
- * CLIMB_GAIN and THROTTLE_K are deliberately not exposed. They set the
+ * COLLECTIVE_K and COLLECTIVE_LAG are deliberately not exposed. They set the
  * aircraft's character rather than the player's comfort, and a player has no
- * way to form an opinion about "engine inertia" before they have flown.
+ * way to form an opinion about "rotor inertia" before they have flown.
  *
  * Phase 6 wires these to the overhead panel and persists the choice. Until then
  * the defaults apply and the dev panel switches between them.
@@ -30,54 +30,57 @@ export const DEFAULT_SENSITIVITY: PresetLevel = 'medium';
 export const DEFAULT_SPEED: PresetLevel = 'medium';
 
 interface Sensitivity {
-  PITCH_RATE: number; // rad/s at full input
-  ROLL_RATE: number; // rad/s at full input
+  CYCLIC_RATE: number; // rad/s at full cyclic
+  BANK_RATE: number; // rad/s at full cyclic
   TURN_GAIN: number; // rad/s of heading per rad of bank
 }
 
 /**
  * Low is for someone who has never flown anything and is using a trackpad;
  * high is for someone who owns a stick. The spread on TURN_GAIN is deliberately
- * narrower than on the attitude rates — past about 0.8 the aircraft stops
+ * narrower than on the attitude rates — past about 1.2 the aircraft stops
  * feeling heavy and starts feeling like a car.
  */
 export const SENSITIVITY_PRESETS: Record<PresetLevel, Sensitivity> = {
-  low: { PITCH_RATE: 0.45, ROLL_RATE: 0.9, TURN_GAIN: 0.45 },
-  medium: { PITCH_RATE: 0.7, ROLL_RATE: 1.4, TURN_GAIN: 0.6 },
-  high: { PITCH_RATE: 1.05, ROLL_RATE: 2.1, TURN_GAIN: 0.8 },
+  low: { CYCLIC_RATE: 0.7, BANK_RATE: 1.0, TURN_GAIN: 0.65 },
+  medium: { CYCLIC_RATE: 1.1, BANK_RATE: 1.6, TURN_GAIN: 0.9 },
+  high: { CYCLIC_RATE: 1.6, BANK_RATE: 2.3, TURN_GAIN: 1.2 },
 };
 
 interface Speed {
-  MIN_SPEED: number; // m/s at idle
-  MAX_SPEED: number; // m/s at full throttle
+  MAX_SPEED: number; // m/s at full forward cyclic
+  DRAG_K: number; // 1/s, how quickly speed follows the cyclic
 }
 
 /**
  * The whole approach scales with this: slower gives more thinking time between
- * the aircraft and the runway, which is the single biggest lever on whether a
+ * the aircraft and the pad, which is the single biggest lever on whether a
  * stranger lands first time.
+ *
+ * There is no MIN_SPEED to pair with it any more. That is not an omission — a
+ * helicopter's floor is a hover, at every setting, and the landing depends on
+ * it. `DRAG_K` takes the slot instead, because at a higher top speed the
+ * aircraft also has to shed it faster or the approach runs away from the
+ * player.
  */
 export const SPEED_PRESETS: Record<PresetLevel, Speed> = {
-  low: { MIN_SPEED: 40, MAX_SPEED: 70 },
-  medium: { MIN_SPEED: 55, MAX_SPEED: 90 },
-  // High is deliberately past what an airliner does on approach (~70 m/s). A
-  // grey box gives the eye almost nothing to measure speed against, so honest
-  // numbers read as slow; this is the arcade setting and it should feel like it.
-  high: { MIN_SPEED: 90, MAX_SPEED: 150 },
+  low: { MAX_SPEED: 35, DRAG_K: 0.55 },
+  medium: { MAX_SPEED: 55, DRAG_K: 0.45 },
+  high: { MAX_SPEED: 75, DRAG_K: 0.4 },
 };
 
 /** Mutates TUNING in place — safe to call at any time, including mid-flight. */
 export function applySensitivity(level: PresetLevel): void {
   const p = SENSITIVITY_PRESETS[level];
-  TUNING.PITCH_RATE = p.PITCH_RATE;
-  TUNING.ROLL_RATE = p.ROLL_RATE;
+  TUNING.CYCLIC_RATE = p.CYCLIC_RATE;
+  TUNING.BANK_RATE = p.BANK_RATE;
   TUNING.TURN_GAIN = p.TURN_GAIN;
 }
 
 export function applySpeed(level: PresetLevel): void {
   const p = SPEED_PRESETS[level];
-  TUNING.MIN_SPEED = p.MIN_SPEED;
   TUNING.MAX_SPEED = p.MAX_SPEED;
+  TUNING.DRAG_K = p.DRAG_K;
 }
 
 /** Called once at boot. Phase 6 replaces the arguments with the stored choice. */

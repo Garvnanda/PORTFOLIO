@@ -3,13 +3,18 @@
 Derived from `IMPLEMENTATION.md`. Update after every meaningful change.
 A phase is done only when its exit criterion passes.
 
-**Current phase:** Phase 3 — **the aircraft is now a helicopter and the airports
-are helipads.** The EC135 rides in the real `CameraRig` at `localhost:5173`, and
-there are now three switchable camera views with drag-to-look. `sim/` still
-implements the fixed-wing model and is the next job.
+**Current phase:** Phase 3 — **the aircraft is a helicopter, the landing site is
+a helipad, and `sim/` now implements the rotary model.** The fixed-wing code
+that shipped in Phase 1 is gone: `runway.ts` and `corridor.ts` are deleted,
+`pad.ts` and `approach.ts` replace them, and the flight model hovers.
 
-Read "Fixed: the aircraft was silently disappearing" first — the cockpit was
-missing on most loads and it was not a camera problem.
+**What is outstanding is the owner's, not the agent's:** the feel has never been
+flown by a human. An integration test proves the approach is *landable*; only a
+person at the keyboard can say whether it is *good*. That is Phase 1's exit
+criterion, re-run against the rotary model, and IMPLEMENTATION.md is explicit
+that it has to happen before the phase closes.
+
+Read "The rotary rewrite" and "Fixed: the aircraft was silently disappearing".
 
 ---
 
@@ -235,10 +240,11 @@ the reading view.
       forward from Phase 6; the third-person view is not much use without it
 - [x] Environment map so the panel is legible at all — see "the cockpit was
       dark because it is metal", below
-- [ ] **`sim/` rewritten from fixed-wing to rotary.** The cockpit rides along
-      a fixed-wing approach for now — visually correct, physically not yet
+- [x] **`sim/` rewritten from fixed-wing to rotary** — see "The rotary rewrite"
+- [x] The helipad is the landing site, replacing the white runway rectangle
+- [ ] **The feel re-tuned and Phase 1's exit criterion re-run — owner's job**
 - [ ] Triangle and download budgets brought back under their ceilings —
-      **202k triangles in the third-person view against a 150k ceiling**
+      **259k triangles in the third-person view against a 150k ceiling**
 - [ ] Wing view (deferred — the three views above cover what was asked for)
 - [x] ~~Cockpit shell built in code~~ — superseded by the pivot, kept on disk.
       See the decision below.
@@ -259,6 +265,133 @@ the reading view.
 
 **Exit:** airport 1 looks genuinely good; ≤100 draw calls, ≤150k triangles, locked 60fps.
 - [ ] Exit criterion passed
+
+### The rotary rewrite
+
+**2026-08-17.** The owner flew the built site and said the plain thing: *"the
+controls are of an airplane, not a helicopter — a helicopter doesn't land like
+that, and doesn't move like that."* Correct. Until now the EC135 was riding a
+fixed-wing approach: it looked like a helicopter and flew like an airliner.
+
+Deleted: `sim/runway.ts`, `sim/corridor.ts`. Added: `sim/pad.ts`,
+`sim/approach.ts`. Rewritten: `flightModel`, `grading`, `ground`, `context`,
+`state`, `presets`, and every test attached to them.
+
+#### What actually makes it a helicopter
+
+Three lines carry almost all of it, and each one fails on the old model:
+
+1. **Release the cyclic and it stops.** Nose attitude commands a speed;
+   `DRAG_K` decides how fast it gets there; the target at neutral is zero. The
+   fixed-wing model had a `MIN_SPEED` of 55 m/s that the aircraft could never
+   go below. Hovering is not a feature bolted on here — it is what the equation
+   does when you let go.
+2. **The collective is its own axis.** Vertical speed no longer comes from
+   pitch-times-airspeed. On the old model the only way to arrest a descent was
+   to raise the nose, which also bled off the speed holding the aircraft up —
+   that is precisely why it "didn't land like a helicopter", and no amount of
+   tuning would have fixed it.
+3. **Bank turns you when moving and slides you when not.** Blended on speed
+   through `turnAuthority()`. Banking on the spot and spinning like a top is
+   the single most obviously wrong thing a rotary model can do, and sliding
+   sideways is how anyone actually lines up on a pad.
+
+Backwards flight falls out for free (nose up past neutral), and the collective
+lifts off again from the ground, because trying to take off after landing is
+the first thing anyone does.
+
+#### Decision: the collective is spring-centred, not a lever
+
+A real collective holds where you put it. This one returns to the hover when
+released, and that is a deliberate arcade choice rather than an oversight.
+
+The reason is the keyboard. `inThrottle` is only ever -1, 0 or 1, so a lever
+would offer exactly three descent rates — full up, nothing, full down — and no
+way at all to ask for the gentle one a landing needs. Spring-centred, with
+`COLLECTIVE_LAG` in front of it, turns a short tap into a small vertical speed.
+That is what makes the last few metres flyable at all. It also means releasing
+everything holds the altitude, which is the forgiving default a stranger needs
+from a portfolio that must be landable first time.
+
+#### Decision: `ACCEL_GAIN` dropped from the seven
+
+TECHNICAL.md's sketch had `ACCEL_GAIN` and `DRAG_K` as separate constants. They
+are the same equation as a damp toward a pitch-proportional target — but written
+apart they set the top speed *implicitly*, at `ACCEL_GAIN * MAX_CYCLIC / DRAG_K`,
+which then silently disagrees with the `MAX_SPEED` sitting next to it. With the
+sketched numbers that would have been 22 m/s against a declared 55, and
+`MAX_SPEED` would have been a clamp that never fired. Written as a damp,
+`MAX_SPEED` means what it says. `COLLECTIVE_LAG` takes the freed slot.
+
+#### The pad, measured
+
+`sim/pad.ts` is read off the fitted `helipad.glb`, not guessed — the previous
+`PAD_TOP = 1.35` in the demo was measured while `fitModel` was still broken.
+
+| Part | Material | Geometry |
+|---|---|---|
+| Apron | `Disc_1` | 30m across at y 0.06 — this is "the ground" |
+| **Deck** | `badan_1` | **radius 5.6, top surface y 1.51** |
+| Marking band | `zard_1` | radius 5.7 |
+| Safety net | `toori_1` | radius 6.5 — **and 46,845 triangles** |
+| Net posts | `paye_toori_1` | to y 1.65 |
+| Lamps | `lamp_1` | y 1.89, the tallest thing |
+| Staircase | `PELEH_1` | off the far side, z +5.5 to +9.5 |
+
+**The aircraft is larger than the pad.** The EC135 is 12.2m long with a 10.1m
+rotor span; the deck is 11.2m across, so the tail overhangs. That is normal for
+an elevated pad and it is why the grade measures where the skids went rather
+than whether the airframe fits.
+
+"The ground" also stopped being one number. `groundHeight()` returns the deck
+inside the deck radius and the field outside it — without that, the aircraft
+either sinks through the deck or hovers 1.5m above the grass beside it, and
+landing beside the pad has to be possible because there is no fail state.
+
+#### Deviation: the rewind distance
+
+`START_DISTANCE` is 1400m and `REWIND_DISTANCE` 900m. **IMPLEMENTATION.md and
+PRD FR2 both say 2km**, and this is a deliberate departure, recorded so nobody
+"fixes" it back.
+
+2km was set for an airliner holding 55-90 m/s — about half a minute. This
+helicopter cruises at 40 and can stop dead, so the same 2km is nearer fifty
+seconds of re-flying, every time. There is no fail state, so `R` gets pressed a
+lot. What the doc is protecting is that a retry costs seconds rather than a
+commute; these numbers protect that better than its own do.
+
+#### What the tests now cover
+
+69 tests, up from 49. The rotary-specific ones are written so that each fails
+against the fixed-wing model that used to be there: comes to a hover when the
+cyclic is released, climbs on the collective alone at zero airspeed, slides
+rather than yaws when banked in the hover, lifts off again from the deck.
+
+`approachFlight.test.ts` is new and different in kind — it flies the entire
+approach with a bang-bang autopilot (only -1/0/1 inputs, because that is all a
+keyboard gives) and asserts it arrives. Currently: **78 fpm, 1.9m from the pad
+centre, 0.0 m/s drift**. Approach geometry, top speed, drag, collective
+authority and the funnel all have to agree for that to pass, and any one of
+them being wrong shows up as an aircraft that arrives still doing 30 m/s or
+never gets there at all.
+
+**It does not prove a human can land it, and it is not a substitute for the
+owner flying it.** It proves the weaker, necessary thing: the numbers are
+self-consistent and there is a way down.
+
+#### Known, not yet addressed
+
+- **259,008 triangles in the third-person view** against a 150k ceiling, 39
+  draw calls against 100. The pad's safety net (46,845) and the two crew
+  figures are the obvious first cuts, and neither is visible from the seat.
+- A gentle touchdown 30m off the pad still reads `GREASER.`, because the
+  verdict bands speak only to sink rate. `Grade.onPad` exists for the UI to use;
+  the line itself is content and belongs to the owner in Phase 8.
+- The pad's painted "H" is assumed to point back down the approach. Only the
+  heading term of the grade depends on it — worth an eye up close.
+- Sliding from the field onto the deck while settled snaps the aircraft up
+  1.5m. Speed bleeds off in under a second so it is hard to provoke, and the
+  fix is interpolating the surface height rather than stepping it.
 
 ### Fixed: the aircraft was silently disappearing
 
@@ -803,6 +936,16 @@ and mobile build both work. Three strangers completed the loop unaided.
 
 ## Change log
 
+- 2026-08-17 — **The rotary rewrite.** Owner flew it and said the controls were
+  an aeroplane's. They were. `runway.ts` and `corridor.ts` deleted; `pad.ts` and
+  `approach.ts` added; `flightModel`, `grading`, `ground`, `context`, `state`
+  and `presets` rewritten. Release the cyclic and it hovers; the collective is
+  its own axis; bank turns at speed and slides in the hover. The white runway
+  rectangle is gone and `helipad.glb` is the landing site, with `pad.ts`
+  measured off the model (deck top 1.51m, radius 5.6m). Gear prompts removed —
+  the EC135 has skids. 69 tests including a full start-to-touchdown approach
+  flight; lint, boundary check and build pass. **The feel has not been flown by
+  a human and that is the outstanding item.**
 - 2026-08-16 — **The aircraft was invisible on most loads.** Root-caused to
   `Box3.setFromObject` in `fitModel.ts` reading a skinned mesh's cached
   bounding box, which carries the aircraft's world position once the rig has

@@ -36,7 +36,8 @@ export function Chapter() {
             <div className="fms__score">{grade.score}</div>
             <div className="fms__verdict">{grade.verdict}</div>
             <div className="fms__detail">
-              {grade.fpm.toFixed(0)} FPM · {grade.centreline.toFixed(0)}M OFF CENTRE
+              {grade.fpm.toFixed(0)} FPM · {grade.offset.toFixed(1)}M OFF CENTRE ·{' '}
+              {grade.drift.toFixed(1)} M/S DRIFT
             </div>
           </>
         ) : (

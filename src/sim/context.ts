@@ -9,28 +9,33 @@ import type { Flight } from './state';
  */
 export type Phase = 'briefing' | 'flying' | 'landed' | 'chapter';
 
-export type ContextLabel = 'START' | 'GEAR UP' | 'GEAR DOWN' | 'OPEN CHAPTER';
+/**
+ * **`GEAR UP` and `GEAR DOWN` are gone.** The EC135 has skids, so the whole
+ * prompt was describing a control the aircraft does not have. TECHNICAL.md
+ * offers the freed slot to something else; nothing has earned it, so it stays
+ * empty rather than being filled for the sake of symmetry. Two labels is not a
+ * poorer context system than four — it is a context system with nothing in it
+ * that lies.
+ */
+export type ContextLabel = 'START' | 'OPEN CHAPTER';
 
-/** Below this the gear is expected down; roughly 2,600ft. */
-const GEAR_DOWN_ALT = 800; // m
-/** Above this, and climbing, the gear may come up. */
-const GEAR_UP_ALT = 400; // m
-/** Slow enough to be taxiing rather than rolling out. */
-const CHAPTER_SPEED = 5; // m/s
+/**
+ * Settled enough to read a chapter rather than still sliding across the deck.
+ * Tighter than the fixed-wing's 5 m/s, which was a taxi speed; a helicopter
+ * that is still moving at 2 m/s has not finished landing.
+ */
+const CHAPTER_SPEED = 2; // m/s
 
 export function contextAction(f: Flight, phase: Phase): ContextLabel | null {
   if (phase === 'briefing') return 'START';
   if (phase === 'chapter') return null;
 
-  if (f.onGround) return f.speed < CHAPTER_SPEED ? 'OPEN CHAPTER' : null;
-
-  if (!f.gearDown && f.pos.y < GEAR_DOWN_ALT) return 'GEAR DOWN';
-
-  // TECHNICAL.md offers GEAR UP on altitude alone, which means that descending
-  // through 800m you are told to lower the gear and then immediately told to
-  // raise it again. Gated on climbing, so the prompt only appears when raising
-  // the gear is actually what you'd want.
-  if (f.gearDown && f.pos.y > GEAR_UP_ALT && f.vs > 0) return 'GEAR UP';
+  if (f.onGround) {
+    // Total ground speed, not just the fore/aft component — a helicopter can
+    // sit still on the nose axis while sliding sideways off the pad.
+    const drift = Math.sqrt(f.speed * f.speed + f.latSpeed * f.latSpeed);
+    return drift < CHAPTER_SPEED ? 'OPEN CHAPTER' : null;
+  }
 
   return null;
 }

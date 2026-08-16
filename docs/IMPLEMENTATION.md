@@ -90,15 +90,21 @@ project sits on top of it:
 
 - [x] Aircraft and pad sourced, processed (`scripts/build-models.mjs`), rendering
 - [x] Rotor driven from code; asset viewer at `?demo=heli`; CC-BY credits on page
-- [ ] **`sim/` rewritten from fixed-wing to rotary** — `flightModel`, `corridor`
-      → approach funnel, `grading`, `runway` → pad, `context` loses the gear
+- [x] **`sim/` rewritten from fixed-wing to rotary** — `flightModel`, `corridor`
+      → `approach.ts`, `grading`, `runway` → `pad.ts`, `context` loses the gear
       prompts, and the tests that go with them. See `TECHNICAL.md`
-- [ ] Re-tune the feel and re-run the Phase 1 exit criterion against it. **A
-      helicopter that flies badly is worse than an airliner that flies well** —
-      if the rotary feel cannot be made good, that is the moment to say so
-- [ ] Cockpit camera placed in the seat (`SEAT` in `scene/Helicopter.tsx`)
-- [ ] Triangles under 150k and download under 40MB — cut unseen geometry first
-- [ ] Chase and wing views + the view switcher
+- [x] The helipad is the landing site in the sim, not a white rectangle —
+      `World.tsx` renders `helipad.glb` and `pad.ts` is measured off it
+- [ ] **Re-tune the feel and re-run the Phase 1 exit criterion against it.**
+      Owner's job, and it cannot be delegated: an integration test proves the
+      approach is *landable*, not that it is *good*. **A helicopter that flies
+      badly is worse than an airliner that flies well** — if the rotary feel
+      cannot be made good, that is the moment to say so
+- [x] Cockpit camera placed in the seat (`SEAT` in `scene/views.ts`)
+- [x] Three camera views + the switcher (1st person / helicopter's POV / 3rd
+      person) and drag-to-look — pulled forward from Phase 6
+- [ ] Triangles under 150k and download under 40MB — cut unseen geometry first.
+      **259k in the third-person view.** The pad's safety net alone is 46,845
 - [ ] ~~Cockpit interior model sourced, decimated, Draco+KTX2 processed~~ — done
       by the pivot above
 - [ ] Lightmaps baked in Blender for cockpit and terrain

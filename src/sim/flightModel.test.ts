@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { clamp, damp, MAX_PITCH, stepFlight, TUNING } from './flightModel';
+import {
+  clamp,
+  damp,
+  MAX_BANK,
+  MAX_CYCLIC,
+  stepFlight,
+  TUNING,
+  turnAuthority,
+} from './flightModel';
+import { PAD } from './pad';
 import { flight, resetFlight, type Flight } from './state';
 
 const STEP = 1 / 60;
@@ -40,15 +49,115 @@ describe('clamp', () => {
   });
 });
 
-describe('stepFlight', () => {
-  it('holds heading and stays on the centreline with no input', () => {
+/**
+ * These are the tests that say "helicopter" rather than "aeroplane". Each one
+ * fails on the fixed-wing model that used to live here.
+ */
+describe('stepFlight — the rotary behaviours', () => {
+  it('comes to a hover when the cyclic is released, instead of stalling', () => {
+    const f = fresh();
+    expect(f.speed).toBeGreaterThan(20);
+    fly(f, 20);
+    expect(f.speed).toBeCloseTo(0, 1);
+  });
+
+  it('holds its altitude in the hover — no speed means no sink', () => {
+    const f = fresh();
+    fly(f, 20);
+    const settled = f.pos.y;
+    fly(f, 10);
+    expect(f.pos.y).toBeCloseTo(settled, 6);
+    expect(f.vs).toBeCloseTo(0, 6);
+  });
+
+  it('accelerates with the nose down and backs up with it up', () => {
+    const forward = fresh();
+    forward.inPitch = -1; // W — stick forward, nose down
+    fly(forward, 15);
+    expect(forward.pitch).toBeLessThan(0);
+    expect(forward.speed).toBeGreaterThan(TUNING.MAX_SPEED * 0.9);
+
+    const back = fresh();
+    back.inPitch = 1; // S — nose up
+    fly(back, 20);
+    expect(back.speed).toBeLessThan(0);
+  });
+
+  /**
+   * The single biggest change from the fixed-wing model. There, the only way to
+   * arrest a descent was to raise the nose, which also bled the speed holding
+   * the aircraft up. Here the two are separate controls, and a pad landing is
+   * impossible without that.
+   */
+  it('climbs and descends on the collective alone, at any speed', () => {
+    const hovering = fresh();
+    fly(hovering, 20); // stop first
+    expect(hovering.speed).toBeCloseTo(0, 1);
+
+    const before = hovering.pos.y;
+    hovering.inThrottle = 1;
+    fly(hovering, 4);
+    expect(hovering.pos.y).toBeGreaterThan(before);
+    expect(hovering.speed).toBeCloseTo(0, 1); // and it did not start moving
+  });
+
+  it('leaves vertical speed alone when only the cyclic moves', () => {
+    const f = fresh();
+    f.inPitch = -1;
+    fly(f, 6);
+    expect(f.speed).toBeGreaterThan(10);
+    expect(f.vs).toBeCloseTo(0, 6);
+  });
+
+  /**
+   * Banking on the spot and spinning like a top is the most obviously wrong
+   * thing a helicopter model can do. Below TURN_SPEED the bank translates.
+   */
+  it('slides sideways when banked in the hover, rather than yawing', () => {
+    const f = fresh();
+    fly(f, 20); // hover
+    const heading = f.heading;
+    f.inRoll = 1; // bank right
+    fly(f, 4);
+    expect(f.heading).toBeCloseTo(heading, 3);
+    expect(f.latSpeed).toBeGreaterThan(1);
+    // The pilot's right is -X. See pad.ts.
+    expect(f.pos.x).toBeLessThan(-1);
+  });
+
+  it('turns rather than slides when banked at speed', () => {
+    const f = fresh();
+    f.inPitch = -1;
+    fly(f, 8); // get moving
+    const heading = f.heading;
+    f.inRoll = 1;
+    fly(f, 4);
+    expect(f.heading).toBeLessThan(heading - 0.05);
+  });
+
+  it('lifts off again when the collective comes up on the ground', () => {
+    const f = fresh();
+    f.onGround = true;
+    f.pos.y = PAD.elevation;
+    fly(f, 1);
+    expect(f.onGround).toBe(true);
+
+    f.inThrottle = 1;
+    fly(f, 3);
+    expect(f.onGround).toBe(false);
+    expect(f.pos.y).toBeGreaterThan(PAD.elevation);
+  });
+});
+
+describe('stepFlight — carried over from the fixed-wing model', () => {
+  it('holds heading and track with no input', () => {
     const f = fresh();
     fly(f, 10);
     expect(f.heading).toBeCloseTo(0, 6);
     expect(f.pos.x).toBeCloseTo(0, 6);
   });
 
-  it('flies toward the runway, not away from it', () => {
+  it('flies toward the pad, not away from it', () => {
     const f = fresh();
     const before = f.pos.z;
     fly(f, 5);
@@ -60,34 +169,21 @@ describe('stepFlight', () => {
    * in a right-handed world, the pilot's right is -X. If this ever flips, the
    * aircraft turns away from every input and no amount of tuning saves it.
    */
-  it('turns toward the pilot\'s right (-X) when banked right', () => {
+  it("turns toward the pilot's right (-X) when banked right", () => {
     const f = fresh();
+    f.inPitch = -1; // keep it moving, so bank turns rather than slides
     f.inRoll = 1;
     fly(f, 4);
     expect(f.roll).toBeGreaterThan(0);
     expect(f.pos.x).toBeLessThan(0);
   });
 
-  it('turns toward the pilot\'s left (+X) when banked left', () => {
+  it("turns toward the pilot's left (+X) when banked left", () => {
     const f = fresh();
+    f.inPitch = -1;
     f.inRoll = -1;
     fly(f, 4);
     expect(f.pos.x).toBeGreaterThan(0);
-  });
-
-  it('climbs with the nose up and descends with the nose down', () => {
-    const up = fresh();
-    up.inPitch = 1;
-    const startUp = up.pos.y;
-    fly(up, 5);
-    expect(up.pos.y).toBeGreaterThan(startUp);
-    expect(up.vs).toBeGreaterThan(0);
-
-    const down = fresh();
-    down.inPitch = -1;
-    const startDown = down.pos.y;
-    fly(down, 5);
-    expect(down.pos.y).toBeLessThan(startDown);
   });
 
   it('never exceeds the attitude limits', () => {
@@ -95,7 +191,8 @@ describe('stepFlight', () => {
     f.inPitch = 1;
     f.inRoll = 1;
     fly(f, 30);
-    expect(Math.abs(f.pitch)).toBeLessThanOrEqual(MAX_PITCH + 1e-9);
+    expect(Math.abs(f.pitch)).toBeLessThanOrEqual(MAX_CYCLIC + 1e-9);
+    expect(Math.abs(f.roll)).toBeLessThanOrEqual(MAX_BANK + 1e-9);
   });
 
   it('settles smoothly to level when the controls are released', () => {
@@ -108,18 +205,12 @@ describe('stepFlight', () => {
     expect(Math.abs(f.roll)).toBeLessThan(0.01);
   });
 
-  it('holds speed between the throttle limits', () => {
-    const idle = fresh();
-    idle.inThrottle = -1;
-    fly(idle, 30);
-    expect(idle.speed).toBeGreaterThanOrEqual(TUNING.MIN_SPEED - 0.5);
-    expect(idle.speed).toBeLessThan(TUNING.MIN_SPEED + 1);
-
-    const full = fresh();
-    full.inThrottle = 1;
-    fly(full, 30);
-    expect(full.speed).toBeLessThanOrEqual(TUNING.MAX_SPEED + 0.5);
-    expect(full.speed).toBeGreaterThan(TUNING.MAX_SPEED - 1);
+  it('tops out at MAX_SPEED however long the cyclic is held', () => {
+    const f = fresh();
+    f.inPitch = -1;
+    fly(f, 60);
+    expect(f.speed).toBeLessThanOrEqual(TUNING.MAX_SPEED + 0.5);
+    expect(f.speed).toBeGreaterThan(TUNING.MAX_SPEED - 1);
   });
 
   it('records the previous step so the renderer can interpolate', () => {
@@ -134,11 +225,21 @@ describe('stepFlight', () => {
   it('bleeds speed and stays on the surface once on the ground', () => {
     const f = fresh();
     f.onGround = true;
+    f.pos.x = 500; // beside the pad, so the surface is the field at y = 0
+    f.pos.z = 500;
     f.pos.y = 0;
     const before = f.speed;
     fly(f, 5);
     expect(f.speed).toBeLessThan(before);
     expect(f.pos.y).toBe(0);
     expect(f.vs).toBe(0);
+  });
+});
+
+describe('turnAuthority', () => {
+  it('is zero in the hover and full at speed', () => {
+    expect(turnAuthority(0)).toBe(0);
+    expect(turnAuthority(50)).toBe(1);
+    expect(turnAuthority(-50)).toBe(1); // backing up still steers
   });
 });

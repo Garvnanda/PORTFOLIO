@@ -7,8 +7,8 @@ import {
   type InstancedMesh,
   type MeshBasicMaterial,
 } from 'three';
-import { idealAltitude } from '../sim/corridor';
-import { APPROACH_LENGTH, RUNWAY } from '../sim/runway';
+import { idealAltitude } from '../sim/approach';
+import { APPROACH_LENGTH, PAD } from '../sim/pad';
 import { flight } from '../sim/state';
 
 /**
@@ -27,18 +27,23 @@ const GATES = 12;
 const BARS_PER_GATE = 2;
 const COUNT = GATES * BARS_PER_GATE;
 
-const NEAREST = 400; // m from threshold
-const BAR_LENGTH = 26; // m
-const BAR_THICKNESS = 2; // m
+/**
+ * Every distance here shrank with the approach. The runway version spanned
+ * 400m-6km and was sized against a 45m-wide strip; the pad approach is 1.6km
+ * end to end and ends on a 7m circle, so gates that size would be a wall.
+ */
+const NEAREST = 120; // m from the pad
+const BAR_LENGTH = 12; // m
+const BAR_THICKNESS = 1; // m
 const BAR_ANGLE = 0.45; // rad, the V's half-spread
-const BAR_SPREAD = 22; // m between the two bars' centres
+const BAR_SPREAD = 11; // m between the two bars' centres
 
 /** Gates nearer than this are already behind the eye in any useful sense. */
-const HIDE_WITHIN = 350; // m
+const HIDE_WITHIN = 90; // m
 /** Gates beyond this are too small to read and just add visual noise. */
-const HIDE_BEYOND = 4500; // m
+const HIDE_BEYOND = 1800; // m
 /** Gates fade in over this distance rather than popping into existence. */
-const FADE_OVER = 400; // m
+const FADE_OVER = 120; // m
 
 const ON_TRACK = new Color('#39d98a');
 const OFF_TRACK = new Color('#ffb020');
@@ -52,8 +57,8 @@ const gateZ = new Float32Array(GATES);
 for (let gate = 0; gate < GATES; gate++) {
   const t = gate / (GATES - 1);
   const dist = NEAREST + t * (APPROACH_LENGTH - NEAREST);
-  gateZ[gate] = RUNWAY.z - dist;
-  gateY[gate] = idealAltitude(RUNWAY, dist);
+  gateZ[gate] = PAD.z - dist;
+  gateY[gate] = idealAltitude(PAD, dist);
 }
 
 // Hoisted: used every frame, allocated never.
@@ -77,7 +82,7 @@ export function Chevrons() {
 
       for (let side = 0; side < BARS_PER_GATE; side++) {
         const sign = side === 0 ? -1 : 1;
-        _dummy.position.set(RUNWAY.x + sign * BAR_SPREAD, gateY[gate], gateZ[gate]);
+        _dummy.position.set(PAD.x + sign * BAR_SPREAD, gateY[gate], gateZ[gate]);
         // Angled inward, so the pair reads as a chevron pointing at the
         // centreline rather than as two floating sticks.
         _dummy.rotation.set(0, 0, sign * BAR_ANGLE);
@@ -89,7 +94,7 @@ export function Chevrons() {
     m.instanceMatrix.needsUpdate = true;
 
     // One colour write per frame for the whole ladder.
-    const t = Math.min(flight.corridorDev / WARN_AT, 1);
+    const t = Math.min(flight.funnelDev / WARN_AT, 1);
     _color.copy(ON_TRACK).lerp(OFF_TRACK, t);
     m.material.color.copy(_color);
   });

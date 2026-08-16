@@ -1,8 +1,8 @@
 import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { DoubleSide, type Mesh } from 'three';
-import { idealAltitude } from '../sim/corridor';
-import { RUNWAY } from '../sim/runway';
+import { idealAltitude } from '../sim/approach';
+import { PAD } from '../sim/pad';
 import { flight } from '../sim/state';
 
 /**
@@ -13,10 +13,17 @@ import { flight } from '../sim/state';
  * commanded state, as opposed to green for the actual one.
  */
 
-/** How far ahead of the aircraft the marker sits. Far enough to aim at. */
-const LEAD = 900; // m
+/**
+ * How far ahead of the aircraft the marker sits. Far enough to aim at, scaled
+ * down with the approach — 900m of lead on a 1.4km approach would put the
+ * marker behind the pad for most of the flight.
+ */
+const LEAD = 260; // m
 
-const SIZE = 30; // m
+const SIZE = 12; // m
+
+/** Stops being useful once the aircraft is inside the hover, not the pad. */
+const HIDE_WITHIN = 60; // m
 
 export function TargetMarker() {
   const mesh = useRef<Mesh>(null);
@@ -25,10 +32,10 @@ export function TargetMarker() {
     const m = mesh.current;
     if (!m) return;
 
-    const dist = Math.max(flight.distToThreshold - LEAD, 0);
-    m.position.set(RUNWAY.x, idealAltitude(RUNWAY, dist), RUNWAY.z - dist);
-    // Hidden once past the threshold — at that point you are landing, not aiming.
-    m.visible = flight.distToThreshold > 200;
+    const dist = Math.max(flight.distToPad - LEAD, 0);
+    m.position.set(PAD.x, idealAltitude(PAD, dist), PAD.z - dist);
+    // Hidden near the pad — at that point you are landing, not aiming.
+    m.visible = flight.distToPad > HIDE_WITHIN;
   });
 
   return (

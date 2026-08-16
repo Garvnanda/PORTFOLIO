@@ -4,7 +4,7 @@ import { Euler, Vector3, type Group, type PerspectiveCamera } from 'three';
 import { clamp, damp, lerp, stepFlight, TUNING } from '../sim/flightModel';
 import { advance, resetLoop } from '../sim/loop';
 import { cameraOwnership } from './ChapterCamera';
-import { correct } from '../sim/corridor';
+import { correct } from '../sim/approach';
 import { SEAT, VIEWS, type ViewId } from './views';
 import { contextAction } from '../sim/context';
 import { grade } from '../sim/grading';
@@ -12,7 +12,7 @@ import { checkGround } from '../sim/ground';
 import { consumePress, initInput, readInput } from '../sim/input';
 import { initLook, look } from '../sim/look';
 import { applyDefaults } from '../sim/presets';
-import { REWIND_DISTANCE, RUNWAY } from '../sim/runway';
+import { PAD, REWIND_DISTANCE } from '../sim/pad';
 import { flight, resetFlight } from '../sim/state';
 import { useGame } from '../store/useGame';
 import { recordTouchdown } from '../ui/coldRun';
@@ -40,7 +40,7 @@ const FOV_K = 2; // 1/s
 /** Module scope, not per frame: a closure here would allocate 60 times a second. */
 const stepPhysics = (dt: number): void => {
   stepFlight(flight, dt);
-  correct(flight, RUNWAY, dt);
+  correct(flight, PAD, dt);
   checkGround(flight);
 };
 
@@ -89,8 +89,6 @@ export function CameraRig({ children }: { children?: ReactNode }) {
       // Space closes the chapter too — the same key, still the only key.
       if (phase === 'chapter') game.setPhase('landed');
       else if (action === 'START') game.setPhase('flying');
-      else if (action === 'GEAR DOWN') flight.gearDown = true;
-      else if (action === 'GEAR UP') flight.gearDown = false;
       else if (action === 'OPEN CHAPTER') game.setPhase('chapter');
     }
 
@@ -103,18 +101,18 @@ export function CameraRig({ children }: { children?: ReactNode }) {
 
     if (flight.justTouched) {
       if (import.meta.env.DEV) recordTouchdown();
-      const result = grade(flight, RUNWAY);
+      const result = grade(flight, PAD);
       game.setGrade(result);
       game.setRadio(result.verdict);
       game.setPhase('landed');
     }
 
     if (!cameraOwnership.tweening) {
-      const ratio = clamp(
-        (flight.speed - TUNING.MIN_SPEED) / (TUNING.MAX_SPEED - TUNING.MIN_SPEED),
-        0,
-        1,
-      );
+      // Zero to MAX_SPEED, not MIN to MAX: a helicopter's floor is a hover, so
+      // the FOV now reads all the way down to standing still. That is where
+      // most of the sense of speed comes from on a pad approach — the frame
+      // narrowing as you decelerate into the hover.
+      const ratio = clamp(flight.speed / TUNING.MAX_SPEED, 0, 1);
       camera.fov = damp(camera.fov, FOV_BASE + ratio * FOV_GAIN, FOV_K, delta);
       camera.updateProjectionMatrix();
     }
