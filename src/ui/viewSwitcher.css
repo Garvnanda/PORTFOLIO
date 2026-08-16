@@ -1,0 +1,57 @@
+/* Bottom-right, stacked above the licence credit: the HUD readout owns
+   top-left, the radio line top-centre, the context prompt bottom-centre and
+   the perf overlay bottom-left. Top-right is left clear because that is where
+   browser extensions park their own overlays. */
+.views {
+  position: fixed;
+  bottom: 58px;
+  right: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+
+.views button {
+  padding: 7px 12px;
+  border: 1px solid rgb(255 255 255 / 22%);
+  border-radius: 2px;
+  background: rgb(6 10 13 / 55%);
+  color: #8aa3a0;
+  font: inherit;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-align: right;
+  cursor: pointer;
+  transition:
+    color 160ms ease,
+    border-color 160ms ease;
+}
+
+.views button:hover {
+  color: #cfe6df;
+  border-color: rgb(255 255 255 / 45%);
+}
+
+/* Mouse clicks leave focus on the button; only show a ring for keyboard use. */
+.views button:focus-visible {
+  outline: 2px solid #7fd0ff;
+  outline-offset: 2px;
+}
+
+.views button[data-active='true'] {
+  border-color: #7fd0ff;
+  color: #d8f1ff;
+}
+
+.views__hint {
+  margin: 4px 0 0;
+  color: #ffffff66;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-align: right;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 60%);
+  /* A caption, not a control. */
+  pointer-events: none;
+}

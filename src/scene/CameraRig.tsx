@@ -1,15 +1,16 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import type { Group, PerspectiveCamera } from 'three';
+import { Euler, Vector3, type Group, type PerspectiveCamera } from 'three';
 import { clamp, damp, lerp, stepFlight, TUNING } from '../sim/flightModel';
 import { advance, resetLoop } from '../sim/loop';
 import { cameraOwnership } from './ChapterCamera';
 import { correct } from '../sim/corridor';
-import { SEAT } from './Helicopter';
+import { SEAT, VIEWS, type ViewId } from './views';
 import { contextAction } from '../sim/context';
 import { grade } from '../sim/grading';
 import { checkGround } from '../sim/ground';
 import { consumePress, initInput, readInput } from '../sim/input';
+import { initLook, look } from '../sim/look';
 import { applyDefaults } from '../sim/presets';
 import { REWIND_DISTANCE, RUNWAY } from '../sim/runway';
 import { flight, resetFlight } from '../sim/state';
@@ -18,41 +19,18 @@ import { recordTouchdown } from '../ui/coldRun';
 
 /**
  * Eye height above `flight.pos.y`, which tracks the skid-contact altitude.
- * Sourced from the EC135's own seat geometry (`SEAT.y` in `Helicopter.tsx`)
+ * Sourced from the EC135's own seat geometry (`SEAT.y` in `scene/views.ts`)
  * rather than a guessed constant — the two must agree, since the rig's origin
  * is where the model's `-SEAT` offset (in `App.tsx`) puts the pilot's eye.
  */
 const EYE_HEIGHT = SEAT.y; // m
 
 /**
- * How much of the aircraft's bank the view inherits. 1.0 = bolted to the
- * airframe, which is what a pilot's head does. TECHNICAL.md specifies 0.15,
- * which leaves the horizon nearly level in a 34° turn — revisit once there is a
- * cockpit frame in Phase 3 to reference against.
+ * Hoisted scratch for the per-frame camera placement. Rebuilding these as
+ * locals would allocate two objects sixty times a second — see CLAUDE.md rule 1.
  */
-const ROLL_VIEW_GAIN = 1.0;
-
-/**
- * How far the pilot's gaze sits below the aircraft's own pitch axis.
- *
- * Pilots do not stare at the horizon — they look over the glareshield and down
- * across the panel, and every cockpit-view sim frames it that way. Without this
- * the panel and yoke fall off the bottom of the viewport and the only fix is to
- * build a cockpit at the wrong scale to compensate. Measured off the owner's
- * reference footage, where the horizon sits at 34% of frame height rather than
- * the 50% a level camera would put it at.
- *
- * NOTE: this is a *feel* constant, not just a framing one. It changes where the
- * runway sits during the approach. Applied to the camera only — the rig keeps
- * the airframe's true attitude, so the cockpit stays bolted to the aircraft.
- *
- * PARKED 2026-08-12 at 0. It exists only to frame the glareshield and panel,
- * and the code-built cockpit is commented out of App.tsx while the owner
- * evaluates the Sketchfab embed. With no cockpit to frame it just aims the view
- * at the ground and changes an approach feel the owner already signed off in
- * Phase 1. Restore to 12 alongside the cockpit.
- */
-const VIEW_PITCH = (-18 * Math.PI) / 180; // rad, downward (negative = up)
+const _offset = new Vector3();
+const _rigEuler = new Euler(0, 0, 0, 'YXZ');
 
 /** FOV opens up with speed. The cheapest possible sense of acceleration. */
 const FOV_BASE = 62; // deg
@@ -76,6 +54,7 @@ export function CameraRig({ children }: { children?: ReactNode }) {
   const rig = useRef<Group>(null);
 
   useEffect(() => initInput(), []);
+  useEffect(() => initLook(), []);
 
   useEffect(() => {
     // YXZ is the aviation-natural order: yaw, then pitch, then roll. The rig
@@ -120,7 +99,7 @@ export function CameraRig({ children }: { children?: ReactNode }) {
     // placed in the seat throughout: the briefing is read looking out of the
     // window at the approach, not from wherever the renderer put the camera.
     const alpha = phase === 'briefing' ? 1 : advance(delta, stepPhysics);
-    applyTransforms(camera, rig.current, alpha, cameraOwnership.tweening);
+    applyTransforms(camera, rig.current, alpha, cameraOwnership.tweening, game.view);
 
     if (flight.justTouched) {
       if (import.meta.env.DEV) recordTouchdown();
@@ -147,7 +126,12 @@ export function CameraRig({ children }: { children?: ReactNode }) {
 }
 
 /**
- * Writes the interpolated aircraft state into the scene graph.
+ * Writes the interpolated aircraft state into the scene graph, and places the
+ * camera for whichever view the player has chosen.
+ *
+ * The rig always carries the airframe's true attitude, so the aircraft is bolted
+ * to the flight model no matter where the camera is standing. Only the camera
+ * reads the view table.
  *
  * During the chapter the camera belongs to the GSAP tween in ChapterCamera, so
  * only the rig is updated — two owners writing one transform is how a camera
@@ -158,6 +142,7 @@ function applyTransforms(
   rig: Group | null,
   alpha: number,
   chapterOwnsCamera: boolean,
+  viewId: ViewId,
 ): void {
   // Render between the last two physics steps. Without this, 60Hz physics on a
   // 144Hz display beats visibly.
@@ -172,11 +157,34 @@ function applyTransforms(
   // axis looks down its own -Z, so it has to be turned around.
   if (rig) {
     rig.position.set(x, y + EYE_HEIGHT, z);
-    rig.rotation.set(pitch, heading + Math.PI, -roll * ROLL_VIEW_GAIN);
+    rig.rotation.set(pitch, heading + Math.PI, -roll);
   }
 
   if (chapterOwnsCamera) return;
 
-  camera.position.set(x, y + EYE_HEIGHT, z);
-  camera.rotation.set(pitch - VIEW_PITCH, heading + Math.PI, -roll * ROLL_VIEW_GAIN);
+  const view = VIEWS[viewId];
+
+  // Aim first: an orbiting view places itself relative to where it is looking,
+  // so the rotation has to be settled before the position is worked out.
+  camera.rotation.set(
+    pitch - view.pitch + look.pitch,
+    heading + Math.PI + look.yaw,
+    -roll * view.rollGain,
+  );
+
+  // The rig's origin is the seat, which is what the table's offsets are from.
+  _offset.set(view.dx, view.dy, view.dz);
+
+  if (view.orbit) {
+    // Fixed in the camera's own frame: dragging to look swings the camera
+    // around the aircraft and the aircraft stays centred.
+    _offset.applyEuler(camera.rotation);
+  } else {
+    // Fixed to the airframe: dragging to look turns the camera in place, the
+    // way a head in a seat or a camera bolted to a nose does.
+    _rigEuler.set(pitch, heading + Math.PI, -roll);
+    _offset.applyEuler(_rigEuler);
+  }
+
+  camera.position.set(x + _offset.x, y + EYE_HEIGHT + _offset.y, z + _offset.z);
 }

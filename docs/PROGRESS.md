@@ -4,10 +4,12 @@ Derived from `IMPLEMENTATION.md`. Update after every meaningful change.
 A phase is done only when its exit criterion passes.
 
 **Current phase:** Phase 3 — **the aircraft is now a helicopter and the airports
-are helipads.** The EC135 now rides in the real `CameraRig` at `localhost:5173`
-(not just `?demo=heli`), in a working cockpit view. `sim/` still implements the
-fixed-wing model and is the next job. See "Decision: the helicopter pivot" and
-"Fixed: fitModel broke under a rotated parent" below.
+are helipads.** The EC135 rides in the real `CameraRig` at `localhost:5173`, and
+there are now three switchable camera views with drag-to-look. `sim/` still
+implements the fixed-wing model and is the next job.
+
+Read "Fixed: the aircraft was silently disappearing" first — the cockpit was
+missing on most loads and it was not a camera problem.
 
 ---
 
@@ -224,13 +226,20 @@ the reading view.
 - [x] EC135 wired into the real `CameraRig` in `App.tsx` — `localhost:5173`
       shows the actual cockpit now, not just the demo. See "Fixed: fitModel
       broke under a rotated parent" below.
-- [x] Cockpit camera placed in the seat — `SEAT` in `Helicopter.tsx`, tuned by
-      eye against the real rig. Still approximate (single point, no eye-relief
-      model) but genuinely inside the cabin looking at the panel, not a guess.
+- [x] Cockpit camera placed in the seat — now measured off the model's own
+      seated-crew eye meshes rather than tuned by eye. `SEAT` and all three
+      views live in `scene/views.ts`. **Left seat**, owner's call 2026-08-16
+- [x] Three camera views + the switcher — 1st person / helicopter's POV /
+      3rd person, the owner's names. `scene/views.ts`, `ui/ViewSwitcher.tsx`
+- [x] Drag-to-look with clamps, double-click to centre — `sim/look.ts`. Pulled
+      forward from Phase 6; the third-person view is not much use without it
+- [x] Environment map so the panel is legible at all — see "the cockpit was
+      dark because it is metal", below
 - [ ] **`sim/` rewritten from fixed-wing to rotary.** The cockpit rides along
       a fixed-wing approach for now — visually correct, physically not yet
-- [ ] Triangle and download budgets brought back under their ceilings
-- [ ] Chase and wing views + the view switcher
+- [ ] Triangle and download budgets brought back under their ceilings —
+      **202k triangles in the third-person view against a 150k ceiling**
+- [ ] Wing view (deferred — the three views above cover what was asked for)
 - [x] ~~Cockpit shell built in code~~ — superseded by the pivot, kept on disk.
       See the decision below.
       `scene/cockpitParts.ts` (~110 boxes as data) + `scene/Cockpit.tsx` (merges
@@ -250,6 +259,135 @@ the reading view.
 
 **Exit:** airport 1 looks genuinely good; ≤100 draw calls, ≤150k triangles, locked 60fps.
 - [ ] Exit criterion passed
+
+### Fixed: the aircraft was silently disappearing
+
+**2026-08-16.** Reported as "the dashboard is not visible". It was not a camera
+problem: on most loads **the entire EC135 was not being rendered**, and the
+grey-box world was all that was left. On the loads where it did appear, it was
+correct — which is what made it look like a framing issue rather than a bug.
+
+Root cause is one line in `scene/fitModel.ts`: `Box3.setFromObject`.
+
+`Box3.expandByObject` prefers `Mesh.boundingBox` when a mesh has one, and
+`SkinnedMesh.computeBoundingBox` builds that box from `getVertexPosition`,
+which walks the **bone world matrices**. Under `bindMode: 'attached'` the
+mesh's own world transform is only cancelled while it still matches
+`bindMatrixInverse` — i.e. while the aircraft is sitting at the origin. Once
+the rig has flown out to the approach start at z = -5000, that "local" box
+comes back carrying the aircraft's world position: measured **5,025 m deep**
+instead of the EC135's real 12.2 m.
+
+`fitModel` then did exactly what it was told — scaled the aircraft to fit that
+box (**0.00243 instead of 0.16755, about 69x too small**) and parked it 6 m
+behind the pilot's eye. A 15 cm helicopter, out of frame, behind the camera.
+
+And the box is **cached on first use**, so which of the two outcomes you got
+depended on a race between the GLTF resolving and the first physics step. That
+is the whole explanation for "it worked yesterday".
+
+Fix: measure `geometry.boundingBox` through the node matrices and never
+consult `Mesh.boundingBox`. Nothing world-dependent can leak in, so the result
+is identical whenever it runs. Verified by measuring the fitted model in the
+running app: 12.20 m long, 10.10 m rotor span, 3.89 m tall, skids on y = 0.
+
+**Note this supersedes the 2026-08-15 entry below.** That parent-space bug was
+real and its fix is still in the file, but it was not the whole story — and
+the seat values re-tuned against it were tuned against a broken fit.
+
+Known ceiling of the new version: it measures the **bind** pose, because it
+ignores skinning entirely. True for the EC135, whose skeleton only drives the
+two rotor bones and never leaves bind pose. A future model with a real
+deformation rig would need measuring once, before it is parented to the rig.
+
+### Decision: the seat is measured, not guessed — and it is the left one
+
+**Owner's call, 2026-08-16.** The pilot flies from the **left** seat. Worth
+recording as a deliberate departure rather than an error: a helicopter's
+pilot-in-command conventionally flies from the *right*, which is why the model
+puts its lead crew figure there.
+
+Every previous seat value in this file was somebody's estimate. It does not
+have to be — **the model ships two seated crew figures with actual eye meshes**,
+so the eye point is readable directly off `Eyes_Body6_0_1`:
+
+| | x | y | z |
+|---|---|---|---|
+| Left-seat eye (used) | -0.325 | 1.815 | -2.795 |
+| Right-seat eye | +0.370 | 1.815 | -2.795 |
+
+The camera then sits 300mm aft and 160mm above that, which is a pull-back, not
+a correction. An EC135 cockpit is genuinely cramped: from the true eye point
+the centre pedestal is **95 mm** from your face and swallows a third of the
+frame. Every simulator that ships a "virtual cockpit" sits its camera behind
+and above the head for the same reason.
+
+### Decision: three views, the owner's names
+
+**Owner's call, 2026-08-16.** `IMPLEMENTATION.md` said "chase and wing views".
+What shipped is three views under the owner's own names, and no wing view:
+
+| Label | What it is | Look behaviour |
+|---|---|---|
+| `1ST PERSON VIEW` | In the left seat | Turns in place, like a head |
+| `HELICOPTER'S POV` | Nose camera, front tip in frame | Turns in place |
+| `3RD PERSON VIEW` | Chase, whole aircraft | **Orbits** the aircraft |
+
+Buttons rather than a key: `IDEA.md` budgets five keys and all five are spoken
+for, and the view switch is the one control a visitor is likely to want before
+they have read anything.
+
+The two look behaviours are the point of the `orbit` flag in `scene/views.ts`.
+A seat camera that orbited would swing your head around the cockpit; a chase
+camera that turned in place would just look away from the aircraft. Same drag,
+two correct answers.
+
+**The nose camera has exactly one place it can go.** Measured top-of-fuselage
+profile down the centreline:
+
+| z | -4.5 | -4.0 | -3.5 | -3.0 | -2.5 | -2.0 | -1.0 | -0.5 |
+|---|---|---|---|---|---|---|---|---|
+| top y | 1.53 | 1.86 | 2.09 | 2.30 | 2.79 | 2.81 | 2.94 | 2.96 |
+
+The main rotor disc occupies y 2.60 → 3.32 across all of it, so aft of z = -3.0
+the cabin roof and the blades leave no gap whatsoever. Forward of that the nose
+drops away and opens a ~350mm slot. The camera sits in the middle of it. The
+nose then falls away at about 33°, so the view has to look down at least that
+far to hold the tip in frame at all — every degree of which is sky given up.
+That trade-off is the reason for the pitch value, not framing taste.
+
+### Fixed: the cockpit was dark because it is metal
+
+Adding lights was never going to work. **Every material on the EC135 carries a
+real `metalnessMap`** from the original PBR authoring — the `metalness: 1,
+roughness: 1` scalars are correct glTF factors multiplying those maps, not the
+exporter defaulting. A metal surface has no diffuse response at all; it is only
+a reflection. With no environment in the scene, large parts of the instrument
+panel rendered very close to black no matter how many lamps were pointed at it.
+
+`scene/CabinEnvironment.tsx` generates a PMREM from three's own
+`RoomEnvironment` at boot. No new dependency, and nothing against the 40MB
+download budget — the cube map is built on the GPU from a handful of boxes.
+This is a stand-in for legibility, not art direction; the Phase 3 lighting pass
+and the lightmap bake replace it.
+
+An `ambientLight` was added alongside it for the cabin interior, which the roof
+shades from both the hemisphere and the directional light.
+
+### Measured after the change
+
+| View | Draw calls | Triangles |
+|---|---|---|
+| 1st person | 15 | 110,776 |
+| Helicopter's POV | 14 | 106,098 |
+| 3rd person | 32 | **202,348** |
+
+Draw calls are comfortable against the ceiling of 100. **Triangles are not:
+third person is 35% over the 150k ceiling**, because it shows the whole
+airframe plus both crew figures. This is the budget problem `PROGRESS` already
+flagged at the pivot, now with a number attached and a view that provokes it.
+Cutting the crew figures and the cabin interior from exterior views is the
+obvious first move and costs nothing visible.
 
 ### Decision: the helicopter pivot
 
@@ -665,6 +803,20 @@ and mobile build both work. Three strangers completed the loop unaided.
 
 ## Change log
 
+- 2026-08-16 — **The aircraft was invisible on most loads.** Root-caused to
+  `Box3.setFromObject` in `fitModel.ts` reading a skinned mesh's cached
+  bounding box, which carries the aircraft's world position once the rig has
+  flown out — measured 5,025m deep, fit the EC135 69x too small, parked it
+  behind the camera. Cached on first use, hence intermittent. See "Fixed: the
+  aircraft was silently disappearing".
+  Then, on top of that fix: seat re-measured off the model's own crew eye
+  meshes and moved to the **left** seat; three named camera views with a
+  switcher (`scene/views.ts`, `ui/ViewSwitcher.tsx`); drag-to-look with clamps
+  and double-click-to-centre (`sim/look.ts`, pulled forward from Phase 6);
+  `RoomEnvironment` PMREM so the metal instrument panel is legible
+  (`scene/CabinEnvironment.tsx`). 55 tests, lint, boundary check and build all
+  pass. 15 draw calls / 111k triangles in the seat; 32 / 202k in third person,
+  which is over the triangle ceiling.
 - 2026-08-15 — EC135 wired into the real `CameraRig` (`App.tsx`), not just
   `?demo=heli` — the owner asked for it in the actual running site. Found and
   fixed a real bug in the process: `fitModel.ts` measured in world space and

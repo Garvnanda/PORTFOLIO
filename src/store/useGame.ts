@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import type { ContextLabel, Phase } from '../sim/context';
 import type { Grade } from '../sim/grading';
+import { resetLook } from '../sim/look';
+import type { ViewId } from '../scene/views';
 
 /**
  * Discrete state only — the things that change a handful of times per session.
@@ -22,11 +24,14 @@ interface GameState {
   /** Last radio line. PLACEHOLDER until the owner writes them in Phase 8. */
   radio: string | null;
   lastGrade: Grade | null;
+  /** Which camera the player is flying from. See `scene/views.ts`. */
+  view: ViewId;
 
   setPhase: (phase: Phase) => void;
   setPrompt: (prompt: ContextLabel | null) => void;
   setRadio: (radio: string | null) => void;
   setGrade: (grade: Grade | null) => void;
+  setView: (view: ViewId) => void;
 }
 
 export const useGame = create<GameState>((set, get) => ({
@@ -37,6 +42,9 @@ export const useGame = create<GameState>((set, get) => ({
   prompt: null,
   radio: null,
   lastGrade: null,
+  // The seat is the premise (see IDEA.md); the other two are there to be
+  // discovered, not to be the default.
+  view: 'first',
 
   setPhase: (phase) => {
     if (get().phase !== phase) set({ phase });
@@ -48,4 +56,11 @@ export const useGame = create<GameState>((set, get) => ({
     if (get().radio !== radio) set({ radio });
   },
   setGrade: (lastGrade) => set({ lastGrade }),
+  setView: (view) => {
+    if (get().view === view) return;
+    // A view change is a new place to be looking from, so the accumulated
+    // drag-look goes with the old one.
+    resetLook();
+    set({ view });
+  },
 }));

@@ -49,6 +49,12 @@ function DevBudget() {
   useEffect(() => {
     if (!IS_DEV) return;
     Object.assign(window, {
+      // Every cockpit-framing bug this project has had was found by measuring
+      // the live scene graph, not by reading the model in Blender. Keep the
+      // handle: `__scene.getObjectByName(...)` plus a Box3 answers "where
+      // exactly is the panel" in one console line.
+      __scene: scene,
+      __camera: camera,
       __budget: () => {
         gl.info.reset();
         gl.render(scene, camera);

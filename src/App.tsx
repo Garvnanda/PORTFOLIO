@@ -1,14 +1,18 @@
 import { Suspense } from 'react';
 import { Canvas } from '@react-three/fiber';
+import { CabinEnvironment } from './scene/CabinEnvironment';
 import { CameraRig } from './scene/CameraRig';
 import { Chevrons } from './scene/Chevrons';
-import { Helicopter, SEAT } from './scene/Helicopter';
+import { Helicopter } from './scene/Helicopter';
+import { SEAT, VIEWS } from './scene/views';
 import { TargetMarker } from './scene/TargetMarker';
 import { World } from './scene/World';
 import { AIRCRAFT_CREDIT } from './content/credits';
+import { useGame } from './store/useGame';
 import { Dev, DevPerf } from './ui/Dev';
 import { Hud } from './ui/Hud';
 import { TuningPanel } from './ui/TuningPanel';
+import { ViewSwitcher } from './ui/ViewSwitcher';
 import { useDevControls } from './ui/useDevControls';
 
 /*
@@ -41,6 +45,9 @@ const CAMERA = { fov: 62, near: 0.1, far: 25000 };
 
 export default function App() {
   const { showGrid } = useDevControls();
+  // Discrete — three times a session at most, which is exactly what the store
+  // is for. The frame loop reads it through `getState()`, not this.
+  const view = useGame((s) => s.view);
   // The chapter tween needs the panel's world pose, so the ref crosses out of
   // the rig here rather than the tween hunting for it in the scene graph.
   // const fms = useRef<Mesh>(null);
@@ -58,8 +65,15 @@ export default function App() {
         flat
       >
         <DevPerf />
+        <CabinEnvironment />
         <hemisphereLight args={['#cfe0ee', '#4d5158', 2.2]} />
         <directionalLight position={[600, 800, 400]} intensity={2.6} />
+        {/* The cabin roof shades the panel from both of the above, and a dark
+            grey instrument panel under a sky-blue hemisphere reads as black.
+            An ambient term is the only fill that costs no draw call and casts
+            no shadow — see the budget in CLAUDE.md. Placeholder until the
+            Phase 3 lighting pass and the lightmap bake. */}
+        <ambientLight intensity={1.1} />
         <World showGrid={showGrid} />
         <Chevrons />
         <TargetMarker />
@@ -69,9 +83,10 @@ export default function App() {
               centreline — line up with the rig's origin (the eye). */}
           <Suspense fallback={null}>
             <group position={[-SEAT.x, -SEAT.y, -SEAT.z]}>
-              {/* The pilot doesn't see their own seated figure — this is a
-                  first-person view, not a third-person one. */}
-              <Helicopter showCrew={false} />
+              {/* The crew figures are right in an exterior view and impossible
+                  in the seat, where the pilot's own head would be rendered
+                  around the camera. */}
+              <Helicopter showCrew={VIEWS[view].crew} />
             </group>
           </Suspense>
           {/* <Fms ref={fms} /> */}
@@ -79,6 +94,7 @@ export default function App() {
         {/* <ChapterCamera panel={fms} /> */}
       </Canvas>
       <Hud />
+      <ViewSwitcher />
       {/* CC-BY: the EC135 requires this credit wherever it's shown. Only the
           aircraft — the pad model doesn't render in this route yet. */}
       <footer className="credits">

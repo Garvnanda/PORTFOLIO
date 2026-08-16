@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import { Vector3, type Group, type Object3D } from 'three';
 import { fitModel } from './fitModel';
+import { SEAT } from './views';
 
 /**
  * The aircraft: a Eurocopter EC135, CC-BY-4.0 by GRIP420 on Sketchfab.
@@ -40,26 +41,11 @@ const TAIL_RATIO = 5.7;
 const CREW_ROOTS = ['ResucePilot_Final1', 'ResucePilot_Final2'];
 
 /**
- * The pilot's eye, in the fitted model's own space: origin at the airframe's
- * footprint centre, y = 0 at the skids, nose toward -Z. `FORWARD` is confirmed
- * against the model, not assumed — the tail rotor sits at world Z ≈ +4.8 post-fit
- * and the windscreen at Z ≈ -2.5, so nose-toward-`-Z` is correct to within 2°.
- *
- * `Box3.setFromObject` over these meshes does measure correctly here, despite
- * every mesh being a `SkinnedMesh` bound to one root joint — the skeleton never
- * moves from bind pose (only the rotor bones are driven, in `useFrame` below),
- * so bind pose *is* the current pose. That was the earlier, wrong assumption.
- *
- * Measured from the two front-seat meshes (`Object_13`/`Object_15`, a
- * symmetric pair either side of the centreline): seat top ≈ y 1.78, seat
- * depth centred at z -2.86. `x` picks the right-hand seat.
- *
- * Still a single point, not a modelled eye-relief — nudge while looking at
- * `?demo=heli` if it reads wrong. Nothing else depends on these three numbers.
+ * Nose direction in the fitted model's own space — confirmed against the model
+ * rather than assumed: post-fit the tail rotor sits at z ≈ +5.4 and the nose
+ * tip at z ≈ -4.3. The seat and the other two camera views live in
+ * `scene/views.ts`, measured in the same space.
  */
-export const SEAT = { x: 0.3, y: 1.85, z: -3.15 } as const; // m
-
-/** Nose direction in the same space. */
 export const FORWARD = { x: 0, y: 0, z: -1 } as const;
 
 /** Mount-time scratch. Nothing here is touched from the frame loop. */
