@@ -4,22 +4,17 @@ Derived from `IMPLEMENTATION.md`. Update after every meaningful change.
 A phase is done only when its exit criterion passes.
 
 **Current phase:** Phase 3 — **the aircraft is a helicopter, the landing site is
-a helipad, and the controls are arcade-direct.** Two flight-model rewrites in
-two days: fixed-wing → cyclic/collective rotary (2026-08-16) → the current
-arcade scheme (2026-08-17), after the owner flew the rotary model and it still
-read as an airplane. `sim/flightModel.ts` now has no attitude at all — no pitch,
-no roll, no bank, no turn. Shift/Ctrl/Up/Down/Left/Right each drive one velocity
-component directly.
+a helipad, and `sim/` now implements the rotary model.** The fixed-wing code
+that shipped in Phase 1 is gone: `runway.ts` and `corridor.ts` are deleted,
+`pad.ts` and `approach.ts` replace them, and the flight model hovers.
 
 **What is outstanding is the owner's, not the agent's:** the feel has never been
 flown by a human. An integration test proves the approach is *landable*; only a
 person at the keyboard can say whether it is *good*. That is Phase 1's exit
-criterion, re-run against this model, and IMPLEMENTATION.md is explicit that it
-has to happen before the phase closes.
+criterion, re-run against the rotary model, and IMPLEMENTATION.md is explicit
+that it has to happen before the phase closes.
 
-Read "Decision: arcade controls" first, then "The rotary rewrite" below it for
-how the pad and the funnel got here, and "Fixed: the aircraft was silently
-disappearing" for the fitModel bug from the day before.
+Read "The rotary rewrite" and "Fixed: the aircraft was silently disappearing".
 
 ---
 
@@ -245,10 +240,8 @@ the reading view.
       forward from Phase 6; the third-person view is not much use without it
 - [x] Environment map so the panel is legible at all — see "the cockpit was
       dark because it is metal", below
-- [x] **`sim/` rewritten from fixed-wing to rotary, then rotary to arcade** —
-      see "Decision: arcade controls" and "The rotary rewrite"
+- [x] **`sim/` rewritten from fixed-wing to rotary** — see "The rotary rewrite"
 - [x] The helipad is the landing site, replacing the white runway rectangle
-- [x] The rotor spins down after landing instead of stopping instantly
 - [ ] **The feel re-tuned and Phase 1's exit criterion re-run — owner's job**
 - [ ] Triangle and download budgets brought back under their ceilings —
       **259k triangles in the third-person view against a 150k ceiling**
@@ -272,101 +265,6 @@ the reading view.
 
 **Exit:** airport 1 looks genuinely good; ≤100 draw calls, ≤150k triangles, locked 60fps.
 - [ ] Exit criterion passed
-
-### Decision: arcade controls
-
-**Owner's call, 2026-08-17,** one day after the rotary rewrite below shipped.
-The owner flew it and said the plain thing: *"it's still rotating and moving
-like an airplane... the controls are not that easy."* Also flagged: the rotor
-blades stopped dead the instant the skids touched down, instead of winding
-down.
-
-The rotary model was a genuine improvement — release the cyclic and it hovers,
-the collective is its own axis, nothing in it was fixed-wing any more — and it
-still didn't land. The reason is structural, not a tuning miss: cyclic and
-collective are both **attitude control**. The player commands a lean or a pitch
-and waits for the aircraft to answer. That indirection is what "airplane" means
-here, independent of how the resulting motion behaves — banking to turn reads
-as an airplane turning even when the aircraft under it is mechanically a
-helicopter.
-
-The owner specified the replacement exactly, including the one thing to keep:
-
-> shift - accelerate more, ctrl - decelerates, up arrow - altitude above, down
-> arrow - altitude down, left arrow - left movement, right arrow - right
-> movement... automatic acceleration will work just like it is working right
-> now after pressing start
-
-That last clause is load-bearing. "Right now after pressing START" the
-aircraft is already moving forward with no key touched — `resetFlight` starts
-it at 40 m/s on the approach. The instruction was to keep *that*, not to make
-the player hold a key to fly forward. So neutral input is not idle; it is
-`CRUISE_SPEED`. Ctrl pulls it down from there, Shift pushes it up. There is no
-version of this scheme where letting go means stopping.
-
-#### What changed, and what got deleted rather than adapted
-
-`Flight` no longer has `pitch`, `roll`, `prevPitch`, `prevRoll`, or
-`collective`. Not zeroed out — removed. There is no attitude for the arcade
-scheme to have; a field nothing ever writes to is a lie waiting to be read.
-`inPitch`/`inRoll`/`inThrottle` became `inSpeed`/`inAltitude`/`inLateral`,
-naming what they now actually are.
-
-`sim/flightModel.ts` — rewritten. Each of Shift/Ctrl, Up/Down, Left/Right damps
-one velocity component (`speed`, `vs`, `latSpeed`) straight toward a target;
-none of them touches an attitude on the way. Heading is never written by any
-input — Left/Right is a pure sideways translation in world space. `MAX_CYCLIC`,
-`MAX_BANK`, `TURN_GAIN`, `turnAuthority()` are gone with the concept of turning
-at all.
-
-`sim/approach.ts` — the funnel's lateral correction used to blend between
-steering (nudge heading) and sliding (nudge `latSpeed`) based on forward speed,
-because the rotary model could still turn. It cannot any more, so that branch
-is deleted rather than left as a dead `if` that can no longer fire. The
-vertical correction now pushes `vs` directly — there is no collective layer to
-push through instead.
-
-`sim/grading.ts` — the heading term is gone. With no yaw input, `f.heading`
-never moves, so a term scoring alignment with the pad's marking would always
-compute the same number for every landing. Scoring an axis the player has no
-way to affect is not a stricter grade, it is a constant with extra steps.
-
-`scene/CameraRig.tsx` — the rig and camera rotation no longer carry a pitch or
-roll term at all; the airframe stays level and only its position moves.
-`scene/views.ts` lost `rollGain`, which existed only to scale a roll the
-aircraft can no longer have.
-
-#### Fixed: the rotor spins down, it does not stop
-
-`Flight.rotorSpeed` (0..1) is new. It damps toward 1 while airborne and toward
-0 once `onGround`, at different rates on purpose: spin-up is fast (~0.3s,
-because the player is already moving the instant they lift off again) and
-spin-down is slow (~3-4s, because "stop slowly slowly" was the ask).
-
-`scene/Helicopter.tsx` reads it directly from the sim singleton inside its own
-`useFrame`, the same pattern `CameraRig` already uses for `flight` — not
-through a React prop, which would need a parent re-render to update and is
-exactly the per-frame `setState` CLAUDE.md rule 2 exists to prevent. The `rotor`
-prop still exists and still works, purely so `?demo=heli` — which has no flight
-model to read — can drive the blades from its own ROTOR button instead.
-
-#### Verified
-
-Rewrote `flightModel.test.ts`, `approach.test.ts`, `grading.test.ts`,
-`presets.test.ts` and the autopilot in `approachFlight.test.ts` against the new
-axes. 65 tests, down from 69 — the heading and attitude-clamp tests came out,
-the rotor spin-up/spin-down tests went in. The full-approach integration test
-needed real
-retuning, not just a rename: a bang-bang autopilot that releases Shift/Ctrl to
-"coast" now re-accelerates toward `CRUISE_SPEED` instead of holding, since
-neutral is cruise by design — the fix was staging deceleration as a sequence of
-brake thresholds that never fully release. Currently lands **89 fpm, 2.6m from
-the pad centre, 0.2 m/s drift**.
-
-Lint, boundary check and build all pass. **Not verified by a human at the
-keyboard** — R3F pauses when the browser tab loses focus, which makes
-programmatic key-holding useless for testing feel, so this is squarely Phase
-1's exit criterion, waiting on the owner.
 
 ### The rotary rewrite
 
@@ -1038,21 +936,6 @@ and mobile build both work. Three strangers completed the loop unaided.
 
 ## Change log
 
-- 2026-08-17 — **Arcade controls, replacing cyclic/collective one day after it
-  shipped.** Owner flew the rotary model: still read as an airplane (banking to
-  turn, pitching to change speed), and the rotor stopped dead on touchdown
-  instead of winding down. Both fixed. `Flight.pitch`/`.roll`/`.collective`
-  removed entirely — no attitude anywhere in the model now. Shift/Ctrl, Up/Down,
-  Left/Right each drive a velocity component directly; neutral holds
-  `CRUISE_SPEED`, preserving the auto-forward-flight the owner asked to keep.
-  Heading never changes — Left/Right is a translation, not a turn.
-  `Flight.rotorSpeed` added, read live by `Helicopter.tsx`: fast spin-up
-  (~0.3s), slow spin-down (~3-4s) once parked. `approach.ts`'s funnel and
-  `grading.ts`'s score both dropped their heading-dependent logic, since there
-  is no heading input left to score or correct. 65 tests (was 69 — heading
-  tests out, rotor tests in), lint, boundary check and build all pass.
-  Integration-tested end to end: 89 fpm, 2.6m off centre, 0.2 m/s drift.
-  **Not flown by a human — still the outstanding item.**
 - 2026-08-17 — **The rotary rewrite.** Owner flew it and said the controls were
   an aeroplane's. They were. `runway.ts` and `corridor.ts` deleted; `pad.ts` and
   `approach.ts` added; `flightModel`, `grading`, `ground`, `context`, `state`

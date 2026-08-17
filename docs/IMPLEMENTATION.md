@@ -90,11 +90,9 @@ project sits on top of it:
 
 - [x] Aircraft and pad sourced, processed (`scripts/build-models.mjs`), rendering
 - [x] Rotor driven from code; asset viewer at `?demo=heli`; CC-BY credits on page
-- [x] **`sim/` rewritten from fixed-wing to rotary, then rotary to arcade
-      controls one day later** (owner's call, 2026-08-17 — the cyclic/collective
-      model still read as an airplane). `flightModel`, `corridor` → `approach.ts`,
-      `grading`, `runway` → `pad.ts`, `context` loses the gear prompts, and the
-      tests that go with them. See `TECHNICAL.md`, `PROGRESS.md`
+- [x] **`sim/` rewritten from fixed-wing to rotary** — `flightModel`, `corridor`
+      → `approach.ts`, `grading`, `runway` → `pad.ts`, `context` loses the gear
+      prompts, and the tests that go with them. See `TECHNICAL.md`
 - [x] The helipad is the landing site in the sim, not a white rectangle —
       `World.tsx` renders `helipad.glb` and `pad.ts` is measured off it
 - [ ] **Re-tune the feel and re-run the Phase 1 exit criterion against it.**

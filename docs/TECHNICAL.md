@@ -87,74 +87,74 @@ Brotli enabled. `.glb` and `.ktx2` are already compressed — do not double-comp
 
 Seven tunable constants. Pure functions. No React.
 
-**The aircraft is a helicopter** (owner's call, 2026-08-15). It flew a cyclic
-and collective model for one day (2026-08-16). **As of 2026-08-17 it does not
-any more** — see "Decision: arcade controls" in `PROGRESS.md`. The owner flew
-the cyclic model and it still read as an airplane: banking to turn, pitching to
-change speed. Both are indirect — command an attitude, wait for the aircraft to
-catch up — and indirection is what reads as "airplane" regardless of how the
-attitude itself behaves. The current model commands velocity straight from the
-keys, no attitude anywhere in it.
+**The aircraft is a helicopter** (owner's call, 2026-08-15 — see `PROGRESS.md`),
+and as of 2026-08-17 `sim/` implements it. The fixed-wing model that shipped in
+Phase 1 is gone, along with `runway.ts` and `corridor.ts`.
 
-### The arcade model
+### The rotary model
 
-Still seven constants, still damped, still no physics engine. Three axes, six
-keys, no chords — each key drives one number directly.
+Same shape as before: seven constants, damped, no physics engine. The five keys
+do not change — only what they mean.
 
-| Key | Drives |
-|---|---|
-| Shift / Ctrl | Speed — past cruise, or down toward a stop |
-| Up / Down | Vertical speed, directly |
-| Left / Right | Sideways speed, directly — **never a turn** |
-
-W/A/S/D alias the arrows for muscle memory; they are not a fourth axis.
+| Key | Fixed-wing meaning | Rotary meaning |
+|---|---|---|
+| W / S | Pitch | Cyclic fore/aft — nose down accelerates, nose up decelerates |
+| A / D | Roll | Cyclic lateral — bank, which turns *or* slides |
+| Shift / Ctrl | Throttle | Collective — climb and descend |
 
 ```ts
 export const TUNING = {
-  CRUISE_SPEED: 40, // m/s, the speed with neither Shift nor Ctrl held
-  MAX_SPEED:    55, // m/s, full Shift
-  SPEED_RATE:   0.6, // 1/s — how quickly speed follows Shift/Ctrl
-  VS_MAX:       5,   // m/s, vertical speed at full Up or Down
-  VS_RATE:      2.0, // 1/s — how quickly vertical speed follows Up/Down
-  LAT_MAX:      8,   // m/s, sideways speed at full Left or Right
-  LAT_RATE:     2.0, // 1/s — how quickly sideways speed follows Left/Right
+  CYCLIC_RATE:    1.1,   // rad/s at full input — attitude response
+  BANK_RATE:      1.6,   // rad/s
+  TURN_GAIN:      0.9,   // rad/s of heading per rad of bank, once moving
+  MAX_SPEED:      55,    // m/s — full nose-down settles here (107kt)
+  DRAG_K:         0.45,  // 1/s — how quickly speed follows the cyclic
+  COLLECTIVE_K:   5,     // m/s of vertical speed at full collective
+  COLLECTIVE_LAG: 2.0,   // 1/s — rotor inertia, the beat before it climbs
 };
 ```
 
-Four differences that matter, most of them stripped-out rather than added:
+Four differences that matter, all of them consequences of the aircraft:
 
-1. **No attitude.** `Flight` has no `pitch` or `roll` field any more. The
-   aircraft never banks, never noses down — Shift/Ctrl/Up/Down/Left/Right each
-   damp a velocity component straight toward a target. What the airframe looks
-   like is not a proxy for what it is about to do; they are the same number.
-2. **Heading never changes.** There is no yaw input at all. Left/Right is a
-   pure sideways translation in world space, not a turn — the exact control
-   that used to read as "still an airplane" (bank-to-turn) is gone, not tuned.
-3. **Neutral is cruise, not idle.** With no Shift and no Ctrl held the target
-   speed is `CRUISE_SPEED`, not zero — this is the "automatic acceleration"
-   the owner asked to keep: press START and the aircraft is already flying
-   itself forward, no key required. Ctrl pulls that down toward a stop; there
-   is no reverse.
-4. **No stall, no gear.** Unchanged from the cyclic model — the EC135 has
-   skids, so `GEAR UP` / `GEAR DOWN` were never brought back.
+1. **Speed is not a lever, it is a result.** Nose attitude commands a speed and
+   `DRAG_K` decides how fast it gets there, so releasing the cyclic brings the
+   aircraft to a hover. There is no `MIN_SPEED` — a helicopter can sit still,
+   and can back up, which is the whole point of the landing.
+2. **Vertical speed is decoupled from attitude.** Collective drives it directly.
+   This is the single biggest change in feel: on the old model the only way to
+   arrest a descent was to raise the nose, which also killed the speed holding
+   the aircraft up.
+3. **Bank does two different things.** Above `TURN_SPEED` it turns the aircraft;
+   in the hover it slides it sideways, and the two blend. Banking on the spot
+   and spinning like a top is the most obviously wrong thing a helicopter model
+   can do, and lining up on a pad is done by sliding.
+4. **No stall, no gear.** The EC135 has skids, so `GEAR UP` / `GEAR DOWN` are
+   gone from the context system and nothing has taken the slot.
 
-**The rotor spins down after landing, not on landing.** `Flight.rotorSpeed`
-(0..1) damps toward 0 once `onGround`, at a slow rate (~3-4s to a stop) so the
-blades visibly wind down rather than snapping still — and back toward 1 fast
-(~0.3s) the moment Up is pressed to lift off again. `scene/Helicopter.tsx`
-reads it directly from the sim singleton every frame, the same way
-`CameraRig` reads `flight` itself, rather than through a prop a parent would
-have to re-render to update.
+**`ACCEL_GAIN` was dropped from the sketch above.** An acceleration gain and a
+drag coefficient are the same equation as a damp toward a pitch-proportional
+target — but written separately they set the top speed *implicitly*, at
+`ACCEL_GAIN * MAX_CYCLIC / DRAG_K`, which then silently disagrees with the
+`MAX_SPEED` sitting next to them. (With the numbers first sketched here it would
+have been 22 m/s against a declared 55.) Written as a damp, `MAX_SPEED` means
+what it says.
 
-**Tuning is the job, not the maths.** Signs it's right: releasing everything
-holds a steady cruise; Shift/Ctrl/Up/Down/Left/Right each answer immediately
-and settle without overshoot; nothing the player does ever rotates the
-airframe.
+**Collective is spring-centred, not a lever.** A real collective holds where you
+put it; this one returns to the hover when you let go. That is a deliberate
+arcade choice and the reason is the keyboard: `inThrottle` is only ever -1, 0 or
+1, so a lever would give three descent rates and no way to ask for a gentle one.
+Spring-centred plus `COLLECTIVE_LAG` turns a short tap into a small vertical
+speed, which is what makes the last few metres flyable. It also means releasing
+everything holds the altitude, which is the forgiving default a stranger needs.
+
+**Tuning is the job, not the maths.** Signs it's right: a hover holds without
+constant correction; small cyclic inputs translate the aircraft rather than
+swinging it; it settles when the controls are released instead of drifting away.
 
 The constants are **not** hard-coded: the owner's Phase 1 call was that
 sensitivity and speed are player preferences, so they ship as low/med/high
-presets in `sim/presets.ts`. Sensitivity drives `SPEED_RATE`/`VS_RATE`/
-`LAT_RATE`; speed drives `CRUISE_SPEED`/`MAX_SPEED`.
+presets in `sim/presets.ts`. The rotary rewrite keeps that — sensitivity drives
+the three rate constants, speed drives `MAX_SPEED` and `DRAG_K`.
 
 ---
 
@@ -188,21 +188,20 @@ different shape:
 - The approach runs down a **6° path to a hover point 30m above the pad**, not a
   3° glideslope to a 3km runway. Steeper because a helicopter can fly it, and
   because a shallow approach puts the pad under the nose where it cannot be
-  seen. The last 30m are flown vertically, on Up/Down alone.
+  seen. The last 30m are flown vertically, on the collective alone.
 - Lateral slack narrows onto the **pad centre**: 200m at 1.6km out, 8m at the
   pad. A far tighter target than a 45m-wide strip — but the aircraft can stop
   and correct, which a fixed-wing cannot.
-- **The vertical correction pushes `vs` directly, in m/s.** There is no pitch to
-  nudge and no collective layer between the correction and the number it moves —
-  Up/Down drive vertical speed with nothing in between, so the funnel does too.
-- **The lateral correction is unconditionally a sideways push on `latSpeed`.**
-  The arcade control scheme dropped the turn along with the bank that used to
-  drive it, so the earlier version's "steer when moving, slide when slow"
-  branch has nothing left to steer with — removed rather than kept as a branch
-  that can no longer fire.
-- The rule that matters carries over unchanged, from every version of this file:
-  **inside the funnel the correction is exactly zero**, so the player never
-  feels it. It only bites when they are about to lose the pad.
+- **The vertical correction moves the collective, not the pitch.** On the rotary
+  model pitch is speed; nudging it to fix an altitude error would quietly shove
+  the aircraft along the approach instead of down it. This is the one place the
+  old corridor's logic was actively wrong rather than just mis-shaped.
+- **The lateral correction steers when moving and slides when not**, mirroring
+  what bank does in the flight model. Yawing a stationary helicopter toward the
+  pad achieves nothing except a bad heading score at touchdown.
+- The rule that matters carries over unchanged: **inside the funnel the
+  correction is exactly zero**, so the player never feels it. It only bites when
+  they are about to lose the pad.
 
 Slack *below* the path stays asymmetric, for the same reason it was on the
 runway: symmetric slack is wider than the path's own height for most of the
@@ -221,7 +220,7 @@ better than its own do.
 
 ---
 
-## Input — three axes, arcade-direct
+## Input — five keys
 
 ```ts
 // sim/input.ts
@@ -231,17 +230,15 @@ addEventListener('keyup',   e => keys.delete(e.code));
 addEventListener('blur',    () => keys.clear());   // prevents stuck keys on tab-away
 
 export function readInput(f: Flight) {
-  f.inSpeed    = bit('ShiftLeft') - bit('ControlLeft');
-  f.inAltitude = bit('ArrowUp','KeyW') - bit('ArrowDown','KeyS');
-  f.inLateral  = bit('ArrowRight','KeyD') - bit('ArrowLeft','KeyA');
+  f.inPitch    = bit('KeyS','ArrowDown') - bit('KeyW','ArrowUp');
+  f.inRoll     = bit('KeyD','ArrowRight') - bit('KeyA','ArrowLeft');
+  f.inThrottle = bit('ShiftLeft') - bit('ControlLeft');
 }
 ```
 
-**Rewritten 2026-08-17** for the arcade control scheme — see "Decision: arcade
-controls" in `PROGRESS.md`. The keys read directly as the three velocity axes
-the flight model commands; there is no cyclic or collective layer between them
-any more. W/A/S/D alias the arrows rather than driving a separate pitch/roll
-pair, which is what they did under the cyclic model.
+The five keys survive the pivot unchanged; only their meaning moves, and
+`sim/input.ts` needs no edit at all — `inPitch`, `inRoll` and `inThrottle` are
+read as cyclic and collective instead.
 
 **Context action** — one key that is always correct. Two labels now, not four:
 the gear prompts described a control the EC135 does not have.

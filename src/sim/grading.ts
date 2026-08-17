@@ -7,18 +7,16 @@ import type { Flight } from './state';
  * state anywhere in this project — a visitor who rage-quits leaves with a worse
  * impression of the owner than a visitor who greases it on the first go.
  *
+ * Rewritten for the pad. Sink rate survives unchanged; centreline offset and
+ * the flare do not apply to a helicopter, and two rotary-specific terms take
+ * their place:
+ *
  * | Term | Why it is in |
  * |---|---|
- * | Sink rate | The same instinct every version of this file has had |
- * | Offset from the pad centre | A pad has a circle to hit |
- * | Drift | The failure mode this control scheme actually has: sliding sideways on touchdown |
- *
- * **Heading is gone, 2026-08-17.** The arcade control scheme has no yaw input —
- * `flightModel.ts` never changes `heading` — so a term scoring how well the
- * aircraft lined up with the pad's marking would always compute the same
- * number. Scoring something the player has no way to affect is not a stricter
- * grade, it is a constant with extra steps. Removed with the control scheme
- * that made it meaningful, rather than left in and always zero.
+ * | Sink rate | The same instinct as before, and still the main one |
+ * | Offset from the pad centre | Replaces centreline. A pad has a circle to hit |
+ * | Drift | The rotary failure mode: touching down while still sliding |
+ * | Heading vs the pad's marking | Cheap, readable, rewards a tidy approach |
  */
 
 /** m/s to feet per minute — the unit every pilot judges a landing in. */
@@ -32,6 +30,7 @@ const FREE_DRIFT = 1; // m/s
 
 const OFFSET_WEIGHT = 3; // points per metre from the centre
 const DRIFT_WEIGHT = 8; // points per m/s over the free allowance
+const HEADING_WEIGHT = 0.12; // points per degree off the pad's marking
 const OFF_PAD_PENALTY = 25; // points for not being on the deck at all
 
 export interface Grade {
@@ -39,8 +38,15 @@ export interface Grade {
   fpm: number;
   offset: number; // m from the pad centre
   drift: number; // m/s horizontal at touchdown
+  headingError: number; // rad, signed, -PI..PI
   onPad: boolean;
   verdict: string;
+}
+
+/** Shortest signed angle to zero. Landing 350° off is 10° off, not 350°. */
+function normaliseAngle(a: number): number {
+  const wrapped = ((a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+  return wrapped - Math.PI;
 }
 
 /**
@@ -76,12 +82,14 @@ export function grade(f: Flight, pad: Pad): Grade {
   const offset = Math.sqrt(dx * dx + dz * dz);
 
   const drift = Math.sqrt(f.speed * f.speed + f.latSpeed * f.latSpeed);
+  const headingError = normaliseAngle(f.heading - pad.heading);
   const onPad = offset <= pad.deckRadius;
 
   let score = 100;
   score -= Math.max(0, fpm - FREE_FPM) * 0.08;
   score -= offset * OFFSET_WEIGHT;
   score -= Math.max(0, drift - FREE_DRIFT) * DRIFT_WEIGHT;
+  score -= Math.abs((headingError * 180) / Math.PI) * HEADING_WEIGHT;
   if (!onPad) score -= OFF_PAD_PENALTY;
 
   return {
@@ -89,6 +97,7 @@ export function grade(f: Flight, pad: Pad): Grade {
     fpm,
     offset,
     drift,
+    headingError,
     onPad,
     verdict: verdictFor(fpm),
   };

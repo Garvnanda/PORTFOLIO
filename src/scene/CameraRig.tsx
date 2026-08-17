@@ -147,17 +147,15 @@ function applyTransforms(
   const x = lerp(flight.prevPos.x, flight.pos.x, alpha);
   const y = lerp(flight.prevPos.y, flight.pos.y, alpha);
   const z = lerp(flight.prevPos.z, flight.pos.z, alpha);
+  const pitch = lerp(flight.prevPitch, flight.pitch, alpha);
+  const roll = lerp(flight.prevRoll, flight.roll, alpha);
   const heading = lerp(flight.prevHeading, flight.heading, alpha);
 
   // heading + PI: the aircraft flies toward +Z and everything with a forward
   // axis looks down its own -Z, so it has to be turned around.
-  //
-  // No pitch or roll term any more — the arcade control scheme never gives the
-  // airframe an attitude, so the rig stays level and only its position moves.
-  // See "Decision: arcade controls" in PROGRESS.md.
   if (rig) {
     rig.position.set(x, y + EYE_HEIGHT, z);
-    rig.rotation.set(0, heading + Math.PI, 0);
+    rig.rotation.set(pitch, heading + Math.PI, -roll);
   }
 
   if (chapterOwnsCamera) return;
@@ -166,7 +164,11 @@ function applyTransforms(
 
   // Aim first: an orbiting view places itself relative to where it is looking,
   // so the rotation has to be settled before the position is worked out.
-  camera.rotation.set(look.pitch - view.pitch, heading + Math.PI + look.yaw, 0);
+  camera.rotation.set(
+    pitch - view.pitch + look.pitch,
+    heading + Math.PI + look.yaw,
+    -roll * view.rollGain,
+  );
 
   // The rig's origin is the seat, which is what the table's offsets are from.
   _offset.set(view.dx, view.dy, view.dz);
@@ -178,7 +180,7 @@ function applyTransforms(
   } else {
     // Fixed to the airframe: dragging to look turns the camera in place, the
     // way a head in a seat or a camera bolted to a nose does.
-    _rigEuler.set(0, heading + Math.PI, 0);
+    _rigEuler.set(pitch, heading + Math.PI, -roll);
     _offset.applyEuler(_rigEuler);
   }
 

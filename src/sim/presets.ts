@@ -7,11 +7,15 @@ import { TUNING } from './flightModel';
  * twitchy the controls should be and how fast the approach should run are
  * preferences, and they differ per player. So they are exposed as three
  * options, never as numbers: nobody arriving at a portfolio wants to be handed
- * a slider labelled `LAT_RATE`.
+ * a slider labelled `COLLECTIVE_LAG`.
  *
  * Two independent settings:
- *   sensitivity → SPEED_RATE, VS_RATE, LAT_RATE   (how eagerly it answers the keys)
- *   speed       → CRUISE_SPEED, MAX_SPEED          (how fast the approach is)
+ *   sensitivity → CYCLIC_RATE, BANK_RATE, TURN_GAIN   (how eagerly it responds)
+ *   speed       → MAX_SPEED, DRAG_K                   (how fast the approach is)
+ *
+ * COLLECTIVE_K and COLLECTIVE_LAG are deliberately not exposed. They set the
+ * aircraft's character rather than the player's comfort, and a player has no
+ * way to form an opinion about "rotor inertia" before they have flown.
  *
  * Phase 6 wires these to the overhead panel and persists the choice. Until then
  * the defaults apply and the dev panel switches between them.
@@ -26,46 +30,57 @@ export const DEFAULT_SENSITIVITY: PresetLevel = 'medium';
 export const DEFAULT_SPEED: PresetLevel = 'medium';
 
 interface Sensitivity {
-  SPEED_RATE: number; // 1/s
-  VS_RATE: number; // 1/s
-  LAT_RATE: number; // 1/s
+  CYCLIC_RATE: number; // rad/s at full cyclic
+  BANK_RATE: number; // rad/s at full cyclic
+  TURN_GAIN: number; // rad/s of heading per rad of bank
 }
 
-/** Low is a gentle ease onto every axis; high answers the keys almost instantly. */
+/**
+ * Low is for someone who has never flown anything and is using a trackpad;
+ * high is for someone who owns a stick. The spread on TURN_GAIN is deliberately
+ * narrower than on the attitude rates — past about 1.2 the aircraft stops
+ * feeling heavy and starts feeling like a car.
+ */
 export const SENSITIVITY_PRESETS: Record<PresetLevel, Sensitivity> = {
-  low: { SPEED_RATE: 0.4, VS_RATE: 1.3, LAT_RATE: 1.3 },
-  medium: { SPEED_RATE: 0.6, VS_RATE: 2.0, LAT_RATE: 2.0 },
-  high: { SPEED_RATE: 0.9, VS_RATE: 3.0, LAT_RATE: 3.0 },
+  low: { CYCLIC_RATE: 0.7, BANK_RATE: 1.0, TURN_GAIN: 0.65 },
+  medium: { CYCLIC_RATE: 1.1, BANK_RATE: 1.6, TURN_GAIN: 0.9 },
+  high: { CYCLIC_RATE: 1.6, BANK_RATE: 2.3, TURN_GAIN: 1.2 },
 };
 
 interface Speed {
-  CRUISE_SPEED: number; // m/s with no Shift or Ctrl held
-  MAX_SPEED: number; // m/s at full Shift
+  MAX_SPEED: number; // m/s at full forward cyclic
+  DRAG_K: number; // 1/s, how quickly speed follows the cyclic
 }
 
 /**
  * The whole approach scales with this: slower gives more thinking time between
  * the aircraft and the pad, which is the single biggest lever on whether a
  * stranger lands first time.
+ *
+ * There is no MIN_SPEED to pair with it any more. That is not an omission — a
+ * helicopter's floor is a hover, at every setting, and the landing depends on
+ * it. `DRAG_K` takes the slot instead, because at a higher top speed the
+ * aircraft also has to shed it faster or the approach runs away from the
+ * player.
  */
 export const SPEED_PRESETS: Record<PresetLevel, Speed> = {
-  low: { CRUISE_SPEED: 28, MAX_SPEED: 40 },
-  medium: { CRUISE_SPEED: 40, MAX_SPEED: 55 },
-  high: { CRUISE_SPEED: 55, MAX_SPEED: 75 },
+  low: { MAX_SPEED: 35, DRAG_K: 0.55 },
+  medium: { MAX_SPEED: 55, DRAG_K: 0.45 },
+  high: { MAX_SPEED: 75, DRAG_K: 0.4 },
 };
 
 /** Mutates TUNING in place — safe to call at any time, including mid-flight. */
 export function applySensitivity(level: PresetLevel): void {
   const p = SENSITIVITY_PRESETS[level];
-  TUNING.SPEED_RATE = p.SPEED_RATE;
-  TUNING.VS_RATE = p.VS_RATE;
-  TUNING.LAT_RATE = p.LAT_RATE;
+  TUNING.CYCLIC_RATE = p.CYCLIC_RATE;
+  TUNING.BANK_RATE = p.BANK_RATE;
+  TUNING.TURN_GAIN = p.TURN_GAIN;
 }
 
 export function applySpeed(level: PresetLevel): void {
   const p = SPEED_PRESETS[level];
-  TUNING.CRUISE_SPEED = p.CRUISE_SPEED;
   TUNING.MAX_SPEED = p.MAX_SPEED;
+  TUNING.DRAG_K = p.DRAG_K;
 }
 
 /** Called once at boot. Phase 6 replaces the arguments with the stored choice. */

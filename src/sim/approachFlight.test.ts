@@ -22,45 +22,39 @@ const STEP = 1 / 60;
  *
  * **It does not prove a human can land it.** Only a person at the keyboard can
  * say whether it *feels* right, and IMPLEMENTATION.md is explicit that Phase 1's
- * exit criterion has to be re-run against the arcade model by the owner. What
+ * exit criterion has to be re-run against the rotary model by the owner. What
  * this proves is the weaker, necessary thing: the numbers are self-consistent
  * and there is a way down.
  */
 
 /**
- * A deliberately crude pilot. Bang-bang on every axis, because that is exactly
- * what a keyboard gives you — `inSpeed`, `inAltitude` and `inLateral` are only
- * ever -1, 0 or 1, and any control law that needs finer input than that is one
- * a player cannot fly.
+ * A deliberately crude pilot. Bang-bang on all three axes, because that is
+ * exactly what a keyboard gives you — `inPitch`, `inRoll` and `inThrottle` are
+ * only ever -1, 0 or 1, and any control law that needs finer input than that is
+ * one a player cannot fly.
  */
 function autopilot(f: Flight): void {
   const dist = f.distToPad;
   const height = f.pos.y - PAD.elevation;
 
-  // `inSpeed` only ever pushes toward MAX_SPEED or toward a dead stop — there
-  // is no intermediate throttle setting, and critically, *releasing* it does
-  // not coast: neutral re-targets CRUISE_SPEED (see flightModel.ts), so
-  // letting go re-accelerates rather than holding. Tapping the brake on and
-  // off right at a speed threshold is what a keyboard player does instead,
-  // and re-run every physics step it settles into the same kind of relay
-  // control a thermostat uses — chattering tightly around the threshold
-  // rather than genuinely holding it, but close enough to fly a staged
-  // deceleration down through several target speeds.
-  const wantSpeed =
-    dist > 500 ? 40 : dist > 150 ? 18 : dist > 40 ? 8 : dist > 10 ? 3 : dist > 2 ? 0.5 : 0.05;
-  f.inSpeed = f.speed > wantSpeed ? -1 : 0;
+  // Slow down as the pad approaches, so the hover is arrived at rather than
+  // braked into. The last band keeps creeping forward: the approach path aims
+  // at a point 30m *above* the pad, so being 30m from the hover point still
+  // leaves 30m of ground to cross before there is anything underneath.
+  const wantSpeed = dist > 500 ? 40 : dist > 150 ? 18 : dist > 40 ? 8 : dist > 4 ? 2 : 0;
+  f.inPitch = f.speed < wantSpeed - 1 ? -1 : f.speed > wantSpeed + 1 ? 1 : 0;
 
   if (dist > 4) {
     // Fly the path down.
     const err = f.pos.y - idealAltitude(PAD, dist);
-    f.inAltitude = err > 2 ? -1 : err < -2 ? 1 : 0;
+    f.inThrottle = err > 2 ? -1 : err < -2 ? 1 : 0;
   } else {
     // Over the pad: a steady descent, feathered for the last few metres.
     const wantVs = height > 5 ? -2 : -0.5;
-    f.inAltitude = f.vs < wantVs ? 1 : f.vs > wantVs + 0.15 ? -1 : 0;
+    f.inThrottle = f.vs < wantVs ? 1 : f.vs > wantVs + 0.15 ? -1 : 0;
   }
 
-  f.inLateral = 0;
+  f.inRoll = 0;
 }
 
 function flyApproach(): { f: Flight; seconds: number } {

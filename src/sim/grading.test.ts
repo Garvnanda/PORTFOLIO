@@ -9,10 +9,18 @@ interface Touchdown {
   z?: number; // m from the pad centre, +long
   speed?: number; // m/s forward at contact
   latSpeed?: number; // m/s sideways at contact
+  heading?: number; // rad
 }
 
 /** Puts the aircraft on the deck with exactly the arrival being tested. */
-function touchdown({ vs = -0.4, x = 0, z = 0, speed = 0, latSpeed = 0 }: Touchdown = {}): Flight {
+function touchdown({
+  vs = -0.4,
+  x = 0,
+  z = 0,
+  speed = 0,
+  latSpeed = 0,
+  heading = 0,
+}: Touchdown = {}): Flight {
   const f = flight;
   resetFlight(f);
   f.vs = vs;
@@ -21,6 +29,7 @@ function touchdown({ vs = -0.4, x = 0, z = 0, speed = 0, latSpeed = 0 }: Touchdo
   f.pos.y = PAD.elevation;
   f.speed = speed;
   f.latSpeed = latSpeed;
+  f.heading = heading;
   return f;
 }
 
@@ -77,16 +86,19 @@ describe('grade', () => {
     expect(grade(touchdown({ latSpeed: 6 }), PAD).score).toBeLessThan(still);
   });
 
-  /**
-   * The arcade control scheme has no yaw input, so `Grade` no longer carries
-   * a heading term — scoring an axis the player has no way to affect would be
-   * a constant with extra steps, not a stricter grade. Confirmed absent
-   * rather than just left untested, since a field silently reappearing would
-   * be exactly the kind of dead weight that got removed on purpose.
-   */
-  it('has no heading term — there is nothing left to steer with', () => {
-    const g = grade(touchdown(), PAD);
-    expect('headingError' in g).toBe(false);
+  it('penalises landing across the pad marking', () => {
+    const aligned = grade(touchdown(), PAD).score;
+    expect(grade(touchdown({ heading: Math.PI / 2 }), PAD).score).toBeLessThan(aligned);
+  });
+
+  it('treats a heading error as the shortest way round', () => {
+    // 350° off is 10° off, not 350°. Without the wrap, creeping a few degrees
+    // anticlockwise through zero would cost a full lap's worth of points.
+    const g = grade(touchdown({ heading: -0.02 }), PAD);
+    expect(g.headingError).toBeCloseTo(-0.02, 6);
+    expect(Math.abs(grade(touchdown({ heading: 2 * Math.PI - 0.02 }), PAD).headingError)).toBeLessThan(
+      0.05,
+    );
   });
 
   it('knows whether the skids ended up on the deck', () => {
@@ -97,7 +109,7 @@ describe('grade', () => {
   /** No fail state, anywhere. The worst arrival imaginable still scores. */
   it('never returns a score outside 0..100, however bad the arrival', () => {
     const awful = grade(
-      touchdown({ vs: -40, x: 900, z: -400, speed: 50, latSpeed: 20 }),
+      touchdown({ vs: -40, x: 900, z: -400, speed: 50, latSpeed: 20, heading: Math.PI }),
       PAD,
     );
     expect(awful.score).toBe(0);

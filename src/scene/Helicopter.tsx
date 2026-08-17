@@ -3,7 +3,6 @@ import { useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import { Vector3, type Group, type Object3D } from 'three';
 import { fitModel } from './fitModel';
-import { flight } from '../sim/state';
 import { SEAT } from './views';
 
 /**
@@ -54,13 +53,7 @@ const _eye = new Vector3();
 const _forward = new Vector3();
 
 interface HelicopterProps {
-  /**
-   * Rotor speed as a fraction of flight RPM, 0..1. Omit it — the default —
-   * and the blades follow the live sim (`flight.rotorSpeed`): spun up while
-   * flying, wound down slowly once parked. Pass a number to override that,
-   * which is what `?demo=heli` does — it has no flight model to read, so its
-   * own ROTOR button drives this directly.
-   */
+  /** Rotor speed as a fraction of flight RPM. 0 = stopped, 1 = spinning up. */
   rotor?: number;
   showCrew?: boolean;
   /**
@@ -71,7 +64,7 @@ interface HelicopterProps {
   onEye?: (eye: Vector3, forward: Vector3) => void;
 }
 
-export function Helicopter({ rotor, showCrew = true, onEye }: HelicopterProps) {
+export function Helicopter({ rotor = 1, showCrew = true, onEye }: HelicopterProps) {
   const root = useRef<Group>(null);
   const main = useRef<Object3D | null>(null);
   const tail = useRef<Object3D | null>(null);
@@ -98,13 +91,10 @@ export function Helicopter({ rotor, showCrew = true, onEye }: HelicopterProps) {
   }, [scene, showCrew]);
 
   useFrame((_state, dt) => {
-    // `rotor` overrides when the caller passed one (the demo viewer); the main
-    // app never does, so this reads the live sim value every frame.
-    const speed = rotor ?? flight.rotorSpeed;
     // Both blades are bones inside a skinned mesh, so this rotates the joint
     // and the skin follows. Rotating the mesh node would do nothing visible.
-    if (main.current) main.current.rotation.z += MAIN_RATE * speed * dt;
-    if (tail.current) tail.current.rotation.x += MAIN_RATE * TAIL_RATIO * speed * dt;
+    if (main.current) main.current.rotation.z += MAIN_RATE * rotor * dt;
+    if (tail.current) tail.current.rotation.x += MAIN_RATE * TAIL_RATIO * rotor * dt;
   });
 
   return (

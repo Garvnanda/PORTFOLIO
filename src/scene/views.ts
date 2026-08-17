@@ -38,6 +38,13 @@ export interface View {
    */
   readonly pitch: number;
   /**
+   * How much of the aircraft's bank the view inherits. 1.0 is bolted to the
+   * airframe, which is what a pilot's head does. An exterior camera that rolls
+   * with the aircraft reads as the *world* tipping over, so chase takes only a
+   * suggestion of it.
+   */
+  readonly rollGain: number;
+  /**
    * What dragging to look does from here.
    *
    * `false` — offsets are in aircraft space and the camera turns in place,
@@ -86,6 +93,7 @@ export const VIEWS = {
     dy: 0.16,
     dz: 0.3,
     pitch: 12 * DEG,
+    rollGain: 1,
     orbit: false,
     crew: false,
   },
@@ -118,6 +126,7 @@ export const VIEWS = {
     dy: 0.635,
     dz: -0.305,
     pitch: 18 * DEG,
+    rollGain: 1,
     orbit: false,
     crew: true,
   },
@@ -133,6 +142,7 @@ export const VIEWS = {
     dy: 0.2,
     dz: 12.5,
     pitch: 14 * DEG,
+    rollGain: 0.3,
     orbit: true,
     crew: true,
   },
