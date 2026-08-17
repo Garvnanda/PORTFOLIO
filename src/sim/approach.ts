@@ -1,4 +1,4 @@
-import { clamp, damp, turnAuthority } from './flightModel';
+import { clamp, damp, TUNING } from './flightModel';
 import { APPROACH_LENGTH, idealAltitude, type Pad } from './pad';
 import type { Flight } from './state';
 
@@ -7,23 +7,22 @@ import type { Flight } from './state';
  *
  * The player has full control and cannot crash, so something has to keep them
  * pointed at the pad without ever feeling like it took the controls away. The
- * trick is unchanged from the runway version it replaces: the correction scales
+ * trick is unchanged from every version before this one: the correction scales
  * with how far *outside* the funnel you are, so inside it the force is exactly
  * zero and the player feels nothing at all. It only bites when they are about
  * to lose the pad entirely.
  *
- * What did change is the shape, and what the corrections push on:
+ * **Rewritten for arcade controls, 2026-08-17.** The aircraft no longer turns —
+ * there is no heading input, no bank, nothing to steer with — so the lateral
+ * correction is now unconditionally a sideways push on `latSpeed`. The earlier
+ * version blended between nudging the heading and nudging `latSpeed` depending
+ * on how fast the aircraft was moving, because the flight model of that day
+ * could still turn. It cannot any more, so that branch is gone rather than
+ * kept as dead code that quietly never fires.
  *
- * - A **cone converging on a point**, not on a 3km strip. 200m of lateral slack
- *   at 1.6km out, 8m at the pad. A much smaller target — but the aircraft can
- *   stop and correct, which a fixed-wing cannot.
- * - The vertical correction moves the **collective**, not the pitch. On the
- *   rotary model pitch is speed; pushing it to fix an altitude error would
- *   quietly shove the aircraft along the approach instead of down it.
- * - The lateral correction steers when the aircraft is moving and **slides it**
- *   when it is not, mirroring what bank does in `flightModel`. Yawing a
- *   stationary helicopter toward the pad achieves nothing except a bad heading
- *   score at touchdown.
+ * The vertical correction pushes `vs` directly, in m/s — it used to push a
+ * `collective` layer that does not exist any more, since Up/Down now drive
+ * vertical speed with no intermediate lever.
  */
 
 /** Lateral half-width of the funnel. */
@@ -32,7 +31,8 @@ const LATERAL_AT_RANGE = 200; // m
 
 /**
  * Vertical slack above the path. Generous: being high over a pad is entirely
- * recoverable — lower the collective — and it never puts terrain in the way.
+ * recoverable — bring the nose... no nose, just ease off Up — and it never
+ * puts terrain in the way.
  */
 const VERTICAL_AT_PAD = 12; // m
 const VERTICAL_AT_RANGE = 120; // m
@@ -52,8 +52,11 @@ const BELOW_FLOOR = 8; // m
 const LATERAL_AUTHORITY = 0.25;
 const VERTICAL_AUTHORITY = 0.3;
 
-/** The collective the funnel asks for when you are badly off the path. */
-const RECOVERY_COLLECTIVE = 0.35; // -1..1
+/** Corrective sideways speed, capped — a gentle nudge, not a snap back onto track. */
+const RECOVERY_LATERAL = 4; // m/s
+
+/** Corrective vertical speed, as a fraction of the aircraft's own maximum. */
+const RECOVERY_VS_FRACTION = 0.5;
 
 export { idealAltitude };
 
@@ -93,24 +96,15 @@ export function correct(f: Flight, pad: Pad, dt: number): void {
 
   if (Math.abs(dx) > allowedLateral) {
     const push = Math.min((Math.abs(dx) - allowedLateral) / allowedLateral, 1) * LATERAL_AUTHORITY;
-    const turning = turnAuthority(f.speed);
-
-    // Moving: point back at the pad. atan2(-dx, dist) because a positive
-    // heading walks toward +X — see the axis convention in pad.ts.
-    if (turning > 0) {
-      f.heading = damp(f.heading, Math.atan2(-dx, Math.max(dist, 1)), push * turning, dt);
-    }
-    // Slow or stopped: slide toward it instead. -dx because latSpeed is
-    // positive to the right and dx is positive when right of the pad.
-    if (turning < 1) {
-      const slide = Math.sign(-dx) * Math.min(Math.abs(dx), 4);
-      f.latSpeed = damp(f.latSpeed, slide, push * (1 - turning), dt);
-    }
+    // -dx because latSpeed is positive to the right and dx is positive when
+    // right of the pad — sliding toward -dx walks it back to centre.
+    const slide = Math.sign(-dx) * Math.min(Math.abs(dx), RECOVERY_LATERAL);
+    f.latSpeed = damp(f.latSpeed, slide, push, dt);
   }
 
   if (Math.abs(dy) > allowedVertical) {
-    const push =
-      Math.min((Math.abs(dy) - allowedVertical) / allowedVertical, 1) * VERTICAL_AUTHORITY;
-    f.collective = damp(f.collective, dy > 0 ? -RECOVERY_COLLECTIVE : RECOVERY_COLLECTIVE, push, dt);
+    const push = Math.min((Math.abs(dy) - allowedVertical) / allowedVertical, 1) * VERTICAL_AUTHORITY;
+    const recovery = TUNING.VS_MAX * RECOVERY_VS_FRACTION;
+    f.vs = damp(f.vs, dy > 0 ? -recovery : recovery, push, dt);
   }
 }

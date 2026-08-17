@@ -10,10 +10,12 @@
  *   distance still to fly.
  *
  *   heading = 0 means "pointed at the pad". Direction of travel is
- *   (sin heading, cos heading), so a *positive* heading walks the aircraft
- *   toward +X. Three.js is right-handed, so when facing +Z the pilot's right
- *   hand points toward -X — meaning a positive heading is a turn to the
- *   pilot's LEFT. See TURN_GAIN in flightModel.ts for why that matters.
+ *   (sin heading, cos heading), so at heading 0 the pilot's right — where
+ *   Right-arrow/Shift-strafe translates the aircraft — is -X. Three.js is
+ *   right-handed, so when facing +Z that is the pilot's own right hand. The
+ *   arcade control scheme never changes heading, so this axis convention now
+ *   only matters for lateral translation, not for turning — see
+ *   `flightModel.ts`.
  */
 export interface Pad {
   x: number; // m, pad centre
@@ -52,17 +54,18 @@ export const PAD: Pad = {
   elevation: 1.51, // m — deck top, measured off `badan_1`
   radius: 4, // m — the painted touchdown circle inside the deck
   deckRadius: 5.6, // m — `badan_1`, the surface you can actually stand on
-  // TODO(content): the model's painted "H" has a direction and this assumes it
-  // points back down the approach. Worth an eye once the pad is on screen close
-  // up; only the heading term of the grade depends on it.
+  // The aircraft's own heading starts here and the arcade control scheme
+  // never changes it — see flightModel.ts. Not currently scored (grading.ts
+  // dropped the heading term with the control scheme that made it
+  // meaningful); kept for the day a pad is not simply dead ahead.
   heading: 0, // rad
 };
 
 /**
  * The approach ends in a hover *above* the pad, not on it. This is the single
  * structural difference from the runway version: a fixed-wing glideslope aims
- * at the touchdown point, a rotary approach aims at a point in the air and the
- * last 30 metres are flown vertically, on the collective alone.
+ * at the touchdown point, a helicopter approach aims at a point in the air and
+ * the last 30 metres are flown vertically, on Up/Down alone.
  */
 export const HOVER_HEIGHT = 30; // m above the deck
 

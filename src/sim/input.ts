@@ -1,8 +1,21 @@
 import type { Flight } from './state';
 
 /**
- * Five keys, no chords. W/S pitch, A/D roll, Shift/Ctrl throttle, Space
- * contextual (Phase 2), R rewind.
+ * Three axes, no chords, arcade-direct.
+ *
+ * **Owner's call, 2026-08-17** — a deliberate departure from the cyclic and
+ * collective the rotary rewrite shipped with, recorded in `PROGRESS.md`
+ * ("Decision: arcade controls"). The owner flew that model and it still read
+ * as an airplane: banking to turn, pitching to change speed. These keys drive
+ * the aircraft's velocity directly instead:
+ *
+ * - Shift / Ctrl accelerate past cruise and decelerate toward a stop
+ * - Up / Down climb and descend
+ * - Left / Right translate sideways — never a turn, the aircraft's heading
+ *   never changes on this control scheme
+ *
+ * W/A/S/D alias the arrows for players who reach for them out of habit; they
+ * are not a second control, just another name for the same three axes.
  */
 export const SIM_KEYS = new Set([
   'KeyW', 'KeyS', 'KeyA', 'KeyD',
@@ -51,10 +64,9 @@ export function initInput(): () => void {
 const bit = (a: string, b?: string): number => (held.has(a) || (b !== undefined && held.has(b)) ? 1 : 0);
 
 export function readInput(f: Flight): void {
-  // W is nose down, S is nose up — stick-forward-is-down, as every sim does it.
-  f.inPitch = bit('KeyS', 'ArrowDown') - bit('KeyW', 'ArrowUp');
-  f.inRoll = bit('KeyD', 'ArrowRight') - bit('KeyA', 'ArrowLeft');
-  f.inThrottle = bit('ShiftLeft') - bit('ControlLeft');
+  f.inSpeed = bit('ShiftLeft') - bit('ControlLeft');
+  f.inAltitude = bit('ArrowUp', 'KeyW') - bit('ArrowDown', 'KeyS');
+  f.inLateral = bit('ArrowRight', 'KeyD') - bit('ArrowLeft', 'KeyA');
 }
 
 /** True once per physical press. Consumes the press, so only one caller sees it. */

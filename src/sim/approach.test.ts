@@ -17,8 +17,8 @@ describe('idealAltitude', () => {
   /**
    * The structural difference from the runway glideslope it replaces: the path
    * aims at a point *in the air* over the pad, not at the pad itself. The last
-   * 30m are flown vertically on the collective, and a path that reached the
-   * deck would have the aircraft arriving with forward speed still on.
+   * 30m are flown vertically on Up/Down, and a path that reached the deck
+   * would have the aircraft arriving with forward speed still on.
    */
   it('ends at the hover point, not on the deck', () => {
     expect(idealAltitude(PAD, 0)).toBeCloseTo(PAD.elevation + HOVER_HEIGHT, 6);
@@ -45,55 +45,56 @@ describe('correct', () => {
    */
   it('does absolutely nothing to an aircraft inside the funnel', () => {
     const f = onApproach(800);
-    const before = { heading: f.heading, collective: f.collective, lat: f.latSpeed };
+    const before = { heading: f.heading, vs: f.vs, lat: f.latSpeed };
     for (let i = 0; i < 120; i++) correct(f, PAD, STEP);
     expect(f.heading).toBe(before.heading);
-    expect(f.collective).toBe(before.collective);
+    expect(f.vs).toBe(before.vs);
     expect(f.latSpeed).toBe(before.lat);
     expect(f.funnelDev).toBeLessThan(1);
   });
 
-  it('steers back toward the pad when wide and moving', () => {
+  /**
+   * The aircraft cannot turn any more — the arcade control scheme has no yaw
+   * input — so the funnel's lateral correction is now unconditionally a
+   * sideways push, whatever the forward speed happens to be.
+   */
+  it('slides back toward the pad when wide, and never touches heading', () => {
     const f = onApproach(800, 400);
-    f.speed = 40;
+    const heading = f.heading;
     for (let i = 0; i < 60; i++) correct(f, PAD, STEP);
-    // Heading must go negative to walk back toward -X. See pad.ts.
-    expect(f.heading).toBeLessThan(0);
+    expect(f.heading).toBe(heading);
+    // Negative latSpeed is to the pilot's left, toward -X — see pad.ts.
+    expect(f.latSpeed).toBeLessThan(0);
   });
 
-  /**
-   * Steering a stationary helicopter toward the pad achieves nothing but a bad
-   * heading score. Below TURN_SPEED the funnel slides it across instead — the
-   * same split the flight model makes for the bank input.
-   */
-  it('slides back toward the pad when wide and slow, without yawing', () => {
+  it('slides back the same way whether the aircraft is moving fast or stopped', () => {
     const f = onApproach(200, 60);
     f.speed = 0;
     for (let i = 0; i < 60; i++) correct(f, PAD, STEP);
     expect(f.heading).toBeCloseTo(0, 6);
-    expect(f.latSpeed).toBeLessThan(0); // negative latSpeed is to the pilot's left, toward -X
+    expect(f.latSpeed).toBeLessThan(0);
   });
 
   /**
-   * The vertical correction has to move the collective. On the rotary model
-   * pitch is *speed*, so the runway version's trick of nudging the pitch would
-   * quietly shove the aircraft along the approach instead of down it.
+   * The vertical correction has to move `vs` directly. Up/Down arrows are the
+   * only altitude control this model has — there is no pitch to nudge instead,
+   * and no intermediate collective layer to push through.
    */
-  it('lowers the collective when high and raises it when low', () => {
+  it('lowers vertical speed when high and raises it when low', () => {
     const high = onApproach(800, 0, 400);
     for (let i = 0; i < 60; i++) correct(high, PAD, STEP);
-    expect(high.collective).toBeLessThan(0);
+    expect(high.vs).toBeLessThan(0);
 
     const low = onApproach(800, 0, -400);
     for (let i = 0; i < 60; i++) correct(low, PAD, STEP);
-    expect(low.collective).toBeGreaterThan(0);
+    expect(low.vs).toBeGreaterThan(0);
   });
 
-  it('leaves the cyclic alone entirely — that axis is speed now', () => {
+  it('leaves forward speed alone entirely — the funnel only ever steers, never throttles', () => {
     const f = onApproach(800, 0, 400);
-    const pitch = f.pitch;
+    const speed = f.speed;
     for (let i = 0; i < 60; i++) correct(f, PAD, STEP);
-    expect(f.pitch).toBe(pitch);
+    expect(f.speed).toBe(speed);
   });
 
   /**
