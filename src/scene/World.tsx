@@ -1,19 +1,20 @@
 import { Suspense } from 'react';
 import { PAD } from '../sim/pad';
 import { Helipad } from './Helipad';
+import { HORIZON, Sky } from './Sky';
+import { Terrain } from './Terrain';
 
 /**
- * The grey box, minus the runway. Phase 1 art direction is deliberately
- * nothing: a ground plane and enough fog to place a horizon.
- *
  * The white rectangle is gone. It stood in for a 3km runway and the aircraft
  * now lands on a 7m circle, so the stand-in has been replaced by the real
  * asset — `helipad.glb` is the one piece of art in here, and it is the target
  * itself rather than scenery around it.
+ *
+ * The flat `<color attach="background">` Phase 1 shipped with is gone too —
+ * `Sky.tsx` replaces it with a gradient dome. Ground stays a flat, unlit
+ * plane; that half of the Phase 1 grey box is still honest until the terrain
+ * kit lands.
  */
-
-/** Fog and background share a colour, so the draw-distance cut is invisible. */
-const HORIZON = '#8e9aa6';
 const GROUND = '#4a5058';
 
 const GROUND_SIZE = 40000; // m
@@ -23,9 +24,13 @@ const GRID_DIVISIONS = 200;
 export function World({ showGrid }: { showGrid: boolean }) {
   return (
     <>
-      <color attach="background" args={[HORIZON]} />
-      {/* Tighter than the runway version's 2km-16km. The whole approach is now
-          1.4km long, so a fog that only starts biting at 2km never appears. */}
+      <Sky />
+      {/* Fog colour comes from Sky.tsx's own horizon constant, not a second
+          copy of it here — the two have to match exactly or the 6km
+          draw-distance cut stops reading as atmosphere and starts reading as
+          a wall. Tighter than the runway version's 2km-16km: the whole
+          approach is now 1.4km long, so a fog that only starts biting at 2km
+          never appears. */}
       <fog attach="fog" args={[HORIZON, 600, 6000]} />
 
       {/* Flat, unlit, no material work. `flat` on the Canvas keeps it honest. */}
@@ -41,6 +46,13 @@ export function World({ showGrid }: { showGrid: boolean }) {
           <Helipad />
         </group>
       </Suspense>
+
+      {/* The terrain kit: buildings, trees and pad-edge dressing. Code-built,
+          not downloaded — see scene/terrainParts.ts. No Suspense needed, it
+          never loads anything. */}
+      <group position={[PAD.x, 0, PAD.z]}>
+        <Terrain />
+      </group>
     </>
   );
 }

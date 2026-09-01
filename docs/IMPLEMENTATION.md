@@ -103,19 +103,37 @@ project sits on top of it:
 - [x] Cockpit camera placed in the seat (`SEAT` in `scene/views.ts`)
 - [x] Three camera views + the switcher (1st person / helicopter's POV / 3rd
       person) and drag-to-look — pulled forward from Phase 6
-- [ ] Triangles under 150k and download under 40MB — cut unseen geometry first.
-      **259k in the third-person view.** The pad's safety net alone is 46,845
+- [x] Triangles under 150k — cut unseen geometry: pad's safety net (46,845
+      tri, always rendered) and both crew figures (85,964 tri) hidden. Worst
+      view now 126,215. See PROGRESS.md. **Download budget not re-measured**
+      — hiding a mesh doesn't shrink the `.glb`, that ceiling is untouched
 - [ ] ~~Cockpit interior model sourced, decimated, Draco+KTX2 processed~~ — done
       by the pivot above
-- [ ] Lightmaps baked in Blender for cockpit and terrain
-- [ ] Modular terrain kit built (~6 building shapes, chunks, trees, pad surrounds)
-- [ ] All repeated geometry converted to `InstancedMesh`
-- [ ] Texture atlases: one world, one cockpit
-- [ ] Sky: gradient or HDRI + cloud planes
-- [ ] Fog tuned to hide the draw-distance cut
-- [ ] Post stack: half-res bloom, LUT grade, vignette, grain
-- [ ] DPR capped at 1.5
-- [ ] Budget audit against `TECHNICAL.md` ceilings
+- [ ] ~~Cockpit materials — CC0 textures~~ — n/a, superseded by the pivot
+      (EC135 ships its own PBR materials). Owner's call, 2026-09-01
+- [ ] Lightmaps baked in Blender for cockpit and terrain — no Blender in this
+      loop; the PMREM stand-in (`CabinEnvironment.tsx`) stays. Owner's call,
+      2026-09-01
+- [x] Modular terrain kit built (~6 building shapes, chunks, trees, pad
+      surrounds) — code-built primitives, `scene/terrainParts.ts` +
+      `scene/Terrain.tsx`. See PROGRESS.md
+- [x] Repeated geometry (trees) converted to `InstancedMesh`. Buildings and
+      pad-edge fixtures are merged instead — see PROGRESS.md for why
+- [ ] Texture atlases: one world, one cockpit — still n/a, nothing in the
+      scene carries a texture to atlas yet
+- [x] Sky: gradient, no cloud planes — `scene/Sky.tsx`. See PROGRESS.md for why
+      clouds were skipped
+- [x] Fog tuned to hide the draw-distance cut — colour now sourced from
+      `Sky.tsx`'s own horizon constant so the two cannot drift apart
+- [x] Post stack: half-res bloom, vignette, grain — `scene/Effects.tsx`. LUT
+      grade **approximated** (`BrightnessContrast` + `HueSaturation`), no LUT
+      texture asset available. See PROGRESS.md
+- [x] DPR capped at 1.5 — `MAX_DPR` in `App.tsx`, already in since Phase 3 started
+- [x] Budget audit against `TECHNICAL.md` ceilings, re-measured after the
+      terrain kit landed — ~126k-136k triangles, 34-41 draw calls across all
+      three views (was 121k/127k/59k, 24-27 draw calls). Terrain added
+      ~10-16k triangles and ~7-10 draw calls. Still under the 150k / 100
+      ceilings, with 14-24k triangles and 60+ draw calls of margin left
 
 **Exit:** pad 1 looks genuinely good, the helicopter feels good to fly and land,
 and the perf overlay reads ≤100 draw calls, ≤150k triangles, locked 60fps.

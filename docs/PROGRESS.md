@@ -15,6 +15,8 @@ criterion, re-run against the rotary model, and IMPLEMENTATION.md is explicit
 that it has to happen before the phase closes.
 
 Read "The rotary rewrite" and "Fixed: the aircraft was silently disappearing".
+Pad 1's art direction is now mostly in — see "The terrain kit" for what
+shipped 2026-09-01 and what's still deliberately deferred.
 
 ---
 
@@ -243,28 +245,212 @@ the reading view.
 - [x] **`sim/` rewritten from fixed-wing to rotary** — see "The rotary rewrite"
 - [x] The helipad is the landing site, replacing the white runway rectangle
 - [ ] **The feel re-tuned and Phase 1's exit criterion re-run — owner's job**
-- [ ] Triangle and download budgets brought back under their ceilings —
-      **259k triangles in the third-person view against a 150k ceiling**
+- [x] Triangle budget brought under its ceiling — see "Fixed: 259k triangles
+      against a 150k ceiling", below. **Download budget untouched** — see there
 - [ ] Wing view (deferred — the three views above cover what was asked for)
 - [x] ~~Cockpit shell built in code~~ — superseded by the pivot, kept on disk.
       See the decision below.
       `scene/cockpitParts.ts` (~110 boxes as data) + `scene/Cockpit.tsx` (merges
       by material at mount). 9 draw calls, ~1400 triangles, 0 bytes downloaded.
       Verified on screen against the owner's reference footage.
-- [ ] Cockpit materials — CC0 textures from Poly Haven / ambientCG
+- [ ] ~~Cockpit materials — CC0 textures from Poly Haven / ambientCG~~ — n/a.
+      Owner's call, 2026-09-01: superseded by the pivot, the EC135 ships its
+      own PBR materials, there is no code-built cockpit left to texture
 - [ ] ~~Cockpit interior model sourced, decimated, Draco+KTX2 processed~~ — n/a
-- [ ] Lightmaps baked in Blender for cockpit and terrain
-- [ ] Modular terrain kit built (~6 building shapes, chunks, trees, runway pieces)
-- [ ] All repeated geometry converted to `InstancedMesh`
-- [ ] Texture atlases: one world, one cockpit
-- [ ] Sky: gradient or HDRI + cloud planes
-- [ ] Fog tuned to hide the draw-distance cut
-- [ ] Post stack: half-res bloom, LUT grade, vignette, grain
-- [ ] DPR capped at 1.5
-- [ ] Budget audit against `TECHNICAL.md` ceilings
+- [ ] Lightmaps baked in Blender for cockpit and terrain — no Blender in this
+      loop. Owner's call, 2026-09-01: skip for this phase, keep the PMREM
+      stand-in (`CabinEnvironment.tsx`)
+- [x] Modular terrain kit built (~6 building shapes, chunks, trees, pad
+      surrounds) — see "The terrain kit", below
+- [x] Repeated geometry (trees, ~200 of them) converted to `InstancedMesh` —
+      see "The terrain kit" for why buildings are merged instead
+- [ ] Texture atlases: one world, one cockpit — still nothing to atlas; the
+      terrain kit is flat colour, same as the ground plane and the old
+      code-built cockpit, not a texture pass
+- [x] Sky + post stack — see "Sky and post stack", below
+- [x] Fog tuned to hide the draw-distance cut — sourced from `Sky.tsx` now
+- [x] DPR capped at 1.5 — `MAX_DPR` in `App.tsx`
+- [x] Budget audit against `TECHNICAL.md` ceilings, re-measured after the
+      terrain kit — ~126k-136k triangles, 34-41 draw calls, all three views.
+      See "The terrain kit" below for the breakdown
 
 **Exit:** airport 1 looks genuinely good; ≤100 draw calls, ≤150k triangles, locked 60fps.
-- [ ] Exit criterion passed
+- [ ] Exit criterion passed — terrain kit is in and measured; **the owner's
+      feel re-tune (below) is still the blocking item**
+
+### The terrain kit
+
+**2026-09-01.** Buildings, trees and pad-edge dressing around pad 1 —
+`scene/terrainParts.ts` (data) + `scene/Terrain.tsx` (the merge/instance).
+Same reasoning as the code-built cockpit: no purchases, so a small settlement
+is written as boxes, cones and cylinders, flat-coloured, no textures. Owner's
+call, 2026-09-01, choosing this over a free CC0 kit (Kenney/Quaternius) or
+skipping the terrain kit for this phase.
+
+**Six building shapes** (`cottage`, `townhouse`, `warehouse`, `tower`,
+`barn`, `shed`), each a body + roof primitive, placed 18 times across two
+loose clusters either side of the approach plus a few pieces behind the pad
+for the orbit/chase view. **~200 trees** (after the approach-corridor
+exclusion below drops some of a 260-point scatter), a lamp-post ring
+(8, radius 27m) and a low fence ring (28 posts, radius 24m) around the pad
+compound. Placement is deliberately clear of the approach: nothing sits
+within 150m of the centreline ahead of the pad (z < 100m), which is the
+chevron ladder's lane — `sim/approach.ts`'s funnel narrows from 200m to 8m
+across the last 1.6km, and scenery under that would fight the guidance it's
+meant to frame.
+
+**Merged, not instanced, except the trees.** Buildings and the lamp/fence
+ring never move, so they are merged by material at mount — one draw call per
+material (`wall`, `wallAlt`, `roof`, `roofAlt`, `fence`, `lamp`), same
+pattern `Cockpit.tsx` already uses and already shipped. Instancing buys
+nothing here: there is no per-frame instance-matrix write to save, since
+nothing about a building ever changes, and merging is one fewer indirection.
+Trees are the one thing repeated at real volume (~200), so they use two
+`InstancedMesh`es (trunk, foliage) — TECHNICAL.md's instancing rule, applied
+where there's actually a *why*.
+
+**Known ceiling: the merged terrain draws in full every frame, regardless of
+camera position.** `mesh.frustumCulled` (the default, left on) computes one
+bounding volume for the *entire* merged geometry — which spans the whole
+~900m scatter — so as long as any part of that volume is in frustum, the
+whole mesh submits, buildings behind the camera included. Confirmed in the
+browser: triangle count barely moves between the far briefing position
+(z = -1400) and a close pass over a building cluster. This is a real
+trade-off, not an oversight — per-building culling would need either
+per-building meshes (drawback: back to N draw calls) or a chunk-level split
+merged by *area* as well as material. Not worth it at this kit's size: the
+whole terrain kit costs ~10-16k triangles, and there is 14-24k of headroom
+left under the 150k ceiling even with it always fully drawn. Revisit if pads
+2-4 (Phase 5) reuse this kit at a scale where that stops being true.
+
+**Measured in the browser** (`window.__budget()`, not the r3f-perf overlay —
+the overlay's "calls" figure includes the post stack's own composer passes,
+which is a different number from the scene draw calls the CLAUDE.md ceiling
+is about):
+
+| View / position | Before terrain | After terrain |
+|---|---|---|
+| 1st person, far (briefing start) | 120,607 tri, 24-27 calls | 136,303 tri, 34 calls |
+| 3rd person, close over a cluster | 126,215 tri, 24-27 calls | 126,007 tri, 41 calls |
+| Cockpit, near the pad | — | 130,856 tri, 35-ish calls |
+
+All comfortably under 150k triangles / 100 draw calls. `npm run check`,
+`tsc -b`, `npm run lint`, 69 tests and `npm run build` all pass; no new lint
+warnings, no console errors.
+
+**Verified visually, not just by the numbers**: screenshotted from 3rd person
+close over the west cluster and from the seat looking out at the pad
+compound. Buildings read as a stylized low-poly village — warm tan/brick
+walls, dark roofs, consistent with `IDEA.md`'s "stylized golden-hour, not
+photoreal". One open nit: the fence posts (`#3a3f45`, chosen to read as dark
+metal) are quite hard to pick out against the grey ground and dusk-toned
+shadow under the aircraft — worth a lighter colour if the owner wants the
+compound boundary more readable. Not fixed here, since it's a one-line colour
+tune once there's a preference, not an engineering question.
+
+**Deferred by explicit owner decision, 2026-09-01**, recorded so nobody
+revisits without checking first:
+- **Wing view** — stays deferred. `IMPLEMENTATION.md` already recorded this
+  as a scope cut in favour of cockpit + chase; the owner confirmed it stays
+  that way rather than adding a fourth view now that the terrain gives it
+  something to look at.
+- **Lightmap bakes** — stays skipped. No Blender in this loop; the PMREM
+  environment stand-in (`CabinEnvironment.tsx`) is what ships for this phase.
+
+### Sky and post stack
+
+**2026-08-18.** `scene/Sky.tsx` (a gradient dome) and `scene/Effects.tsx` (the
+post stack) replace the flat Phase 1 background colour and the un-graded
+render. Both are code-only — no new binary assets, no new npm dependency:
+`@react-three/postprocessing` and its `postprocessing` peer were already
+installed per `TECHNICAL.md`'s original stack, just never wired up.
+
+**Sky.** A low-poly (24×16, ~750 tri) sphere around the world origin, shaded by
+a small custom vertex/fragment pair that mixes a horizon colour into a zenith
+colour by world-space height, clamped flat above and below so neither the
+overhead nor the underground direction drifts toward some unplanned third
+colour. Static, not camera-following — the flight area is a couple of
+kilometres across against a 20km dome, so the parallax error is smaller than
+anything worth chasing the camera for.
+
+**No cloud planes.** TECHNICAL.md offers "gradient or HDRI + cloud planes";
+clouds need either a texture this project has no licensed source for, or a
+procedural noise shader that is its own tuning pass, not a five-minute add-on
+to a gradient. Skipped rather than half-done — say if you want them and that
+becomes its own piece of work.
+
+**The fog/sky colour coupling is load-bearing, not cosmetic.** `World.tsx`'s
+fog now imports `HORIZON` from `Sky.tsx` instead of holding its own copy —
+they *must* be the same colour, because that identity is what makes the 6km
+draw-distance cut read as atmosphere instead of a wall. Two constants that
+happened to match was already fragile; one export removes the way they could
+have drifted apart on a future edit.
+
+**Post stack.** `EffectComposer` wrapping `Bloom` (mipmap-blur, the library's
+cheap path — standing in for "half-res"), `Vignette`, `Noise`, and
+`BrightnessContrast` + `HueSaturation` in place of a true LUT. No SSAO, SSR, or
+depth of field — those three are the ones CLAUDE.md explicitly bans, and nothing
+here is one of them.
+
+**"LUT grade" is approximated, not implemented.** A real LUT needs a
+colour-cube texture; this project has no licensed one, the same asset gap
+blocking the cockpit texture pass. `BrightnessContrast` + `HueSaturation` reads
+as "graded" rather than raw without needing a file. Swap in `LUT` from the same
+package the moment a real cube texture exists — nothing else in `Effects.tsx`
+has to change.
+
+**Measured with both wired in** (numbers include their cost, not measured
+before/after separately): 121,344 / 126,952 / 58,810 triangles across
+first-person / third-person / helicopter's-POV, 24-27 draw calls, GPU 0-3.4ms
+and CPU 1.8-4ms per frame at 91fps windowed. The sky dome added roughly 700
+triangles and one draw call per view; the post stack adds composer passes
+(`programs` in `__budget()` roughly doubled, 22→44) but no scene draw calls —
+none of it moved any number closer to a ceiling.
+
+### Fixed: 259k triangles against a 150k ceiling
+
+**2026-08-18.** Measured with `window.__budget()` (`ui/Dev.tsx`), which reads
+`renderer.info` after a forced render — the real, post-frustum-culling count,
+not a guess from the glTF source stats. Before this fix, **every view broke the
+ceiling**, including the cheapest one:
+
+| View | Before | After |
+|---|---|---|
+| 1st person (crew already off) | 172,916 | **120,607** |
+| Helicopter's POV | 258,880 | **58,073** |
+| 3rd person | 258,880 | **126,215** |
+
+Two cuts, both zero-cost to what a player actually sees:
+
+1. **The helipad's perimeter safety net is 46,845 triangles** — nearly a third
+   of everything the pad costs, for a chain-link fence modelled as literal wire
+   geometry instead of an alpha-mapped plane. It is world geometry, present and
+   fully rendered in every view regardless of camera angle; nothing a scene
+   change could cull. Hidden in `scene/Helipad.tsx` by matching the mesh's
+   material name (`toori_1`, per `pad.ts`'s own measurements) rather than its
+   glTF node name — node names shift if the asset pipeline ever re-runs,
+   material names are what the rest of this project already keys off.
+2. **The two rescue-crew figures are 85,964 triangles combined** — 42,982
+   each — for background dressing. `showCrew` already existed as a toggle
+   (first-person always had it off, since the pilot doesn't see their own
+   head); `scene/views.ts` now sets it `false` for the helicopter's-POV and
+   third-person views too. Not a taste call — the nose camera looks forward,
+   away from the seats, so it never saw them anyway, and third person's number
+   simply would not fit otherwise.
+
+**The 40MB download budget is untouched by either cut, and that is expected.**
+Hiding a mesh with `.visible = false` stops it from being *rendered*; the
+bytes are still in the downloaded `.glb`, licence credit included. The two
+ceilings in CLAUDE.md are independent — visible triangles is a render-time
+cost, total download is a network cost — and this fix only ever addressed the
+first one. Revisit the download number separately if it ever needs cutting.
+
+**Both cuts are runtime work-arounds, not the fix TECHNICAL.md assumed.** The
+doc's own budget section calls for decimating geometry like this in Blender;
+nobody has Blender in this loop, so hiding at runtime is what is available.
+Worth reversing once the models get an actual decimation pass — the safety net
+and the crew figures are still fine geometry to have, just not at this
+triangle cost for what they contribute.
 
 ### The rotary rewrite
 
@@ -936,6 +1122,37 @@ and mobile build both work. Three strangers completed the loop unaided.
 
 ## Change log
 
+- 2026-09-01 — **Terrain kit.** Six code-built building shapes, ~200 instanced
+  trees, a lamp/fence ring around the pad compound — `scene/terrainParts.ts` +
+  `scene/Terrain.tsx`, no textures, no purchases, same reasoning as the
+  code-built cockpit. Buildings and pad-edge fixtures merged by material
+  (static, never move); trees are the one thing repeated at volume, so they're
+  `InstancedMesh`. Clear of the approach funnel by construction. Re-measured:
+  ~126k-136k triangles / 34-41 draw calls across all three views (was
+  121k/127k/59k / 24-27), still comfortably under the 150k/100 ceilings.
+  Owner also closed out three smaller Phase 3 items: cockpit materials marked
+  n/a (superseded by the EC135's own PBR materials), lightmap bakes skipped
+  for this phase (no Blender in this loop, PMREM stand-in stays), wing view
+  stays deferred. 69 tests, lint, boundary check and build all pass. **The
+  owner's feel re-tune is still the one item blocking Phase 3's exit.**
+- 2026-08-18 — **Sky and post stack.** `scene/Sky.tsx` — gradient dome, no
+  clouds (needs a texture or a noise-shader pass this project doesn't have
+  yet). `scene/Effects.tsx` — bloom, vignette, grain, and a `BrightnessContrast`
+  + `HueSaturation` stand-in for a true LUT (no cube-texture asset available).
+  No new dependency — `@react-three/postprocessing` was already installed.
+  `World.tsx`'s fog now imports its colour from `Sky.tsx` instead of holding a
+  second copy, so the draw-distance cut can't silently stop matching the sky.
+  121k / 127k / 59k triangles across the three views with both wired in, 24-27
+  draw calls, 2-4ms frame cost — nothing near a ceiling. 69 tests, lint,
+  boundary check and build all pass.
+- 2026-08-18 — **Triangle budget fixed.** Every view was over the 150k
+  ceiling (worst: 258,880 in third person). Hid the helipad's safety net
+  (`toori_1`, 46,845 tri, always rendered regardless of view) and the two
+  rescue-crew figures (85,964 tri combined) in the exterior views. New
+  numbers: 120,607 / 58,073 / 126,215 across first / heli-POV / third person.
+  Download budget unaffected — the geometry is still shipped, only unrendered.
+  See "Fixed: 259k triangles against a 150k ceiling". 69 tests, lint, boundary
+  check and build all pass.
 - 2026-08-17 — **The rotary rewrite.** Owner flew it and said the controls were
   an aeroplane's. They were. `runway.ts` and `corridor.ts` deleted; `pad.ts` and
   `approach.ts` added; `flightModel`, `grading`, `ground`, `context`, `state`

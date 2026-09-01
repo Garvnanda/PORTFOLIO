@@ -3,6 +3,7 @@ import { Canvas } from '@react-three/fiber';
 import { CabinEnvironment } from './scene/CabinEnvironment';
 import { CameraRig } from './scene/CameraRig';
 import { Chevrons } from './scene/Chevrons';
+import { Effects } from './scene/Effects';
 import { Helicopter } from './scene/Helicopter';
 import { SEAT, VIEWS } from './scene/views';
 import { TargetMarker } from './scene/TargetMarker';
@@ -92,6 +93,7 @@ export default function App() {
           {/* <Fms ref={fms} /> */}
         </CameraRig>
         {/* <ChapterCamera panel={fms} /> */}
+        <Effects />
       </Canvas>
       <Hud />
       <ViewSwitcher />

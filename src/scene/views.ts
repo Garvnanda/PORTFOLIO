@@ -128,13 +128,22 @@ export const VIEWS = {
     pitch: 18 * DEG,
     rollGain: 1,
     orbit: false,
-    crew: true,
+    // Crew off — see "third" below for the reason. This nose camera looks
+    // forward, away from the seats, so the cut costs nothing seen anyway.
+    crew: false,
   },
 
   /**
    * Chase. Camera space, so `dz` is simply how far back along the view axis it
    * sits — the pitch below then lifts it that much above the aircraft and aims
    * it back down at the seat. 11m holds all 12.2m of airframe in frame.
+   *
+   * **Crew hidden here too, and it is a budget cut, not a taste call.** The
+   * two rescue-crew figures measure 85,964 triangles combined — 42,982 each,
+   * for background dressing nobody looks at directly. With them in, this view
+   * alone hit 258,880 triangles against a 150k ceiling. Half the download
+   * still ships (the licence and the model don't change), only the render is
+   * skipped — worth restoring once the model gets an actual decimation pass.
    */
   third: {
     label: '3RD PERSON VIEW',
@@ -144,7 +153,7 @@ export const VIEWS = {
     pitch: 14 * DEG,
     rollGain: 0.3,
     orbit: true,
-    crew: true,
+    crew: false,
   },
 } as const satisfies Record<string, View>;
 
