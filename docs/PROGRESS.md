@@ -28,13 +28,11 @@ by the owner on screen: "good now."**
 **2026-09-16: Chrome automation reconnected, partially useful.** The terrain
 kit's look and the triangle/draw-call budget are now confirmed by live render
 — see "Terrain v2 verified live, and a real triangle-margin finding" below.
-**Continuous flight/FPS still cannot be measured from this side** — the same
-backgrounded-tab `requestAnimationFrame` throttle documented on 2026-09-01
-recurred identically (a real key-held approach that visibly flew on screen
-still produced 0m of state advance across a 45-second bounded sampling
-window). The owner's own tab does not have this problem; only this
-session's automation does. **FPS is still the owner's own test to run and
-report back on.**
+Continuous flight/FPS could not be measured from this side (the same
+backgrounded-tab `requestAnimationFrame` throttle from 2026-09-01 recurred
+identically), so the owner flew it directly instead and confirmed: **"fps is
+goodd. no issue."** Item 1 of the owner's original four-part complaint
+(2026-09-02) is closed.
 
 ---
 
@@ -431,6 +429,12 @@ this same automation tooling:
 Fly the current build (terrain v2 + the Suspense fix + the tightened
 triangle margin above) and report what the overlay actually reads, and
 where — that is the only trustworthy number available for this item.
+
+**Confirmed by the owner, 2026-09-16, same day: "flying it now, checking fps
+at the pad, fps is goodd. no issue."** The original complaint ("fps is never
+above 60") is resolved — via the terrain rewrite's restored per-object
+frustum culling plus the Suspense fix, not via the 147,511-triangle margin
+being touched. Item 1 of the owner's original four-part complaint is closed.
 
 ### Fixed: `<Terrain />` had no Suspense boundary
 
@@ -1585,19 +1589,22 @@ and mobile build both work. Three strangers completed the loop unaided.
 ## Change log
 
 - 2026-09-16 — **Terrain v2 verified live; a real triangle-margin finding;
-  FPS still unmeasurable from this session's tooling.** Chrome automation
+  FPS confirmed good by the owner flying it.** Chrome automation
   reconnected. Confirmed on screen: real Kenney trees/buildings look right,
   not primitives (the one unconfirmed item from 2026-09-02). New finding via
   `window.__budget()` at fixed poses: 3rd person near the pad renders
   147,511/150,000 triangles (1.7% headroom), worse than the prior estimate.
   Owner's call: leave terrain as-is, fly first, trim only if FPS is still
   bad. Pad overhang re-confirmed visually (centred aircraft still overhangs)
-  — owner's call: leave as-is. FPS: the exact same backgrounded-tab
-  `requestAnimationFrame` throttle from 2026-09-01 recurred identically —
-  zero physics advance across a 45s bounded, key-held sampling attempt, no
-  errors. Not fixable from this side. See "Terrain v2 verified live, and a
-  real triangle-margin finding" for the full account. No code changed this
-  pass — verification and two owner decisions only.
+  — owner's call: leave as-is. FPS itself could not be sampled from this
+  session's tooling (same backgrounded-tab `requestAnimationFrame` throttle
+  as 2026-09-01 — zero physics advance across a 45s bounded, key-held
+  sampling attempt, no errors), so the owner flew it directly instead:
+  **"flying it now, checking fps at the pad, fps is goodd. no issue."**
+  Item 1 of the original four-part complaint (2026-09-02) is closed. See
+  "Terrain v2 verified live, and a real triangle-margin finding" for the
+  full account. No code changed this pass — verification and owner
+  decisions/confirmation only.
 - 2026-09-02 (continued) — **Terrain kit v2: real CC0 Kenney models,
   replacing the code-built primitives. Chapter screen gated + restyled.**
   Owner flew the fixed build and flagged four things: FPS still not solid,
