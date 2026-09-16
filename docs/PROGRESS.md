@@ -15,8 +15,26 @@ criterion, re-run against the rotary model, and IMPLEMENTATION.md is explicit
 that it has to happen before the phase closes.
 
 Read "The rotary rewrite" and "Fixed: the aircraft was silently disappearing".
-Pad 1's art direction is now mostly in — see "The terrain kit" for what
-shipped 2026-09-01 and what's still deliberately deferred.
+Pad 1's art direction went through two terrain passes: code-built primitives
+(2026-09-01), then real CC0 Kenney models after the owner called the
+primitives "useless" (2026-09-02) — see "The terrain kit, take two". The
+chapter mechanic (FR4) was silently disconnected since the helicopter pivot,
+reconnected 2026-09-01, found broken by the owner's own flight (invisible +
+an FPS cost from one `occlude` prop), fixed same day, then restyled again
+2026-09-02 so it stops rendering mid-flight and stops looking like a hole in
+the dash, then re-anchored to the correct material 2026-09-02 and **confirmed
+by the owner on screen: "good now."**
+
+**2026-09-16: Chrome automation reconnected, partially useful.** The terrain
+kit's look and the triangle/draw-call budget are now confirmed by live render
+— see "Terrain v2 verified live, and a real triangle-margin finding" below.
+**Continuous flight/FPS still cannot be measured from this side** — the same
+backgrounded-tab `requestAnimationFrame` throttle documented on 2026-09-01
+recurred identically (a real key-held approach that visibly flew on screen
+still produced 0m of state advance across a 45-second bounded sampling
+window). The owner's own tab does not have this problem; only this
+session's automation does. **FPS is still the owner's own test to run and
+report back on.**
 
 ---
 
@@ -140,7 +158,10 @@ near a ceiling — the budget only starts mattering at Phase 3.
 - [x] `store/useGame.ts` phase machine: briefing → flying → landed → chapter
       (`boot` arrives with `ui/Boot.tsx` in Phase 4)
 - [x] `content/chapters.ts` with four PLACEHOLDER chapters
-- [x] `ui/Chapter.tsx` on the FMS via `<Html transform occlude>`
+- [x] `ui/Chapter.tsx` on the FMS via `<Html transform occlude>` — **true for
+      the code-built cockpit this was built against. Went stale, silently,
+      when Phase 3 pivoted to the EC135 — see "Chapter display reconnected
+      to the EC135" under Phase 3, 2026-09-01. Re-fixed there, not here.**
 - [x] GSAP camera tween into and out of the reading view
 - [x] Minimal HUD: speed, altitude, vertical speed
 
@@ -273,10 +294,451 @@ the reading view.
 - [x] Budget audit against `TECHNICAL.md` ceilings, re-measured after the
       terrain kit — ~126k-136k triangles, 34-41 draw calls, all three views.
       See "The terrain kit" below for the breakdown
+- [x] Chapter display reconnected to the EC135's own MFD — `Fms.tsx` +
+      `ChapterCamera.tsx` back in `App.tsx`. **Anchor position measured off
+      the model; rake is a first-pass guess, not screenshot-corrected yet.**
+      See "Chapter display reconnected to the EC135", below
 
 **Exit:** airport 1 looks genuinely good; ≤100 draw calls, ≤150k triangles, locked 60fps.
-- [ ] Exit criterion passed — terrain kit is in and measured; **the owner's
-      feel re-tune (below) is still the blocking item**
+- [ ] Exit criterion passed — terrain kit is in and measured, the chapter
+      mechanic is reconnected. Two things block close-out: **the owner's feel
+      re-tune** (below — always the big one, unchanged), and **a screenshot
+      pass on the chapter display's exact framing** (small, mechanical, blocked
+      on a real foregrounded tab this session's automation didn't have)
+
+### Fixed: the chapter anchor was measuring the wrong material entirely
+
+**2026-09-02, same session.** Owner, after the Suspense fix: the black-square-
+all-the-time bug was gone, but the chapter screen was still "a stale random
+screen" — not embedded in the real panel.
+
+Root cause, found by going back to first principles instead of re-guessing:
+`FMS_ANCHOR`'s previous measurement (2026-09-01) raycasted `Object_11` /
+`EC135_Glass_Mat` against a screenshot. **`EC135_Glass_Mat` is the windshield
+and side windows** — every island it has is 0.5-1.7m deep and curved, nothing
+flat and small like a display. It was never anchored to a screen at all; it
+was anchored to wherever a ray happened to pass through the windshield glass
+from one particular camera angle, which is why it read as "random." The real
+screens are baked texture on `EC135_CockpitButtons_Mat`
+(`assets-src/ec135/x/textures/EC135_CockpitButtons_Mat_baseColor.png` shows
+it directly — a grid of lit blue-grey rectangles with a scratch overlay,
+alongside knob and dial textures) — a completely different material the
+first measurement pass never touched.
+
+**Re-measured offline, against the source glTF's real geometry, no browser
+involved** — sidesteps the Chrome automation outage this session hit
+entirely, and is arguably more trustworthy than a screenshot raycast even
+when Chrome does work. `assets-src/ec135/x/scene.gltf` loaded via
+`@gltf-transform/core`'s `NodeIO`; every triangle on
+`EC135_CockpitButtons_Mat` walked with its node-transform chain composed by
+hand; `fitModel.ts`'s own two-pass scale/centre algorithm re-implemented
+exactly so results land in the same space `SEAT`/`scene/views.ts` already
+use; 23,379 triangle centroids (essentially the whole instrument cluster)
+averaged for position and face normal. Cross-checked two ways: (1) a
+small-sample probe on one screen's approximate UV rectangle landed on
+almost the same face normal independently, and (2) the *rotation* half of
+the old, wrong measurement turned out to have been close to right all along
+(-18° guessed vs. -17.5° now measured) — it was specifically the *position*
+that was 0.6m off in depth, not everything.
+
+New `FMS_ANCHOR = [0.35, -0.24, -0.66]` (was `[0.679, -0.399, -1.269]`),
+`FMS_TILT` now `[-17.5°, -0.3°, 0]` (was `[-18°, 0, 0]`). **This is the
+average of the whole instrument cluster, not one exact screen's quad** —
+isolating a single bezel's UV island reliably turned out to be its own
+fiddly problem blind (see the temp scripts this was worked out with, since
+deleted — not worth keeping around). Roughly centred in the panel and facing
+the right way should beat floating in front of it either way; screenshot-
+correct from here once someone can actually look at it. `npm run check`,
+`tsc -b`, 69 tests and `npm run build` all pass. **Confirmed by the owner on
+screen, 2026-09-02: "good now."** The chapter display sits correctly in the
+panel. Chrome automation stayed disconnected on the agent's side for this
+entire session — this fix shipped and was verified without it ever coming
+back, on the strength of the offline glTF measurement alone.
+
+### Terrain v2 verified live, and a real triangle-margin finding
+
+**2026-09-16.** Chrome automation reconnected this session (it was
+disconnected for the entirety of 2026-09-02). Used it to verify, with real
+renders, the three items still open after the last pass — with one hard
+limitation, read below before trusting the FPS conclusion.
+
+**1. The real Kenney trees/buildings look right on screen.** Flown to a
+building cluster and a tree scatter and looked at them up close: houses read
+as actual low-poly houses (painted walls, windows, distinct roof colour, not
+a flat box), trees read as actual low-poly pines/oaks, not primitives. This
+was the one item from the owner's original four-part complaint that had
+never been confirmed visually since it shipped — now confirmed.
+
+**2. A real, previously unmeasured triangle-budget finding: 3rd person near
+the pad renders 147,511 / 150,000 triangles — 1.7% headroom.** Measured with
+`window.__budget()` (exact, post-culling, not an estimate) at four fixed
+camera poses:
+
+| View / position | Draw calls | Triangles |
+|---|---|---|
+| 1st person, near pad (5m out) | 28 | 123,186 |
+| 3rd person, near pad (5m out) | 49 | **147,511** |
+| 3rd person, over the west building cluster | 33 | 130,785 |
+| Helicopter's POV, briefing distance (1200m out) | 60 | 79,386 |
+
+Worse than the "~145-155k, a few thousand triangles of uncertainty either
+way" estimate this project had been carrying since the terrain kit shipped
+(that number was `gltf-transform inspect` arithmetic, not a live render) —
+now confirmed near the *top* of that range, not the middle. Still inside the
+150k ceiling, not a breach, but a thin margin. Draw calls are fine everywhere
+(28-60 against a ceiling of 100).
+
+**Owner's call, 2026-09-16: leave the terrain as-is for now, fly the current
+build first, only trim if FPS is still bad after that.** Recorded here so
+nobody "fixes" this preemptively — the margin is real but unconfirmed as the
+actual cause of anything the owner is seeing.
+
+**3. Pad overhang, visually reconfirmed.** Aircraft placed exactly centred on
+`PAD` (`x:0, z:0`, heading 0) via `window.__flight` — the tail/fenestron
+still hangs off the deck edge even perfectly centred, matching the
+2026-09-02 written explanation exactly rather than just asserting it.
+**Owner's call, 2026-09-16: leave as-is.** Not a bug; normal for an elevated
+pad this size relative to the airframe. Not revisiting unless the owner asks
+again.
+
+**4. FPS — could not be measured, and here is exactly why, so nobody assumes
+it was checked and passed.** Every attempt to sample real frame times hit
+the identical `requestAnimationFrame` throttle documented on 2026-09-01 for
+this same automation tooling:
+
+- A held-key approach (`KeyW` + `ControlLeft` dispatched as real
+  `KeyboardEvent`s, read by the app's own `sim/input.ts` listener, not a
+  simulated shortcut) was left running inside one blocking, awaited script
+  for up to 45 seconds. It visibly flew on screen once the script's CDP call
+  itself timed out and a screenshot was taken — but a second, identical
+  attempt, time-boxed to 7 real seconds and instrumented to always release
+  the keys in a `finally` block, produced **zero position change and zero
+  console errors** across the full 45-second tool-level timeout. The
+  aircraft's `flight.pos.z` was bit-for-bit identical before and after.
+- This means the physics loop is not ticking at all while no CDP command is
+  actively pinned to the tab, exactly as the 2026-09-01 entry found ("a
+  bang-bang autopilot driven through real dispatched `KeyboardEvent`s for 28
+  real seconds moved the aircraft 0m"). Reconnecting the extension did not
+  fix this — it is a property of how this session's tab sits outside the
+  focused window, not of whether the extension is attached.
+- The discrete, single-frame numbers captured via `window.__budget()` and
+  screenshot-forced paints (the table above) are trustworthy, because each
+  is one forced render at a fixed camera pose, not a sampled rate over time.
+  Anything that needs *continuous* frames — real flight, real FPS, real
+  stutter — cannot be produced or measured this way.
+
+**What this means practically: FPS is still entirely the owner's own test.**
+Fly the current build (terrain v2 + the Suspense fix + the tightened
+triangle margin above) and report what the overlay actually reads, and
+where — that is the only trustworthy number available for this item.
+
+### Fixed: `<Terrain />` had no Suspense boundary
+
+**2026-09-02, same session, found immediately after the entry below.** The
+owner re-sent the same complaint with the same screenshots (confirmed by
+file timestamp — not new evidence), but this was worth checking regardless
+and turned up a real bug: `World.tsx` still carried the comment "No Suspense
+needed, it never loads anything" over `<Terrain />` — true for the
+primitive-only kit that comment was written for, **false** the moment
+`Terrain.tsx` started calling `useGLTF()` for the real Kenney models below.
+A suspending hook with no local Suspense ancestor throws its loading promise
+further up the tree than intended instead of showing a scoped fallback.
+Wrapped in `<Suspense fallback={null}>`, matching the pattern `<Helipad />`
+already uses two lines above it in the same file. `npm run check`, `tsc -b`,
+69 tests and `npm run build` all still pass. **Still not verified on
+screen** — see the entry below for why.
+
+### The terrain kit, take two — real models, and the chapter screen restyled
+
+**2026-09-02, continued.** Owner flew the fixed build and flagged four more
+things, verbatim: "the fps is never above 60... the helicopter landing
+inside of the helipad... the trees, houses are useless, i want them to be
+real... the chapter screen appearing all the time... instead of a very
+different black screen for chapter, i want the cockpit's screen to act like
+this." Four separate items, addressed in order of how confidently they could
+be fixed without live verification — see "Not independently verified this
+pass" at the end of this entry for the one honest gap.
+
+**1. Real trees and buildings, replacing the code-built kit entirely.**
+`scene/terrainParts.ts` and `scene/Terrain.tsx` rewritten from scratch.
+Sourced from Kenney's **Nature Kit** and **City Kit (Suburban)** — both
+**CC0**, both downloaded directly (`kenney.nl`, no account needed, unlike
+Sketchfab), both genuinely textured low-poly models rather than flat-coloured
+primitives:
+
+| Asset | Files kept | Shipped size |
+|---|---|---|
+| Trees (Nature Kit) | 6 of 61 variants | ~85KB total |
+| Buildings (City Kit Suburban) | 6 of 21 variants, + 1 shared 11.7KB colormap | ~700KB total |
+
+CC0 needs no attribution, unlike the EC135/pad's CC-BY — nothing added to
+`content/credits.ts`.
+
+**Trades one budget problem for a smaller one.** A real Kenney house is
+1,067-1,757 triangles against the old code-built shed's ~20; a real tree is
+78-262 against the old primitive tree's ~40. Kept small on purpose: **6
+buildings** (~8.5k triangles) and **~50 trees** after the approach-corridor
+exclusion (~65 placed before it, ~9.2k triangles) — down from the first
+pass's 18 buildings / ~200 trees, which by this arithmetic would have landed
+somewhere around 195k triangles, comfortably past the ceiling. Total terrain
+now ~18.4k triangles (buildings + trees + the kept fence/lamp ring, still
+code-built — untextured boxes, nobody flagged those). Added to the
+~126k-136k baseline this project has been measuring since the sky/post pass,
+worst case lands **around 145-155k** — this is arithmetic from
+`gltf-transform inspect` on each file, not a live measurement (see the gap
+noted below), so treat it as an estimate with a few thousand triangles of
+uncertainty either way, not a guarantee.
+
+**Draw calls also got real attention, not just triangles.** The obvious
+approach — one `<primitive>` per placed tree — would have been ~50 extra draw
+calls on trees alone, on top of 6 for buildings: comfortably past the 100
+ceiling by itself. Trees are instead grouped **per type**, one `InstancedMesh`
+per mesh part found in that type's model (Kenney's trees are trunk + foliage
+as two separate meshes/materials, not one) — collected via
+`collectMeshParts()`, which walks a freshly-loaded, not-yet-parented GLTF
+scene and records each mesh's transform relative to that scene's own root,
+then composes it with each placement's own transform when writing instance
+matrices. ~12 draw calls for all ~50 trees combined, not ~50-100. Buildings
+stay individual `<primitive>` clones (6 draw calls, one material each) —
+worth it there because each is heavy enough (1,000+ triangles) that per-object
+frustum culling actually saves something, which merging would have thrown
+away again (see the note below on why that mattered).
+
+**This also directly addresses the "always above 60fps" complaint, not just
+coincidentally.** The *first* terrain pass (2026-09-01) merged everything
+into one mesh per material — cheap in triangle count, but its bounding sphere
+spanned the whole ~900m scatter, so the merged mesh drew in full every frame
+regardless of where the camera was pointed (documented at the time as a
+known, accepted trade-off — accepted because the triangle cost was small
+enough not to matter). Individual objects (the new buildings) and
+per-type-grouped instances (the new trees) get Three's ordinary per-object
+frustum culling back, for free — geometry behind the camera or far outside
+the view frustum stops costing anything, which the merged version never did.
+This is a real, defensible improvement to make regardless of the live-fps
+question below; it just isn't a *guarantee* the frame rate the owner is
+seeing is now solid, because the other three items below (EC135's own
+triangle count, the post stack, whatever the actual test device is) are
+untouched and unmeasured this pass.
+
+**2. The chapter screen no longer renders during flight, and no longer
+reads as a hole.** `Fms.tsx` mounted the display mesh unconditionally —
+every phase, including `briefing` and `flying`, which is exactly what "a
+black dot or square all the time" describes. Now gated on
+`phase === 'landed' || phase === 'chapter'`; nothing renders otherwise.
+Separately, its backing colour (`#0b1014`, near-black — correct for the old
+code-built cockpit's *unlit* displays) read as visibly different from the
+EC135's real glass panels, which show as a lit blue-grey rather than a hole.
+Retinted to `#26333c`, and `ui/chapter.css`'s `.fms` background moved off
+`#060a0d` to match, so the open chapter reads as "one of the panel's screens,
+now showing something" rather than a separate black plane dropped onto the
+dash. Phosphor-style green/amber text kept — a coloured MFD readout on tinted
+glass is still a normal instrument look, the flat-black backing was the part
+that clashed.
+
+**3. The helicopter appearing to hang off the pad edge — not fixed, explained
+instead.** The EC135 is 12.2m long; the deck it lands on is 11.2m across
+(`sim/pad.ts`, measured off the model, not guessed). Even a perfectly centred,
+perfectly aligned landing overhangs both ends by ~0.5m — that was already
+documented as intentional ("normal for an elevated pad," 2026-08-17 entry).
+What the owner's screenshot shows is more than that: the nose sitting well
+past the edge, near the boarding ramp. The likely explanation is an
+off-centre or off-heading touchdown — the grading and the "on pad" check both
+key off the aircraft's *centre point* being within the deck radius
+(`groundHeight()` in `pad.ts`), not off how much of the 12.2m airframe that
+centre point is actually carrying — so a landing several metres off-centre,
+which the "no fail state" design explicitly permits and scores rather than
+rejects, can rest with a large fraction of the aircraft past the edge and
+still read as a landing. **Deliberately not changed without asking:**
+enlarging the deck, tightening the "on pad" tolerance, or scoring overhang
+directly are all real difficulty/realism trade-offs, not a bug fix — flagged
+for the owner rather than guessed at.
+
+**Not independently verified this pass.** The Chrome automation extension
+was disconnected for this entire session (`tabs_context_mcp` returned "not
+connected" on every retry) — unlike every previous pass in this project's
+history, nothing here was screenshotted or measured live. Verified instead
+by: `gltf-transform inspect` on every shipped `.glb` (triangle counts,
+material counts, node structure — this is where the budget arithmetic above
+comes from), `npm run check` / `tsc -b` / `npm run lint` / 69 tests /
+`npm run build`, and a careful re-read of drei's `Html.js` and Three's
+`InstancedMesh`/`Object3D.matrixWorld` semantics rather than guessing. The
+scale factors (`TREE_SCALE = 4.5`, `BUILDING_SCALE = 5.5` in `Terrain.tsx`)
+and the terrain's overall look were consequently unconfirmed on screen at the
+time this was written. **Confirmed 2026-09-16** — see "Terrain v2 verified
+live, and a real triangle-margin finding" below: the scale reads correctly,
+and the same pass found the triangle margin is tighter than this section's
+estimate.
+
+### Fixed: the chapter's occlude bug, and a panel too small to read
+
+**2026-09-02.** Owner's own words: "i flew it, found many bugs... i found the
+chapter opening bug, and the fps bug, also some more." Both are the same root
+cause, plus one more found independently while verifying the fix.
+
+**Root cause: `<Html transform occlude>` with `occlude` as a bare boolean.**
+Read drei's own source (`node_modules/@react-three/drei/web/Html.js`) rather
+than guess. When `occlude` is `true` and `transform` is set, the check on
+line ~230 runs **unconditionally, every single frame** — `transform || ...`
+is always true, there's no movement threshold gating it the way non-transform
+mode gets. Inside: `raytraceTarget = [scene]`, then
+`raycaster.intersectObjects([scene], true)` — a full recursive raycast
+against **the entire scene graph**, every frame. This line was carried over
+unchanged from the old code-built cockpit (`~1,400 triangles`, all this ever
+cost there) into a scene now holding the EC135 (100k+ triangles, no BVH
+acceleration) plus the terrain kit. That is the FPS bug.
+
+It is also the chapter bug: `isObjectVisible` compares the raycast's first
+hit distance to the panel's own distance from the camera, and hides the DOM
+outright (`el.style.display = 'none'`) if anything comes back closer. This
+project's own `FMS_ANCHOR`/`FMS_TILT` are first-pass, unverified estimates
+(see the entry above) — if the panel sits even slightly behind the real
+dashboard surface from the camera's angle, that raycast hides the whole
+display, silently, with nothing in the console to explain why. Confirmed by
+removing `occlude` entirely and reading `document.querySelector('.fms--open')
+.getBoundingClientRect()` directly — before the fix this was
+`{width:0,height:0}` while the phase and content were both correct; after,
+a real non-zero rect.
+
+**Fix:** dropped `occlude` from `Fms.tsx`. The panel sits flush with the
+dashboard and the reading view parks the camera 0.42m directly in front of
+it, so nothing else is expected to occlude it in practice — the one
+theoretical cost is a handful of CSS pixels of the DOM content able to draw
+through the fuselage from the outside views (measured: ~10x7px at third
+person's normal framing, i.e. not something a player would ever notice, and
+only while the panel is in its tiny standby state — the moment a chapter
+actually opens, `ChapterCamera` locks the view to a clean front-on shot with
+nothing else in frame). Not worth the complexity of a scoped `occlude={[ref]}`
+or `'blending'` mode for that.
+
+**Found independently while verifying the fix — the panel was also too
+small to read.** `PANEL_W`/`PANEL_H` (0.12 x 0.09) were a rough guess sized
+to match the EC135's actual tiny MFD bezel. Measured via the same
+`getBoundingClientRect()` technique, at the reading view's own camera pose:
+**50 x 36 CSS pixels.** Nothing at that size is legible — the chapter would
+have opened onto a smudge even with the occlude bug fixed. Restored to the
+old code-built cockpit's proportions (0.24 x 0.17), which this project
+already used at the same `READ_DISTANCE` without a legibility complaint.
+Confirmed after the fix: the standby score/verdict and the full chapter text
+both read cleanly on screen at 1568px width.
+
+**How this was verified, given the same backgrounded-tab limitation as
+before:** every check used `flight`/`useGame` mutated directly through the
+real imported modules (not re-implemented), each followed by a forced
+screenshot paint, then read back through `getBoundingClientRect()` and
+`textContent` on the real DOM rather than eyeballing pixels alone — a more
+reliable instrument than a screenshot for "is this element actually there
+and populated." Landed → standby score readable ("88", "GREASER.") →
+chapter opened → full PLACEHOLDER content readable, properly styled, "SPACE
+— CLOSE" footer present → closed → rewound → **radio line correctly clears**
+(the 2026-09-01 fix, now confirmed against the real code path rather than
+just the replicated one) → third-person view checked for the DOM
+bleed-through risk above (present but imperceptible, as predicted). Console
+clean throughout. `npm run check`, `tsc -b`, `npm run lint`, 69 tests and
+`npm run build` all pass.
+
+**Still open, unchanged from the 2026-09-01 entry:** `FMS_TILT` (the panel's
+rake) is a first-pass guess, not a measurement — now at least producing a
+readable, reasonably-framed reading view (confirmed on screen), but not
+screenshot-corrected against a real interactive session. The fence colour
+in the terrain kit is still hard to read against the ground (noted
+2026-09-01, not touched here — cosmetic, not something the owner flagged).
+
+### How Phase 3 was tested, end to end
+
+**2026-09-01.** `npm run check`, `tsc -b`, `npm run lint`, 69 tests and
+`npm run build` all pass — table stakes, not the interesting part. The full
+loop (briefing → flying → landed → chapter → landed → flying/rewind) was
+driven through the **real production functions** in the running app, not a
+re-implementation: `stepFlight`, `correct`, `checkGround`, `grade`,
+`contextAction`, and the real `useGame` store, imported live via
+`await import('/src/sim/...')` against the app's own already-loaded module
+instances (verified same-instance before trusting it) — because this
+automation tab runs backgrounded and its `requestAnimationFrame` barely
+fires (see below), so the app's own frame loop couldn't be relied on to
+drive a multi-second flight in real time the way a person's tab would.
+
+A bang-bang autopilot (same law as `approachFlight.test.ts`) flew the full
+1400m approach this way: **113.8s, GREASER (score 94, 78fpm, 0 drift, on
+pad), worst funnel deviation 0.14** — matches the vitest integration test
+closely, which is exactly the point: same functions, same live `flight`
+object, driven a different way, same result. Confirmed on screen too (not
+just in the console) — screenshotted mid-approach, at touchdown (HUD showing
+0kts/5ft, "GREASER." banner, "SPACE — OPEN CHAPTER" prompt, terrain and pad
+correctly framed) and after rewind (900m out, climbing). Console clean
+throughout except the expected `TOUCHDOWN` log line from `ground.ts`.
+
+Running the full loop end to end surfaced something no earlier pass had
+caught: **landing correctly reached `OPEN CHAPTER`, but
+the chapter had nowhere to render.** `scene/Fms.tsx` (the display anchor) and
+`scene/ChapterCamera.tsx` (the tween into reading view) were still commented
+out from the 2026-08-12 Sketchfab-evaluation era and were never reconnected
+after the helicopter pivot three days later. Phase 2's checklist has this
+checked off — true at the time, for the old code-built cockpit, and silently
+stale ever since. Confirmed with the owner before touching it (this is FR4's
+core mechanic, not a nice-to-have) and re-wired:
+
+- `App.tsx` — `<Fms ref={fms} />` and `<ChapterCamera panel={fms} />` back in,
+  `<Cockpit />` stays parked (unrelated; that's the whole airframe, not the
+  display)
+- `Fms.tsx` — no longer imports `PANEL_CENTRE`/`PANEL_RAKE` from
+  `cockpitParts.ts` (that's the old panel, gone). New `FMS_ANCHOR`/`FMS_TILT`
+  measured directly off the EC135's own glass, described below
+
+**How the anchor was measured.** The EC135 doesn't expose six separate
+display meshes — all six panes share one mesh, `Object_11` /
+`EC135_Glass_Mat`, 554 vertices. Every vertex was projected through the live
+camera (by hand — matrix math against `camera.matrixWorldInverse` /
+`projectionMatrix`, since a bare `import('three')` from devtools doesn't
+resolve outside Vite's own module graph) and filtered down to the ones
+landing inside one screen's rectangle in a cockpit screenshot, then converted
+into the rig's own local frame — confirmed to be the frame `scene/views.ts`'s
+view offsets already use, by checking `SEAT-offset-group.position` against
+`-SEAT` and getting an exact match. That gave `FMS_ANCHOR = [0.679, -0.399,
+-1.269]` (metres from the pilot's eye), which reads as physically sensible —
+forward, right, and below the eye, where the centre-lower display sits in
+every cockpit screenshot this project has taken.
+
+**`FMS_TILT` is a guess, not a measurement, and says so in the file.** The
+z-spread across the 12 matched vertices was too large (23cm across a ~16cm
+y-range) for a trustworthy plane fit — most likely some contamination from
+the bezel below the intended screen, not a real 55°-ish rake. A two-axis
+estimate computed from that data pointed the camera *inside* the panel
+geometry on the one check this session could get. Backed off to a single
+X-axis rake at −18°, the same convention `PANEL_RAKE` used for the old
+code-built cockpit — a safer starting guess than trusting the noisy number.
+**Not yet screenshot-corrected against the running app.**
+
+**Why not corrected further this session: a real tooling limitation, not a
+shortcut.** `document.hidden` stayed `true` for this automation tab
+throughout — Chrome throttles a backgrounded tab's `requestAnimationFrame`
+essentially to nothing, confirmed directly (`requestAnimationFrame`) and by
+measurement (a bang-bang autopilot driven through *real* dispatched
+`KeyboardEvent`s for 28 real seconds moved the aircraft 0m — `flight.pos`
+never advanced at all). `<Html transform>`'s screen-space projection and
+GSAP's tween both need actual frame ticks to animate, which this tab mostly
+doesn't get outside the brief moment a screenshot forces one paint. Physics
+and the zustand store don't have that problem (driven directly, verified
+solid — see below); a small 3D anchor's exact pose does. **The owner's own
+browser tab won't hit this** — it's specific to how this session's automation
+sits in the tab strip, not a property of the app. Screenshot-and-correct from
+here the normal way, the same as every other cockpit measurement in this
+project's history.
+
+**Confirmed independently of the pose, via direct DOM inspection** (more
+reliable than screenshot pixel-peeping for this): `document.querySelector('
+.fms--open')` returns a real element with `class="fms fms--open"`,
+`PLACEHOLDER` content from `content/chapters.ts`, and the `SPACE — CLOSE`
+footer, the moment `phase` is set to `'chapter'`. **The React/zustand data
+path is fully correct end to end** — phase drives `Chapter`, `Chapter` reads
+the right chapter data, the DOM renders. What's unconfirmed is only the 3D
+placement: is it framed on screen, readable, not clipped by `occlude` against
+the panel geometry.
+
+**Also found and fixed while testing: rewind didn't clear the radio line.**
+`CameraRig.tsx`'s `KeyR` branch called `game.setGrade(null)` but not
+`game.setRadio(null)` — confirmed on screen: rewinding after a touchdown left
+the "GREASER." verdict banner showing over an aircraft back at 900m and
+climbing, not landed. One line.
 
 ### The terrain kit
 
@@ -1122,6 +1584,77 @@ and mobile build both work. Three strangers completed the loop unaided.
 
 ## Change log
 
+- 2026-09-16 — **Terrain v2 verified live; a real triangle-margin finding;
+  FPS still unmeasurable from this session's tooling.** Chrome automation
+  reconnected. Confirmed on screen: real Kenney trees/buildings look right,
+  not primitives (the one unconfirmed item from 2026-09-02). New finding via
+  `window.__budget()` at fixed poses: 3rd person near the pad renders
+  147,511/150,000 triangles (1.7% headroom), worse than the prior estimate.
+  Owner's call: leave terrain as-is, fly first, trim only if FPS is still
+  bad. Pad overhang re-confirmed visually (centred aircraft still overhangs)
+  — owner's call: leave as-is. FPS: the exact same backgrounded-tab
+  `requestAnimationFrame` throttle from 2026-09-01 recurred identically —
+  zero physics advance across a 45s bounded, key-held sampling attempt, no
+  errors. Not fixable from this side. See "Terrain v2 verified live, and a
+  real triangle-margin finding" for the full account. No code changed this
+  pass — verification and two owner decisions only.
+- 2026-09-02 (continued) — **Terrain kit v2: real CC0 Kenney models,
+  replacing the code-built primitives. Chapter screen gated + restyled.**
+  Owner flew the fixed build and flagged four things: FPS still not solid,
+  the helicopter overhanging the pad edge, the primitive trees/buildings
+  reading as fake, and the chapter screen showing as a black square during
+  normal flight. Addressed: (1) trees and buildings replaced with Kenney
+  Nature Kit / City Kit Suburban models (CC0, direct-downloaded, no
+  Sketchfab account needed) — 6 building variants (~8.5k tri) and ~50 trees
+  (~9.2k tri) after trimming down from a first draft that would have
+  overshot the triangle ceiling; trees grouped into per-type `InstancedMesh`
+  by mesh part (~12 draw calls for all of them) rather than one draw call
+  per placed tree. Individual/per-type objects also restore Three's normal
+  per-object frustum culling, which the old merged-mesh terrain never had —
+  a real fix in the direction of the FPS complaint, not a guarantee of it.
+  (2) `Fms.tsx` only mounts its display mesh during `landed`/`chapter` now,
+  and its backing colour + `chapter.css` moved off near-black to match the
+  EC135's own lit glass. (3) The pad overhang was investigated and explained
+  (12.2m aircraft on an 11.2m deck, worse off-centre) rather than blindly
+  patched — enlarging the deck or tightening the landing tolerance are
+  difficulty trade-offs for the owner to call, not bugs. **Not verified on
+  screen** — Chrome automation was disconnected for this entire session;
+  see "Not independently verified this pass" for exactly what that means.
+  `npm run check`, `tsc -b`, `npm run lint`, 69 tests and `npm run build`
+  all pass.
+- 2026-09-02 — **Fixed the chapter-invisible bug and the FPS bug the owner
+  found flying it — same root cause.** `Fms.tsx`'s `<Html transform occlude>`
+  had `occlude` as a bare boolean, which (per drei's own source) raycasts
+  the *entire scene graph* every single frame, unconditionally, whenever
+  `transform` is set. Free against the old ~1,400-triangle code-built
+  cockpit this was written for; a real, confirmed frame-time cost once
+  reconnected to the 100k+-triangle EC135 plus the terrain kit — and the
+  same raycast was silently hiding the panel's DOM (`display:none`) whenever
+  the first-pass, unverified anchor placed it even slightly behind the real
+  dashboard. Dropped `occlude` entirely. Also found and fixed while
+  verifying: the panel was sized to the EC135's real (tiny) MFD bezel and
+  measured 50x36 CSS pixels at reading distance — unreadable regardless of
+  the occlude fix. Restored to the old code-built cockpit's proportions.
+  Verified via `getBoundingClientRect()`/`textContent` on the real DOM
+  through the full loop: standby score legible, full chapter text legible,
+  rewind still clears the radio line. Console clean. 69 tests, lint,
+  boundary check and build all pass.
+- 2026-09-01 — **Full-loop test + chapter display reconnected.** Requested:
+  "complete Phase 3, whole, test it properly." Drove the entire loop
+  (briefing→flying→landed→chapter→rewind) through the real production
+  functions against the live app state — 113.8s autopilot approach, GREASER
+  (94, 78fpm, 0 drift), console clean. Found and fixed two real bugs:
+  (1) `Fms.tsx`/`ChapterCamera.tsx` were still commented out from the
+  Sketchfab-evaluation era and never reconnected after the EC135 pivot —
+  landing correctly reached `OPEN CHAPTER` but the chapter had nowhere to
+  render. Re-wired, anchor measured off the EC135's own glass mesh; rake is
+  a first-pass guess, not yet screenshot-corrected (this session's automation
+  tab ran backgrounded throughout, which stalls the frame loop `<Html
+  transform>` and GSAP both need — confirmed directly, not assumed. The
+  owner's own tab won't have this problem). (2) `CameraRig`'s rewind branch
+  cleared the grade but not the radio line — "GREASER." stayed on screen
+  through a rewound, unlanded approach. One line. 69 tests, lint, boundary
+  check and build all pass.
 - 2026-09-01 — **Terrain kit.** Six code-built building shapes, ~200 instanced
   trees, a lamp/fence ring around the pad compound — `scene/terrainParts.ts` +
   `scene/Terrain.tsx`, no textures, no purchases, same reasoning as the

@@ -78,6 +78,10 @@ export function CameraRig({ children }: { children?: ReactNode }) {
       resetFlight(flight, REWIND_DISTANCE);
       resetLoop();
       game.setGrade(null);
+      // The verdict banner else stays on screen through a rewound approach
+      // that hasn't landed yet — "GREASER." reading over an aircraft still
+      // 900m out and climbing.
+      game.setRadio(null);
       game.setPhase('flying');
     }
 

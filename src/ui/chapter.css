@@ -1,12 +1,16 @@
-/* The flight display. Phosphor-on-black, because that is what an MFD is. */
+/* The flight display. Phosphor text on lit glass — tinted to match the
+   EC135's own glass (Fms.tsx's SCREEN_COLOR backing mesh) rather than the
+   flat black this was written against for the old code-built cockpit.
+   Fixed 2026-09-02, owner's call: "instead of a very different black
+   screen for chapter, i want the cockpit's screen to act like this." */
 .fms {
   box-sizing: border-box;
   width: 520px;
   height: 380px;
   padding: 18px 20px;
   overflow: hidden;
-  background: #060a0d;
-  border: 1px solid #1d2a31;
+  background: #26333c;
+  border: 1px solid #3a4a55;
   color: #7de3c3;
   font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   font-size: 13px;

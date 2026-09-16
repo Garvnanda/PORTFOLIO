@@ -47,12 +47,17 @@ export function World({ showGrid }: { showGrid: boolean }) {
         </group>
       </Suspense>
 
-      {/* The terrain kit: buildings, trees and pad-edge dressing. Code-built,
-          not downloaded — see scene/terrainParts.ts. No Suspense needed, it
-          never loads anything. */}
-      <group position={[PAD.x, 0, PAD.z]}>
-        <Terrain />
-      </group>
+      {/* The terrain kit: buildings, trees and pad-edge dressing. Real
+          Kenney GLB models as of 2026-09-02 (see scene/terrainParts.ts) —
+          `useGLTF` suspends while they load, so this needs its own boundary
+          now. Missing this was a real bug: without it, the suspend from
+          `Terrain`'s `useGLTF` calls has no ancestor to catch it and
+          bubbles further up the tree than intended. */}
+      <Suspense fallback={null}>
+        <group position={[PAD.x, 0, PAD.z]}>
+          <Terrain />
+        </group>
+      </Suspense>
     </>
   );
 }

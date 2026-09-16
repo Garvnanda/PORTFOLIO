@@ -17,24 +17,21 @@ import { ViewSwitcher } from './ui/ViewSwitcher';
 import { useDevControls } from './ui/useDevControls';
 
 /*
- * PARKED, NOT DELETED — 2026-08-12.
+ * PARKED, NOT DELETED — 2026-08-12. The code-built cockpit stays parked: the
+ * project pivoted to a downloaded EC135 model (2026-08-15, see
+ * docs/PROGRESS.md, "Decision: the helicopter pivot"), which is what rides in
+ * CameraRig below. Restoring `<Cockpit />` means removing `<Helicopter>` and
+ * setting `VIEW_PITCH` in CameraRig.tsx back to 12°.
  *
- * The code-built cockpit and the FMS chapter display are commented out — the
- * project has since pivoted to a downloaded EC135 model (2026-08-15, see
- * docs/PROGRESS.md, "Decision: the helicopter pivot"), which is what now rides
- * in CameraRig below. Restoring the code-built cockpit means uncommenting the
- * imports below and the two JSX lines further down, removing `<Helicopter>`,
- * and setting `VIEW_PITCH` in CameraRig.tsx back to 12°.
- *
- * Note that scene/ChapterCamera.tsx is deliberately NOT commented out at the
- * module level: CameraRig imports `cameraOwnership` from it. With the component
- * unrendered, `tweening` stays false and CameraRig simply keeps the camera.
+ * `Fms` and `ChapterCamera` were parked alongside it but are back as of
+ * 2026-09-01, re-anchored to the EC135's own centre MFD instead of the old
+ * code-built panel — see the "chapter display" entry in PROGRESS.md.
  */
-// import { useRef } from 'react';
-// import type { Mesh } from 'three';
-// import { ChapterCamera } from './scene/ChapterCamera';
 // import { Cockpit } from './scene/Cockpit';
-// import { Fms } from './scene/Fms';
+import { useRef } from 'react';
+import type { Mesh } from 'three';
+import { ChapterCamera } from './scene/ChapterCamera';
+import { Fms } from './scene/Fms';
 
 // Cap at 1.5 — beyond that the fragment cost buys nothing a player can see.
 // See TECHNICAL.md "Performance budget".
@@ -51,7 +48,7 @@ export default function App() {
   const view = useGame((s) => s.view);
   // The chapter tween needs the panel's world pose, so the ref crosses out of
   // the rig here rather than the tween hunting for it in the scene graph.
-  // const fms = useRef<Mesh>(null);
+  const fms = useRef<Mesh>(null);
 
   return (
     <>
@@ -90,9 +87,9 @@ export default function App() {
               <Helicopter showCrew={VIEWS[view].crew} />
             </group>
           </Suspense>
-          {/* <Fms ref={fms} /> */}
+          <Fms ref={fms} />
         </CameraRig>
-        {/* <ChapterCamera panel={fms} /> */}
+        <ChapterCamera panel={fms} />
         <Effects />
       </Canvas>
       <Hud />

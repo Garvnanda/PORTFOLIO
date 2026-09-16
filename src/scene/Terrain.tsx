@@ -1,162 +1,276 @@
 import { useEffect, useMemo, useRef } from 'react';
+import { useGLTF } from '@react-three/drei';
 import {
   BoxGeometry,
-  ConeGeometry,
   CylinderGeometry,
-  Euler,
   InstancedMesh,
   Matrix4,
   Object3D,
   Quaternion,
   Vector3,
   type BufferGeometry,
-  type Group,
+  type Material,
+  type Mesh,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
+  BUILDING_FILES,
   BUILDINGS,
-  COLORS,
-  FENCE,
+  FENCE_COLOR,
+  FENCE_COUNT,
   FENCE_POST,
-  LAMPS,
-  PREFABS,
+  FENCE_RADIUS,
+  LAMP_COLOR,
+  LAMP_COUNT,
+  LAMP_RADIUS,
+  TREE_FILES,
   TREES,
-  type Placement,
-  type TerrainMaterial,
+  type TreeInstance,
 } from './terrainParts';
 
 /**
- * Scenery around pad 1: buildings, a lamp/fence ring, and trees.
+ * Scenery around pad 1: real, textured Kenney models (CC0) for buildings and
+ * trees — replacing the code-built primitive kit per the owner's call,
+ * 2026-09-02. See `terrainParts.ts` for the licensing/sourcing note.
  *
- * Buildings, lamps and the fence never move, so they are merged by material
- * at mount — one draw call per material, same pattern as `Cockpit.tsx`, and
- * one fewer indirection than instancing buys nothing for geometry this small.
- * Trees are the one thing genuinely repeated at volume (~200), so they use
- * `InstancedMesh` per TECHNICAL.md's instancing rule — set once here, never
- * in the frame loop, since nothing about a tree ever animates.
+ * Each placed instance is its own `<primitive>` clone, not merged into one
+ * mesh. That is a deliberate correction from the old primitive kit, which
+ * merged everything into one material-keyed mesh spanning the whole ~900m
+ * scatter — cheap in triangle count, but its bounding sphere spanned the
+ * entire kit, so it drew in full every frame regardless of camera position
+ * (see PROGRESS.md, "known ceiling"). Individual objects get Three's normal
+ * per-object frustum culling for free, which is the more direct fix for a
+ * scene this size than continuing to hand-optimise a merge.
+ *
+ * The lamp/fence ring is the one thing still merged by material, same
+ * reasoning as before: it never moves, it's simple untextured boxes, and a
+ * ring 24-27m across is nowhere near big enough for the always-drawn
+ * trade-off above to matter.
  */
 
-const PLACEMENTS: readonly Placement[] = [...BUILDINGS, ...LAMPS];
-const PREFAB_MAP = new Map(PREFABS.map((p) => [p.id, p]));
+const TREE_PATH = (file: string) => `/models/terrain/trees/${file}.glb`;
+const BUILDING_PATH = (file: string) => `/models/terrain/buildings/${file}.glb`;
 
-/** Reused while building the merges. Module scope so no loop below allocates. */
-const _matrix = new Matrix4();
-const _pos = new Vector3();
-const _quat = new Quaternion();
-const _euler = new Euler();
-const _scale = new Vector3();
+/**
+ * Both kits share one internal unit scale across their own variants
+ * (confirmed by measuring several — see PROGRESS.md). Picked so the
+ * resulting real-world sizes read as background trees and small houses:
+ * trees land at roughly 5-8m tall, buildings at roughly 4-7m tall with
+ * 6-10m footprints.
+ */
+const TREE_SCALE = 4.5;
+const BUILDING_SCALE = 5.5;
 
-function primGeometry(shape: 'box' | 'cone' | 'cylinder', size: readonly [number, number, number]): BufferGeometry {
-  if (shape === 'cone') return new ConeGeometry(size[0], size[1], size[2]);
-  if (shape === 'cylinder') return new CylinderGeometry(size[0], size[0], size[1], size[2]);
-  return new BoxGeometry(size[0], size[1], size[2]);
+/** Kenney's tree base sits 0.05 units below its own origin; compensated so
+ * trunks meet the ground instead of sinking into it. */
+const TREE_Y_OFFSET = 0.05 * TREE_SCALE;
+
+const TREE_PATHS = TREE_FILES.map(TREE_PATH);
+const BUILDING_PATHS = BUILDING_FILES.map(BUILDING_PATH);
+
+/** One mesh found inside a template model, with its own transform relative
+ * to that model's root (Kenney's trees are trunk + foliage as two separate
+ * meshes, each a different material, not one combined mesh). */
+interface MeshPart {
+  geometry: BufferGeometry;
+  material: Material;
+  localMatrix: Matrix4;
 }
 
-/** All static (non-tree) geometry for one material, merged into a single mesh. */
-function buildMaterial(mat: TerrainMaterial): BufferGeometry | null {
-  const geometries: BufferGeometry[] = [];
-
-  for (const placement of PLACEMENTS) {
-    const prefab = PREFAB_MAP.get(placement.prefab);
-    if (!prefab) continue;
-    for (const prim of prefab.prims) {
-      if (prim.mat !== mat) continue;
-      const g = primGeometry(prim.shape, prim.size);
-
-      // The prim's own place inside the prefab, then the prefab instance's
-      // placement in the world, composed on top of it.
-      _pos.set(prim.pos[0], prim.pos[1], prim.pos[2]);
-      _euler.set(0, prim.rotY ?? 0, 0);
-      _quat.setFromEuler(_euler);
-      _scale.set(1, 1, 1);
-      g.applyMatrix4(_matrix.compose(_pos, _quat, _scale));
-
-      _pos.set(placement.x, 0, placement.z);
-      _euler.set(0, placement.rotY, 0);
-      _quat.setFromEuler(_euler);
-      _scale.setScalar(placement.scale);
-      g.applyMatrix4(_matrix.compose(_pos, _quat, _scale));
-
-      geometries.push(g);
-    }
-  }
-
-  if (mat === 'fence') {
-    for (const post of FENCE) {
-      const g = new BoxGeometry(FENCE_POST[0], FENCE_POST[1], FENCE_POST[2]);
-      _pos.set(post.x, FENCE_POST[1] / 2, post.z);
-      _quat.identity();
-      _scale.set(1, 1, 1);
-      g.applyMatrix4(_matrix.compose(_pos, _quat, _scale));
-      geometries.push(g);
-    }
-  }
-
-  if (geometries.length === 0) return null;
-  const merged = mergeGeometries(geometries);
-  // The sources have served their purpose; the merge copied their attributes.
-  for (const g of geometries) g.dispose();
-  return merged;
+/** Walks a freshly-loaded (not yet parented) GLTF scene and collects every
+ * mesh in it, each with the transform it carries relative to that scene's
+ * own root. Safe to call on the scene straight out of `useGLTF` — before
+ * it's mounted anywhere, its own matrixWorld is identity, so a mesh's
+ * matrixWorld here *is* its local-to-model transform. */
+function collectMeshParts(scene: Object3D): MeshPart[] {
+  scene.updateWorldMatrix(true, true);
+  const parts: MeshPart[] = [];
+  scene.traverse((o) => {
+    const mesh = o as Mesh;
+    if (!mesh.isMesh) return;
+    const material = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+    parts.push({ geometry: mesh.geometry, material, localMatrix: mesh.matrixWorld.clone() });
+  });
+  return parts;
 }
 
-const MATERIALS = Object.keys(COLORS) as TerrainMaterial[];
-/** Trees use their own two instanced meshes, not the static merge above. */
-const STATIC_MATERIALS = MATERIALS.filter((m) => m !== 'trunk' && m !== 'foliage');
+/** Mount-time scratch for building instance matrices. Never touched from the frame loop. */
+const _dummy = new Object3D();
+const _partMatrix = new Matrix4();
 
-const TRUNK_SIZE: readonly [number, number, number] = [0.35, 4, 6];
-const FOLIAGE_SIZE: readonly [number, number, number] = [2.4, 5, 7];
-const FOLIAGE_Y = 5.5; // m — sits above the trunk
+/**
+ * All instances of one tree TYPE, one `InstancedMesh` per mesh part (trunk,
+ * foliage, ...) found in that type's model — not one `<primitive>` per
+ * placed tree. ~85 trees as individual objects would be ~85 draw calls on
+ * their own; grouped this way it's a handful (one or two per type), which is
+ * what keeps the terrain kit's total draw calls inside the 100 ceiling.
+ * Trees are cheap enough per-triangle that always drawing a type's full
+ * placement (this mesh's own bounding sphere spans wherever that type
+ * landed, same "always drawn" trade-off `Chevrons.tsx` already accepts) costs
+ * nothing worth chasing — see PROGRESS.md for the arithmetic.
+ */
+function TreeTypeGroup({ scene, placements }: { scene: Object3D; placements: readonly TreeInstance[] }) {
+  const parts = useMemo(() => collectMeshParts(scene), [scene]);
+  const refs = useRef<(InstancedMesh | null)[]>([]);
 
-export function Terrain() {
-  const trunkMesh = useRef<InstancedMesh>(null);
-  const foliageMesh = useRef<InstancedMesh>(null);
-  const group = useRef<Group>(null);
-
-  const merged = useMemo(() => STATIC_MATERIALS.map((mat) => [mat, buildMaterial(mat)] as const), []);
-
-  // Instance matrices are set once — trees never move, so this is mount-time
-  // work, not frame-loop work, and the boundary checker only looks inside
-  // useFrame bodies anyway.
   useEffect(() => {
-    const trunk = trunkMesh.current;
-    const foliage = foliageMesh.current;
-    if (!trunk || !foliage) return;
-
-    const dummy = new Object3D();
-    for (let i = 0; i < TREES.length; i++) {
-      const t = TREES[i];
-      dummy.position.set(t.x, TRUNK_SIZE[1] / 2, t.z);
-      dummy.rotation.set(0, t.rotY, 0);
-      dummy.scale.setScalar(t.scale);
-      dummy.updateMatrix();
-      trunk.setMatrixAt(i, dummy.matrix);
-
-      dummy.position.set(t.x, FOLIAGE_Y, t.z);
-      dummy.updateMatrix();
-      foliage.setMatrixAt(i, dummy.matrix);
+    for (let p = 0; p < parts.length; p++) {
+      const mesh = refs.current[p];
+      if (!mesh) continue;
+      for (let i = 0; i < placements.length; i++) {
+        const t = placements[i];
+        _dummy.position.set(t.x, TREE_Y_OFFSET, t.z);
+        _dummy.rotation.set(0, t.rotY, 0);
+        _dummy.scale.setScalar(t.scale * TREE_SCALE);
+        _dummy.updateMatrix();
+        // The part's own offset inside the model, then the placement on top.
+        _partMatrix.multiplyMatrices(_dummy.matrix, parts[p].localMatrix);
+        mesh.setMatrixAt(i, _partMatrix);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
     }
-    trunk.instanceMatrix.needsUpdate = true;
-    foliage.instanceMatrix.needsUpdate = true;
+  }, [parts, placements]);
+
+  if (placements.length === 0) return null;
+
+  return (
+    <>
+      {parts.map((part, p) => (
+        <instancedMesh
+          key={p}
+          ref={(el) => {
+            refs.current[p] = el;
+          }}
+          args={[part.geometry, part.material, placements.length]}
+          frustumCulled={false}
+        />
+      ))}
+    </>
+  );
+}
+
+function TreeInstances() {
+  // One hook call with an array of paths — drei's useGLTF supports this
+  // directly, which is what keeps this Rules-of-Hooks-compliant rather than
+  // calling the hook once per file in a loop.
+  const models = useGLTF(TREE_PATHS);
+
+  const byType = useMemo(() => {
+    const groups: TreeInstance[][] = TREE_FILES.map(() => []);
+    for (const t of TREES) {
+      const idx = TREE_FILES.indexOf(t.file as (typeof TREE_FILES)[number]);
+      groups[idx].push(t);
+    }
+    return groups;
   }, []);
 
   return (
-    <group ref={group}>
-      {merged.map(([mat, geometry]) =>
-        geometry === null ? null : (
-          <mesh key={mat} geometry={geometry}>
-            <meshLambertMaterial color={COLORS[mat]} />
-          </mesh>
-        ),
-      )}
+    <>
+      {TREE_FILES.map((file, i) => (
+        <TreeTypeGroup key={file} scene={models[i].scene} placements={byType[i]} />
+      ))}
+    </>
+  );
+}
 
-      <instancedMesh ref={trunkMesh} args={[undefined, undefined, TREES.length]} frustumCulled={false}>
-        <cylinderGeometry args={[TRUNK_SIZE[0], TRUNK_SIZE[0] * 1.3, TRUNK_SIZE[1], TRUNK_SIZE[2]]} />
-        <meshLambertMaterial color={COLORS.trunk} />
-      </instancedMesh>
-      <instancedMesh ref={foliageMesh} args={[undefined, undefined, TREES.length]} frustumCulled={false}>
-        <coneGeometry args={[FOLIAGE_SIZE[0], FOLIAGE_SIZE[1], FOLIAGE_SIZE[2]]} />
-        <meshLambertMaterial color={COLORS.foliage} />
-      </instancedMesh>
+function BuildingInstances() {
+  const models = useGLTF(BUILDING_PATHS);
+
+  const instances = useMemo(
+    () =>
+      BUILDINGS.map((b) => {
+        const modelIndex = BUILDING_FILES.indexOf(b.file as (typeof BUILDING_FILES)[number]);
+        return { b, scene: models[modelIndex].scene.clone(true) };
+      }),
+    [models],
+  );
+
+  return (
+    <>
+      {instances.map(({ b, scene }, i) => (
+        <primitive
+          key={i}
+          object={scene}
+          position={[b.x, 0, b.z]}
+          rotation={[0, b.rotY, 0]}
+          scale={b.scale * BUILDING_SCALE}
+        />
+      ))}
+    </>
+  );
+}
+
+for (const file of TREE_FILES) useGLTF.preload(TREE_PATH(file));
+for (const file of BUILDING_FILES) useGLTF.preload(BUILDING_PATH(file));
+
+/** Reused while building the lamp/fence merge. Module scope, no per-frame cost. */
+const _matrix = new Matrix4();
+const _pos = new Vector3();
+const _quat = new Quaternion();
+const _scale = new Vector3(1, 1, 1);
+
+function buildRing(): { fence: BufferGeometry; lampPost: BufferGeometry; lampHead: BufferGeometry } {
+  const fenceParts: BufferGeometry[] = [];
+  for (let i = 0; i < FENCE_COUNT; i++) {
+    const a = (i / FENCE_COUNT) * Math.PI * 2;
+    const g = new BoxGeometry(FENCE_POST[0], FENCE_POST[1], FENCE_POST[2]);
+    _pos.set(Math.sin(a) * FENCE_RADIUS, FENCE_POST[1] / 2, Math.cos(a) * FENCE_RADIUS);
+    _quat.identity();
+    g.applyMatrix4(_matrix.compose(_pos, _quat, _scale));
+    fenceParts.push(g);
+  }
+  const fence = mergeGeometries(fenceParts);
+  for (const g of fenceParts) g.dispose();
+
+  const postParts: BufferGeometry[] = [];
+  const headParts: BufferGeometry[] = [];
+  for (let i = 0; i < LAMP_COUNT; i++) {
+    const a = (i / LAMP_COUNT) * Math.PI * 2;
+    const x = Math.sin(a) * LAMP_RADIUS;
+    const z = Math.cos(a) * LAMP_RADIUS;
+
+    const post = new CylinderGeometry(0.15, 0.15, 3.2, 6);
+    _pos.set(x, 1.6, z);
+    _quat.identity();
+    post.applyMatrix4(_matrix.compose(_pos, _quat, _scale));
+    postParts.push(post);
+
+    const head = new BoxGeometry(0.4, 0.3, 0.4);
+    _pos.set(x, 3.35, z);
+    head.applyMatrix4(_matrix.compose(_pos, _quat, _scale));
+    headParts.push(head);
+  }
+  const lampPost = mergeGeometries(postParts);
+  const lampHead = mergeGeometries(headParts);
+  for (const g of postParts) g.dispose();
+  for (const g of headParts) g.dispose();
+
+  return { fence, lampPost, lampHead };
+}
+
+function LampFenceRing() {
+  const built = useMemo(buildRing, []);
+  return (
+    <>
+      <mesh geometry={built.fence}>
+        <meshLambertMaterial color={FENCE_COLOR} />
+      </mesh>
+      <mesh geometry={built.lampPost}>
+        <meshLambertMaterial color={LAMP_COLOR} />
+      </mesh>
+      <mesh geometry={built.lampHead}>
+        <meshLambertMaterial color={LAMP_COLOR} />
+      </mesh>
+    </>
+  );
+}
+
+export function Terrain() {
+  return (
+    <group>
+      <TreeInstances />
+      <BuildingInstances />
+      <LampFenceRing />
     </group>
   );
 }
