@@ -1,3 +1,4 @@
+import { windAt } from './conditions';
 import { clamp, damp, turnAuthority } from './flightModel';
 import { APPROACH_LENGTH, idealAltitude, type Pad } from './pad';
 import type { Flight } from './state';
@@ -48,6 +49,13 @@ const VERTICAL_AT_RANGE = 120; // m
 const BELOW_FRACTION = 0.4;
 const BELOW_FLOOR = 8; // m
 
+/**
+ * This close in, being below the path is called landing. The path ends in a hover
+ * above the deck, so without this the funnel lifted the aircraft back up through the
+ * last ten metres of every correct descent.
+ */
+const LANDING_RADIUS = 15; // m
+
 /** How hard the funnel pushes at its hardest. Low enough to stay imperceptible. */
 const LATERAL_AUTHORITY = 0.25;
 const VERTICAL_AUTHORITY = 0.3;
@@ -85,7 +93,8 @@ export function correct(f: Flight, pad: Pad, dt: number): void {
 
   const above = VERTICAL_AT_PAD + t * VERTICAL_AT_RANGE;
   const below = Math.min(above, (ideal - pad.elevation) * BELOW_FRACTION + BELOW_FLOOR);
-  const allowedVertical = dy > 0 ? above : below;
+  const landing = dx * dx + dist * dist < LANDING_RADIUS * LANDING_RADIUS;
+  const allowedVertical = dy > 0 ? above : landing ? Infinity : below;
 
   // Worst of the two axes, normalised. 0 is centred, 1 is at the edge — this is
   // what turns the chevrons from green to amber.
@@ -100,12 +109,19 @@ export function correct(f: Flight, pad: Pad, dt: number): void {
     if (turning > 0) {
       f.heading = damp(f.heading, Math.atan2(-dx, Math.max(dist, 1)), push * turning, dt);
     }
-    // Slow or stopped: slide toward it instead. -dx because latSpeed is
-    // positive to the right and dx is positive when right of the pad.
+    // Slow or stopped: slide toward it instead. latSpeed is positive to the
+    // pilot's right, which is -X when facing the pad, so being out at +X needs
+    // a *positive* slide. This had the sign the other way round until the wind
+    // went in, and was quietly pushing a hovering aircraft further away.
     if (turning < 1) {
-      const slide = Math.sign(-dx) * Math.min(Math.abs(dx), 4);
+      const facing = Math.cos(f.heading) >= 0 ? 1 : -1;
+      const slide = facing * clamp(dx, -4, 4);
       f.latSpeed = damp(f.latSpeed, slide, push * (1 - turning), dt);
     }
+    // Take the wind out of it too, but only when it is blowing outward: at the
+    // edge of the funnel a steady crosswind would otherwise beat the push above.
+    const w = windAt(f.pos.y);
+    if (w * dx > 0) f.pos.x -= w * dt;
   }
 
   if (Math.abs(dy) > allowedVertical) {

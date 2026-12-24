@@ -1,4 +1,5 @@
 import { useGame } from '../store/useGame';
+import { RAILS } from '../device';
 import { VIEWS, VIEW_ORDER } from '../scene/views';
 import './viewSwitcher.css';
 
@@ -18,8 +19,8 @@ export function ViewSwitcher() {
   const setView = useGame((s) => s.setView);
   const phase = useGame((s) => s.phase);
 
-  // The reading view is a different room, same as the HUD.
-  if (phase === 'chapter') return null;
+  // The reading view and the start-up are different rooms, same as the HUD.
+  if (phase === 'chapter' || phase === 'boot' || phase === 'board') return null;
 
   return (
     <nav className="views" aria-label="Camera view">
@@ -34,7 +35,7 @@ export function ViewSwitcher() {
           {VIEWS[id].label}
         </button>
       ))}
-      <p className="views__hint">drag to look · double-click to centre</p>
+      <p className="views__hint">{RAILS ? 'drag to look around' : 'drag to look · double-click to centre'}</p>
     </nav>
   );
 }

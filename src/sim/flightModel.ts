@@ -1,3 +1,4 @@
+import { windAt } from './conditions';
 import type { Flight } from './state';
 import { groundHeight, PAD } from './pad';
 
@@ -53,14 +54,14 @@ export const MAX_BANK = 0.45; // rad, ~26°
  * deliberately slow — a helicopter flying tail-first has no fin authority and
  * should feel like it.
  */
-const BACK_SPEED = 8; // m/s
+export const BACK_SPEED = 8; // m/s
 
 /**
  * Sideways translation from bank, in m/s per rad, at a standstill. At full bank
  * that is about 4 m/s, which is a fine-positioning speed rather than a
  * travelling one — sliding sideways is how you step onto the pad centre.
  */
-const LATERAL_GAIN = 9; // (m/s)/rad
+export const LATERAL_GAIN = 9; // (m/s)/rad
 
 /**
  * The speed above which bank turns the aircraft instead of sliding it. Below
@@ -93,6 +94,19 @@ export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t
  */
 export function turnAuthority(speed: number): number {
   return clamp(Math.abs(speed) / TURN_SPEED, 0, 1);
+}
+
+/**
+ * Horizontal speed over the *ground*, wind included. Airspeed is what the
+ * controls command; this is what the skids feel, so it is what gets graded.
+ */
+export function groundDrift(f: Flight): number {
+  const sin = Math.sin(f.heading);
+  const cos = Math.cos(f.heading);
+  const wind = f.onGround ? 0 : windAt(f.pos.y);
+  const vx = sin * f.speed - cos * f.latSpeed + wind;
+  const vz = cos * f.speed + sin * f.latSpeed;
+  return Math.sqrt(vx * vx + vz * vz);
 }
 
 /**
@@ -158,7 +172,7 @@ export function stepFlight(f: Flight, dt: number): void {
   //    to it, at (-cos h, sin h).
   const sin = Math.sin(f.heading);
   const cos = Math.cos(f.heading);
-  f.pos.x += (sin * f.speed - cos * f.latSpeed) * dt;
+  f.pos.x += (sin * f.speed - cos * f.latSpeed + windAt(f.pos.y)) * dt;
   f.pos.z += (cos * f.speed + sin * f.latSpeed) * dt;
   f.pos.y += f.vs * dt;
 }

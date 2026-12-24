@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { applyDrag, look, resetLook } from './look';
+import { applyDrag, look, resetLook, stepSeatLook } from './look';
 
 const DEG = Math.PI / 180;
 
@@ -51,5 +51,22 @@ describe('resetLook', () => {
 
     expect(look.yaw).toBe(0);
     expect(look.pitch).toBe(0);
+  });
+});
+
+describe('stepSeatLook', () => {
+  it('holds a glance for two seconds, then eases back to the nose', () => {
+    applyDrag(-100, 0);
+    const glance = look.yaw;
+    for (let i = 0; i < 100; i++) stepSeatLook(1 / 60, true);
+    expect(look.yaw).toBe(glance);
+    for (let i = 0; i < 240; i++) stepSeatLook(1 / 60, true);
+    expect(Math.abs(look.yaw)).toBeLessThan(0.01);
+  });
+
+  it('clamps tighter than the orbit view and stays put when told to', () => {
+    applyDrag(-100_000, 0);
+    for (let i = 0; i < 600; i++) stepSeatLook(1 / 60, false);
+    expect(look.yaw).toBeCloseTo(70 * DEG, 6);
   });
 });

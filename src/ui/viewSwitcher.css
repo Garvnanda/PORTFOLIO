@@ -11,6 +11,13 @@
   align-items: stretch;
   gap: 4px;
   font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  /* There when wanted, quiet while flying. */
+  opacity: 0.65;
+  transition: opacity 200ms ease;
+}
+.views:hover,
+.views:focus-within {
+  opacity: 1;
 }
 
 .views button {
@@ -54,4 +61,19 @@
   text-shadow: 0 1px 3px rgb(0 0 0 / 60%);
   /* A caption, not a control. */
   pointer-events: none;
+}
+
+@media (max-width: 700px) {
+  .views {
+    right: 12px;
+    bottom: 64px;
+    left: 12px;
+  }
+  .views button {
+    padding: 12px;
+    text-align: center;
+  }
+  .views__hint {
+    text-align: center;
+  }
 }

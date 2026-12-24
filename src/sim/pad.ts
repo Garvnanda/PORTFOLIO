@@ -29,19 +29,10 @@ export interface Pad {
 }
 
 /**
- * Measured off the fitted `helipad.glb`, not guessed. The model is scaled so
- * its widest point is 30m by `scene/fitModel.ts`, which also puts its lowest
- * point on y = 0 — and the deck stands above that. Read off the live scene:
+ * The one source for the pad's size: `scene/Helipad.tsx` is drawn from these numbers, so
+ * what is seen and what the skids land on cannot disagree.
  *
- *   Disc_1          the apron, 30m across, y 0.06 — this is "the ground"
- *   badan_1         the deck itself, radius 5.6, top surface at y 1.51
- *   zard_1          yellow marking band, radius 5.7
- *   toori_1         safety net, radius 6.5 — and 46,845 of the pad's triangles
- *   paye_toori_1    net posts, up to y 1.65
- *   lamp_1          perimeter lamps, the tallest thing at y 1.89
- *   PELEH_1         the staircase, off the far side at z +5.5 to +9.5
- *
- * **The aircraft is larger than the pad.** The EC135 is 12.2m long with a
+ * **The aircraft is larger than the pad.** The airframe is 12.2m long with a
  * 10.1m rotor span and the deck is 11.2m across, so the tail overhangs. That is
  * normal for an elevated pad and it is why the grade measures where the skids
  * went rather than whether the whole airframe fits.
@@ -49,12 +40,10 @@ export interface Pad {
 export const PAD: Pad = {
   x: 0,
   z: 0,
-  elevation: 1.51, // m — deck top, measured off `badan_1`
+  elevation: 1.51, // m — deck top
   radius: 4, // m — the painted touchdown circle inside the deck
-  deckRadius: 5.6, // m — `badan_1`, the surface you can actually stand on
-  // TODO(content): the model's painted "H" has a direction and this assumes it
-  // points back down the approach. Worth an eye once the pad is on screen close
-  // up; only the heading term of the grade depends on it.
+  deckRadius: 5.6, // m — the surface you can actually stand on
+  // The painted H is square to the approach.
   heading: 0, // rad
 };
 

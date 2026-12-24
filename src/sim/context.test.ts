@@ -30,7 +30,7 @@ describe('contextAction', () => {
   });
 
   /**
-   * GEAR UP and GEAR DOWN are gone with the pivot — the EC135 has skids, so
+   * GEAR UP and GEAR DOWN are gone with the pivot — the aircraft has skids, so
    * both prompts were describing a control the aircraft does not have. Nothing
    * has earned the freed slot, so in the air there is simply nothing to say.
    */
@@ -45,6 +45,16 @@ describe('contextAction', () => {
   it('offers the chapter once settled, and not before', () => {
     expect(contextAction(landed(6), 'landed')).toBeNull();
     expect(contextAction(landed(0.5), 'landed')).toBe('OPEN CHAPTER');
+  });
+
+  it('moves on to DEPART once this landing has been read', () => {
+    expect(contextAction(landed(), 'landed', true)).toBe('DEPART');
+  });
+
+  it('is silent while nobody is flying', () => {
+    for (const phase of ['boot', 'board', 'cruise'] as const) {
+      expect(contextAction(landed(), phase)).toBeNull();
+    }
   });
 
   /**

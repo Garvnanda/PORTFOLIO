@@ -1,13 +1,18 @@
 import type { Flight } from './state';
 
 /**
- * Five keys, no chords. W/S pitch, A/D roll, Shift/Ctrl throttle, Space
- * contextual (Phase 2), R rewind.
+ * Five actions, no chords. W/S cyclic, A/D bank, Shift/Ctrl collective, Space
+ * contextual, R rewind.
+ *
+ * E and Q are aliases for Shift and Ctrl, the way the arrows alias WASD, and they
+ * are what the on-screen legend shows. Ctrl+W closes the tab and a page is not
+ * allowed to stop it — which is exactly "nose down while descending" — and
+ * tapping Shift five times opens the Windows Sticky Keys dialog.
  */
 export const SIM_KEYS = new Set([
   'KeyW', 'KeyS', 'KeyA', 'KeyD',
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
-  'ShiftLeft', 'ControlLeft',
+  'ShiftLeft', 'ControlLeft', 'KeyE', 'KeyQ',
   'Space', 'KeyR',
 ]);
 
@@ -15,7 +20,15 @@ const held = new Set<string>();
 /** Keys that went down since the last read — for one-shot actions like rewind. */
 const pressed = new Set<string>();
 
+/**
+ * True inside a panel that owns the keyboard — boot, the departure board, the
+ * overhead panel. Arrows and Space have to work as arrows and Space in there.
+ */
+const inPanel = (e: Event): boolean =>
+  e.target instanceof Element && e.target.closest('[data-panel]') !== null;
+
 function onKeyDown(e: KeyboardEvent): void {
+  if (inPanel(e)) return;
   if (!held.has(e.code)) pressed.add(e.code);
   held.add(e.code);
   // Space scrolls, arrows scroll, Ctrl+key is a browser shortcut. Not here.
@@ -35,17 +48,29 @@ function onBlur(): void {
   pressed.clear();
 }
 
+/** The one defence there is against Ctrl+W: ask first, and only while Ctrl is down. */
+function onBeforeUnload(e: BeforeUnloadEvent): void {
+  if (held.has('ControlLeft')) e.preventDefault();
+}
+
 /** Returns a cleanup function — call it from an effect so HMR doesn't stack listeners. */
 export function initInput(): () => void {
   addEventListener('keydown', onKeyDown);
   addEventListener('keyup', onKeyUp);
   addEventListener('blur', onBlur);
+  addEventListener('beforeunload', onBeforeUnload);
   return () => {
     removeEventListener('keydown', onKeyDown);
     removeEventListener('keyup', onKeyUp);
     removeEventListener('blur', onBlur);
+    removeEventListener('beforeunload', onBeforeUnload);
     onBlur();
   };
+}
+
+/** A press that did not come from a key — the on-screen prompt, tapped or clicked. */
+export function press(code: string): void {
+  pressed.add(code);
 }
 
 const bit = (a: string, b?: string): number => (held.has(a) || (b !== undefined && held.has(b)) ? 1 : 0);
@@ -54,7 +79,14 @@ export function readInput(f: Flight): void {
   // W is nose down, S is nose up — stick-forward-is-down, as every sim does it.
   f.inPitch = bit('KeyS', 'ArrowDown') - bit('KeyW', 'ArrowUp');
   f.inRoll = bit('KeyD', 'ArrowRight') - bit('KeyA', 'ArrowLeft');
-  f.inThrottle = bit('ShiftLeft') - bit('ControlLeft');
+  f.inThrottle = bit('ShiftLeft', 'KeyE') - bit('ControlLeft', 'KeyQ');
+}
+
+/** Hands off — for the phases where nobody is flying. */
+export function clearInput(f: Flight): void {
+  f.inPitch = 0;
+  f.inRoll = 0;
+  f.inThrottle = 0;
 }
 
 /** True once per physical press. Consumes the press, so only one caller sees it. */

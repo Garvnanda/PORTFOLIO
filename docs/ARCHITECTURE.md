@@ -36,7 +36,7 @@ and the site must remain fully functional when it is unreachable.
                              │
               ┌──────────────▼───────────────┐
               │  Static CDN (Vercel/Netlify) │
-              │  .glb (Draco) · .ktx2 · audio│
+              │  code · audio                 │
               └──────────────────────────────┘
 
               ┌──────────────────────────────┐
@@ -125,40 +125,24 @@ useFrame(delta)
 | `content/` | Typed placeholder data | Contain any logic |
 | `store/` | Discrete game state | Hold per-frame values |
 
-## Asset pipeline
+## Where the 3D comes from
 
-```
-Sketchfab download (glTF + PNG)  →  assets-src/<name>/x/   (gitignored)
-      │
-      ▼
-scripts/build-models.mjs <name> [maxTextureSize]
-      │
-      ├─ sharp: force sRGB, resize, PNG → webp
-      │         (lossless for normal / metallicRoughness maps)
-      ├─ gltf-transform: prune → dedup → weld
-      └─ gltf-transform: Draco, --quantize-position 14
-      │
-      ▼
-public/models/<name>.glb   ← this is what ships
-      │
-      ▼
-Preloaded during boot → shaders precompiled → nothing loads mid-flight
-```
+Every model is generated from code at start-up. There is no model file, decoder, or asset
+pipeline, and nothing to credit (owner's call, 2026-12-25; see `PROGRESS.md`).
 
-`sharp` does the texture pass rather than `gltf-transform optimize
---texture-compress`, which dies on this download's palette PNGs with
-"colourspace: parameter space not set".
+| File | Makes |
+|---|---|
+| `scene/meshKit.ts` | `MeshBuilder`: coloured primitives and faces collected into one geometry |
+| `scene/airframe.ts` | Hull, glass, tail, skids, rotor |
+| `scene/cabin.ts` | Panel, pedestal, seats, controls, and where the screens sit |
+| `scene/Helipad.tsx` | Deck, its markings, and the compound |
+| `scene/Terrain.tsx` | Houses, barns and trees, placed by `terrainParts.ts` |
 
-Draco means the decoder has to be served too: it is copied to `public/draco/`
-from three's own distribution, so boot never depends on a CDN.
-
-Blender still owns lightmap bakes and any terrain kit. Commands live in
-`TECHNICAL.md`.
+One builder is one draw call, however many parts go into it.
 
 ## Four helipads from one kit
 
-Each pad is a **re-dressing**, not a new asset set. One downloaded pad model,
-one aircraft, four lighting treatments:
+Each pad is a **re-dressing**, not a new asset set. One pad, one aircraft, four lighting treatments:
 
 | Pad | Time of day | Weather | Palette | Difficulty |
 |---|---|---|---|---|
@@ -167,14 +151,14 @@ one aircraft, four lighting treatments:
 | 3 | Dusk | Fog / low vis | Cool blue | Moderate |
 | 4 | Night | Crosswind | Deep blue + pad lights | Hardest |
 
-Same geometry kit, different lighting bake, palette, fog density, and wind constant.
+Same geometry kit, different lighting, palette, fog density, and wind constant.
 This is the largest scope saving in the project and it makes the world feel *more*
 coherent, not less.
 
 ## Loading strategy
 
-Pads 2–4 are **not** loaded at boot. They stream during the cruise segment between
-chapters — a deliberately calm, low-detail phase where a background load is invisible.
+Pads 2–4 are not loaded separately: they are the same kit, re-dressed by `scene/themes.ts`
+and `layoutFor(pad)`. The swap happens inside cloud during the cruise (`sim/cruise.ts`).
 
 Boot loads: the aircraft, pad 1, sky, all audio, all shaders. The aircraft is one
 model serving every view, so switching camera never loads anything.

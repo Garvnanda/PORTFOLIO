@@ -82,6 +82,9 @@ ship checkpoint.
 
 The phase where it stops looking like homework.
 
+**Superseded 2026-12-25: every model is now generated in code.** Items below that name
+downloaded models, `build-models.mjs`, `?demo=heli` or credits are history.
+
 **The aircraft is a helicopter and the airports are helipads** (owner's call,
 2026-08-15). Both models are in and rendering; see `PROGRESS.md`, "Decision:
 the helicopter pivot". That adds one block of work to this phase which the
@@ -114,11 +117,12 @@ project sits on top of it:
 - [ ] Lightmaps baked in Blender for cockpit and terrain — no Blender in this
       loop; the PMREM stand-in (`CabinEnvironment.tsx`) stays. Owner's call,
       2026-09-01
-- [x] Modular terrain kit built (~6 building shapes, chunks, trees, pad
-      surrounds) — code-built primitives, `scene/terrainParts.ts` +
-      `scene/Terrain.tsx`. See PROGRESS.md
-- [x] Repeated geometry (trees) converted to `InstancedMesh`. Buildings and
-      pad-edge fixtures are merged instead — see PROGRESS.md for why
+- [x] Modular terrain kit built — CC0 Kenney models (6 buildings, ~50 trees)
+      plus a code-built fence/lamp ring, `scene/terrainParts.ts` +
+      `scene/Terrain.tsx`. See PROGRESS.md, "The terrain kit, take two"
+- [x] Repeated geometry (trees) converted to per-type `InstancedMesh`.
+      Buildings stay individual so they keep per-object frustum culling — see
+      PROGRESS.md for why
 - [ ] Texture atlases: one world, one cockpit — still n/a, nothing in the
       scene carries a texture to atlas yet
 - [x] Sky: gradient, no cloud planes — `scene/Sky.tsx`. See PROGRESS.md for why
@@ -126,14 +130,14 @@ project sits on top of it:
 - [x] Fog tuned to hide the draw-distance cut — colour now sourced from
       `Sky.tsx`'s own horizon constant so the two cannot drift apart
 - [x] Post stack: half-res bloom, vignette, grain — `scene/Effects.tsx`. LUT
-      grade **approximated** (`BrightnessContrast` + `HueSaturation`), no LUT
+      grade **approximated** (a film curve + `HueSaturation`), no LUT
       texture asset available. See PROGRESS.md
 - [x] DPR capped at 1.5 — `MAX_DPR` in `App.tsx`, already in since Phase 3 started
-- [x] Budget audit against `TECHNICAL.md` ceilings, re-measured after the
-      terrain kit landed — ~126k-136k triangles, 34-41 draw calls across all
-      three views (was 121k/127k/59k, 24-27 draw calls). Terrain added
-      ~10-16k triangles and ~7-10 draw calls. Still under the 150k / 100
-      ceilings, with 14-24k triangles and 60+ draw calls of margin left
+- [x] Budget audit against `TECHNICAL.md` ceilings, re-measured live after
+      terrain v2 (2026-09-16) — 79k-147.5k triangles, 28-60 draw calls across
+      all three views. **Worst case is 3rd person near the pad at 147,511 /
+      150,000 — 1.7% headroom.** Anything added to pad 1's scene needs a cut
+      elsewhere first
 
 **Exit:** pad 1 looks genuinely good, the helicopter feels good to fly and land,
 and the perf overlay reads ≤100 draw calls, ≤150k triangles, locked 60fps.
@@ -144,17 +148,18 @@ and the perf overlay reads ≤100 draw calls, ≤150k triangles, locked 60fps.
 
 From the end of this phase, the site could go live at any moment.
 
-- [ ] `ui/Boot.tsx` — cold and dark cockpit, battery switch, progressive avionics
-- [ ] Full asset preload during boot
-- [ ] `renderer.compileAsync` + 1×1 warm-up render of every material
-- [ ] Object pool warm-up
-- [ ] Howler decode-all
-- [ ] Skip control, permanently visible, understated
-- [ ] Static portfolio route — code-split, zero Three imports, <1s load
-- [ ] Skip page keyboard navigable and screen-reader usable
-- [ ] Mobile detection → separate on-rails build (look around, auto-flight)
-- [ ] Deploy to Vercel/Netlify with immutable asset headers
-- [ ] Adaptive quality tiering from first-3s frame time
+- [x] `ui/Boot.tsx` — cold and dark cockpit, battery switch, progressive avionics
+- [x] Full asset preload during boot
+- [x] `renderer.compileAsync` + 1×1 warm-up render of every material
+- [x] Object pool warm-up
+- [x] Howler decode-all
+- [x] Skip control, permanently visible, understated
+- [x] Static portfolio route — code-split, zero Three imports, <1s load
+- [x] Skip page keyboard navigable and screen-reader usable
+- [x] Mobile detection → separate on-rails build (look around, auto-flight)
+- [ ] Deploy to Vercel/Netlify with immutable asset headers — `vercel.json` is written;
+      needs the owner's `vercel login`
+- [x] Adaptive quality tiering from first-3s frame time
 - [ ] **The stranger test** (moved from Phase 2) — three people who have never
       seen it get the URL and no instructions. They fly, land, read a chapter.
 
@@ -168,12 +173,12 @@ Skip page and mobile build both work. Three strangers completed the loop unaided
 
 Re-dressings, not new builds.
 
-- [ ] Pad 2: golden hour, light haze, amber palette
-- [ ] Pad 3: dusk, fog, cool blue, reduced visibility
-- [ ] Pad 4: night, crosswind, pad lighting, hardest approach
-- [ ] Wind constant per pad feeding the approach funnel and flight model
-- [ ] Departure board UI for selecting the next destination
-- [ ] Cruise segment that streams the next pad in the background
+- [x] Pad 2: golden hour, light haze, amber palette (all four pads went dark on 2026-12-25, see `PROGRESS.md`)
+- [x] Pad 3: dusk, fog, cool blue, reduced visibility
+- [x] Pad 4: night, crosswind, pad lighting, hardest approach
+- [x] Wind constant per pad feeding the approach funnel and flight model
+- [x] Departure board UI for selecting the next destination
+- [x] Cruise segment between pads — nothing to stream, see PROGRESS.md 2026-12-24
 - [ ] Per-pad lightmap bakes
 
 **Exit:** all four fly end to end in one session with no load hitch between them.
@@ -182,17 +187,18 @@ Re-dressings, not new builds.
 
 ## Phase 6 — Sound and polish
 
-- [ ] Rotor loop with collective-driven `rate()`
-- [ ] Wind loop with airspeed-driven volume
-- [ ] Blade slap on descent, skid contact scaled by sink rate
-- [ ] Altitude callouts: five hundred / one hundred / fifty / over the pad
-- [ ] ATC lines per pad, dry and professional, radio-EQ filtered
-- [ ] Two seconds of deliberate silence at touchdown
-- [ ] Mouse look inside the cockpit with clamps and auto-recentre
-- [ ] Local logbook: flights, best score per pad, stamps
-- [ ] Overhead panel settings: quality override, HUD toggle, subtitles
-- [ ] Weather selectable before an approach
-- [ ] Easter eggs (owner's choice — the seatbelt sign that does nothing)
+- [x] Rotor loop with collective-driven `rate()`
+- [x] Wind loop with airspeed-driven volume
+- [x] Blade slap on descent, skid contact scaled by sink rate
+- [x] Altitude callouts: five hundred / one hundred / fifty / over the pad
+- [ ] ATC lines per pad, dry and professional, radio-EQ filtered — playback, captions
+      and `scripts/build-voice.py` are done; the words are the owner's (Phase 8)
+- [x] Two seconds of deliberate silence at touchdown
+- [x] Mouse look inside the cockpit with clamps and auto-recentre
+- [x] Local logbook: flights, best score per pad, stamps
+- [x] Overhead panel settings: quality override, HUD toggle, subtitles
+- [x] Weather selectable before an approach
+- [x] Easter eggs (owner's choice — the seatbelt sign that does nothing)
 
 **Exit:** eyes closed, the audio alone tells you what the aircraft is doing.
 
@@ -202,12 +208,12 @@ Re-dressings, not new builds.
 
 Only if the owner wants it. The site must work identically without it.
 
-- [ ] `POST /api/flights` with `zod` validation and rate limiting
-- [ ] `GET /api/logbook` returning top scores and aggregates
-- [ ] Single `flights` table
-- [ ] Client fires and forgets — never awaited in the render path
-- [ ] Static fallback for every consumer
-- [ ] Global logbook displayed on the FMS
+- [x] `POST /api/flights` with `zod` validation and rate limiting
+- [x] `GET /api/logbook` returning top scores and aggregates
+- [x] Single `flights` table
+- [x] Client fires and forgets — never awaited in the render path
+- [x] Static fallback for every consumer
+- [x] Global logbook displayed on the FMS
 
 **Exit:** kill the API in production and the site is unaffected.
 

@@ -1,3 +1,4 @@
+import { groundDrift } from './flightModel';
 import type { Flight } from './state';
 
 /**
@@ -6,18 +7,19 @@ import type { Flight } from './state';
  * Space does whatever the situation calls for, and the HUD says what that is.
  * No chorded shortcuts: undiscoverable, awkward, and defeated by keyboard
  * ghosting. If the prompt is absent, Space does nothing.
+ *
+ *   boot → briefing → flying → landed ⇄ chapter
+ *                       ↑         ↓
+ *                     cruise ← board
  */
-export type Phase = 'briefing' | 'flying' | 'landed' | 'chapter';
+export type Phase = 'boot' | 'briefing' | 'flying' | 'landed' | 'chapter' | 'board' | 'cruise';
 
 /**
- * **`GEAR UP` and `GEAR DOWN` are gone.** The EC135 has skids, so the whole
- * prompt was describing a control the aircraft does not have. TECHNICAL.md
- * offers the freed slot to something else; nothing has earned it, so it stays
- * empty rather than being filled for the sake of symmetry. Two labels is not a
- * poorer context system than four — it is a context system with nothing in it
- * that lies.
+ * There are no gear prompts: the aircraft has skids. `DEPART` replaces
+ * `OPEN CHAPTER` once this landing's chapter has been read, so the one key keeps
+ * moving the visitor forward instead of offering the same page twice.
  */
-export type ContextLabel = 'START' | 'OPEN CHAPTER';
+export type ContextLabel = 'START' | 'OPEN CHAPTER' | 'DEPART';
 
 /**
  * Settled enough to read a chapter rather than still sliding across the deck.
@@ -26,16 +28,9 @@ export type ContextLabel = 'START' | 'OPEN CHAPTER';
  */
 const CHAPTER_SPEED = 2; // m/s
 
-export function contextAction(f: Flight, phase: Phase): ContextLabel | null {
+export function contextAction(f: Flight, phase: Phase, chapterRead = false): ContextLabel | null {
   if (phase === 'briefing') return 'START';
-  if (phase === 'chapter') return null;
-
-  if (f.onGround) {
-    // Total ground speed, not just the fore/aft component — a helicopter can
-    // sit still on the nose axis while sliding sideways off the pad.
-    const drift = Math.sqrt(f.speed * f.speed + f.latSpeed * f.latSpeed);
-    return drift < CHAPTER_SPEED ? 'OPEN CHAPTER' : null;
-  }
-
-  return null;
+  if (phase !== 'flying' && phase !== 'landed') return null;
+  if (!f.onGround || groundDrift(f) >= CHAPTER_SPEED) return null;
+  return chapterRead ? 'DEPART' : 'OPEN CHAPTER';
 }

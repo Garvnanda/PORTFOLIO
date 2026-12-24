@@ -67,11 +67,11 @@ What to reject:
 
 | Decision | Rationale |
 |---|---|
-| Pilot POV as the core view | The camera lives in the seat. Forces every UI element to be an instrument. Chase and wing views were added later (see `PROGRESS.md`) and cost nothing extra now that the aircraft is one downloaded model with an exterior. |
-| Stylized golden-hour, not photoreal | Photoreal at a 40MB budget looks like a bad PS2 game. Stylized at 40MB looks intentional and expensive. |
+| Pilot POV as the core view | The camera lives in the seat. Forces every UI element to be an instrument. Chase and wing views were added later (see `PROGRESS.md`) and cost nothing extra now that the aircraft is our own model with an exterior. |
+| Dark and realistic, not stylised | Changed by the owner on 2026-12-25: flat bright colours read as a cartoon. All four pads now sit between last light and first light. Darkness also makes realism affordable, because lamps, wet tarmac and a lit cockpit carry the picture and distant detail is not seen. |
 | Arcade flight, invisible funnel | Full control, cannot crash. Landing quality is the variable, not landing success. |
 | Landing is graded, never failed | A visitor who rage-quits leaves with a negative impression of the owner. |
-| Five keys, one context action | W/S cyclic, A/D bank, Shift/Ctrl collective, Space contextual, R rewind. Nothing else. |
+| Five keys, one context action | W/S cyclic, A/D bank, E/Q (or Shift/Ctrl) collective, Space contextual, R rewind. Nothing else. |
 | Dry, professional ATC voice | Real radio phraseology. Restraint reads as authentic; jokes would cheapen it. |
 | Helipads: mix of real and invented | Real ones ground it, invented ones let the chapters be shaped freely. |
 | 15–20s loading screen is acceptable | Bought deliberately, to precompile shaders and fully resident assets. Zero jitter afterward is non-negotiable. |

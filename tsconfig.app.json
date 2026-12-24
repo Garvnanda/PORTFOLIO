@@ -23,5 +23,7 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src"]
+  "include": ["src"],
+  // Reaches into api/, which is type-checked with Node's types instead.
+  "exclude": ["src/store/api.test.ts"]
 }

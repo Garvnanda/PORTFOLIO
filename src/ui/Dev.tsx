@@ -1,38 +1,39 @@
 import { useEffect } from 'react';
 import { useThree } from '@react-three/fiber';
-import { Leva } from 'leva';
 import { Perf } from 'r3f-perf';
+import type { Mesh, MeshStandardMaterial, Texture } from 'three';
+import { cruise } from '../sim/cruise';
 import { flight } from '../sim/state';
+import { useGame } from '../store/useGame';
 import { initColdRun } from './coldRun';
 
-const IS_DEV = import.meta.env.DEV;
-
-/** Leva tuning panel. Renders outside <Canvas>. */
-export function Dev() {
-  // Discoverability counters for the Phase 2 exit criterion. Listener only, so
-  // it costs nothing until `window.__coldRun()` is called.
-  useEffect(() => {
-    if (!IS_DEV) return;
-    return initColdRun();
-  }, []);
-
-  return <Leva collapsed hidden={!IS_DEV} />;
-}
+const PERF_STYLE = { top: 86, left: 18 };
 
 /**
- * Draw calls / triangles / GPU memory. Stays on screen for the rest of the
- * project — the budget in TECHNICAL.md is a ceiling, and an unwatched ceiling
- * gets breached. Renders inside <Canvas>.
+ * Draw calls / triangles / GPU memory. Stays on screen in dev for the rest of the
+ * project — the budget in TECHNICAL.md is a ceiling, and an unwatched ceiling gets
+ * breached. Loaded dynamically and only in dev (see App.tsx), so neither this file
+ * nor r3f-perf exists in the production bundle. `?noperf` hides the overlay.
  */
-export function DevPerf() {
+export default function DevTools() {
+  // Discoverability counters for the Phase 2 exit criterion. Listener only, so
+  // it costs nothing until `window.__coldRun()` is called.
+  useEffect(() => initColdRun(), []);
+  const hidden = new URLSearchParams(window.location.search).has('noperf');
   return (
     <>
       <DevBudget />
-      {/* Bottom-left: the HUD readout owns the top-left corner. */}
-      {IS_DEV && <Perf position="bottom-left" />}
+      {/* Under the HUD readout: the bottom-left corner is the hover display's. */}
+      {!hidden && <Perf position="top-left" style={PERF_STYLE} />}
     </>
   );
 }
+
+/** Decoded size with mips — what the texture costs on the GPU, not what it downloaded as. */
+const textureMB = (t: Texture): number => {
+  const image = t.image as { width?: number; height?: number } | null;
+  return ((image?.width ?? 0) * (image?.height ?? 0) * 4 * 1.33) / 1e6;
+};
 
 /**
  * Exposes `window.__budget()` in dev — draw calls, triangles, programs.
@@ -48,7 +49,6 @@ function DevBudget() {
   const camera = useThree((s) => s.camera);
 
   useEffect(() => {
-    if (!IS_DEV) return;
     Object.assign(window, {
       // Every cockpit-framing bug this project has had was found by measuring
       // the live scene graph, not by reading the model in Blender. Keep the
@@ -67,7 +67,14 @@ function DevBudget() {
        * nothing on screen.
        */
       __flight: flight,
+      __game: useGame,
+      __cruise: cruise,
       __budget: () => {
+        const textures = new Set<Texture>();
+        scene.traverse((o) => {
+          const material = (o as Mesh).material as MeshStandardMaterial | undefined;
+          for (const v of Object.values(material ?? {})) if ((v as Texture | null)?.isTexture) textures.add(v as Texture);
+        });
         gl.info.reset();
         gl.render(scene, camera);
         const { render, memory, programs } = gl.info;
@@ -77,6 +84,7 @@ function DevBudget() {
           geometries: memory.geometries,
           textures: memory.textures,
           programs: programs?.length ?? 0,
+          modelTextureMB: Math.round([...textures].reduce((sum, t) => sum + textureMB(t), 0)),
         };
       },
     });

@@ -1,4 +1,4 @@
-import { clamp } from './flightModel';
+import { clamp, groundDrift } from './flightModel';
 import type { Pad } from './pad';
 import type { Flight } from './state';
 
@@ -81,7 +81,7 @@ export function grade(f: Flight, pad: Pad): Grade {
   const dz = f.pos.z - pad.z;
   const offset = Math.sqrt(dx * dx + dz * dz);
 
-  const drift = Math.sqrt(f.speed * f.speed + f.latSpeed * f.latSpeed);
+  const drift = groundDrift(f);
   const headingError = normaliseAngle(f.heading - pad.heading);
   const onPad = offset <= pad.deckRadius;
 

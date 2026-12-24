@@ -1,47 +1,60 @@
-/* The flight display. Phosphor text on lit glass — tinted to match the
-   EC135's own glass (Fms.tsx's SCREEN_COLOR backing mesh) rather than the
-   flat black this was written against for the old code-built cockpit.
-   Fixed 2026-09-02, owner's call: "instead of a very different black
-   screen for chapter, i want the cockpit's screen to act like this." */
-.fms {
-  box-sizing: border-box;
-  width: 520px;
-  height: 380px;
-  padding: 18px 20px;
-  overflow: hidden;
-  background: #26333c;
-  border: 1px solid #3a4a55;
-  color: #7de3c3;
-  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  font-size: 13px;
-  line-height: 1.5;
-  letter-spacing: 0.04em;
-  user-select: none;
+/* The chapter's page. It lies exactly on the instrument panel's main display, so its
+   background is that glass (GLASS in scene/Screens.tsx) and it has no border of its own:
+   the bezel around it is the real one. Sizes are in em, off the page's own height. */
+.fms-stage {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  container-type: size;
+  /* Clicking beside the page has to reach the scene, which closes it. */
+  pointer-events: none;
 }
 
-.fms--open {
+.fms {
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  user-select: text;
+  padding: 1.4em 2em;
+  overflow: hidden;
+  pointer-events: auto;
+  background: #0d181d;
+  color: #7de3c3;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: clamp(12px, 2.1cqh, 22px);
+  line-height: 1.55;
+  letter-spacing: 0.03em;
+  animation: fms-on 180ms ease-out;
+}
+
+@keyframes fms-on {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fms {
+    animation: none;
+  }
 }
 
 .fms__head {
   display: flex;
   align-items: baseline;
-  gap: 10px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid #1d2a31;
+  gap: 0.8em;
+  padding-bottom: 0.6em;
+  border-bottom: 1px solid #24343c;
 }
 
 .fms__code {
   color: #ffb020;
-  font-size: 15px;
+  font-size: 1.25em;
   font-weight: 700;
 }
 
 .fms__title {
   margin: 0;
-  font-size: 13px;
+  font-size: 1em;
   font-weight: 400;
   text-transform: uppercase;
   letter-spacing: 0.12em;
@@ -49,74 +62,66 @@
 
 .fms__body {
   flex: 1;
-  padding-top: 10px;
+  padding-top: 1em;
   overflow-y: auto;
 }
 
 .fms__text {
-  margin: 0 0 10px;
-  color: #a8c4bd;
+  margin: 0 0 0.8em;
+  color: #b9d0ca;
 }
 
 .fms__project {
-  margin: 0 0 14px;
-  padding-left: 10px;
+  margin: 0 0 1.2em;
+  padding-left: 0.9em;
   border-left: 2px solid #ffb020;
 }
 
 .fms__projectName {
   margin: 0;
-  font-size: 13px;
+  font-size: 1.05em;
   color: #7de3c3;
 }
 
 .fms__role {
-  margin: 0 0 4px;
+  margin: 0 0 0.3em;
   color: #ffb020;
-  font-size: 11px;
+  font-size: 0.85em;
   text-transform: uppercase;
+}
+
+.fms__image {
+  display: block;
+  max-width: 100%;
+  margin: 0 0 1em;
 }
 
 .fms__imageSlot {
   display: grid;
   place-items: center;
-  height: 90px;
-  margin: 0 0 12px;
-  border: 1px dashed #24343c;
-  color: #35505a;
-  font-size: 11px;
+  height: 7em;
+  margin: 0 0 1em;
+  border: 1px dashed #35505a;
+  color: #6f8b94;
+  font-size: 0.85em;
 }
 
 .fms__foot {
-  padding-top: 8px;
-  border-top: 1px solid #1d2a31;
-  color: #ffb020;
-  font-size: 11px;
+  padding-top: 0.6em;
+  border-top: 1px solid #24343c;
   text-align: right;
 }
 
-.fms__standby {
-  display: grid;
-  place-content: center;
-  height: 100%;
-  text-align: center;
-}
-
-.fms__score {
-  font-size: 56px;
-  font-weight: 700;
-  line-height: 1;
-  color: #7de3c3;
-}
-
-.fms__verdict {
-  margin-top: 6px;
+.fms__foot button {
+  padding: 0.4em 0 0.4em 2em;
+  border: 0;
+  background: none;
   color: #ffb020;
-  letter-spacing: 0.14em;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
 }
 
-.fms__detail {
-  margin-top: 4px;
-  color: #4d6b73;
-  font-size: 11px;
+.fms a {
+  color: inherit;
 }

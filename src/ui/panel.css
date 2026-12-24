@@ -1,0 +1,229 @@
+/* The departure board and the overhead panel: the two places the visitor stops
+   flying to choose something. Opaque enough to read over any of the four skies. */
+.panel {
+  position: fixed;
+  z-index: 6;
+  box-sizing: border-box;
+  max-height: calc(100dvh - 72px);
+  padding: 22px 26px;
+  overflow-y: auto;
+  background: rgb(10 14 17 / 94%);
+  color: #cfe6df;
+  font: 13px/1.4 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  letter-spacing: 0.06em;
+}
+.panel--board {
+  top: 50%;
+  left: 50%;
+  width: min(820px, 94vw);
+  transform: translate(-50%, -50%);
+}
+.panel--overhead {
+  top: 58px;
+  right: 18px;
+  width: min(400px, calc(100vw - 36px));
+}
+.panel__title {
+  margin: 0 0 16px;
+  color: #ffb020;
+  font-size: 17px;
+  font-weight: 600;
+}
+.panel__sub {
+  margin: 22px 0 4px;
+  color: #ffb020;
+  font-size: 13px;
+  font-weight: 600;
+}
+.panel button {
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+.panel :focus-visible,
+.choice input:focus-visible + span,
+.overhead-button:focus-visible {
+  outline: 2px solid #7fd0ff;
+  outline-offset: 1px;
+}
+.panel__close {
+  margin-top: 20px;
+  padding: 10px 0;
+  border: 0;
+  background: none;
+  color: #9fb8bd;
+}
+.panel__close:hover {
+  color: #ffffff;
+}
+
+.overhead-button {
+  position: fixed;
+  top: 14px;
+  right: 178px;
+  z-index: 6;
+  padding: 9px 12px;
+  border: 0;
+  background: rgb(6 10 13 / 55%);
+  color: #dfe9ec;
+  font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+}
+
+/* --- Departure board --- */
+.board {
+  margin: 0 0 22px;
+  padding: 0;
+  list-style: none;
+}
+.board li {
+  border-top: 1px solid #263138;
+}
+.board li:last-child {
+  border-bottom: 1px solid #263138;
+}
+.board button {
+  display: grid;
+  grid-template-columns: 1.5em minmax(0, 1.6fr) 1.1fr 1.2fr 5.5em 5em;
+  gap: 14px;
+  align-items: baseline;
+  width: 100%;
+  padding: 13px 8px;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+.board button:hover,
+.board button:focus-visible {
+  background: #17323a;
+  color: #ffffff;
+}
+.board__no {
+  color: #ffb020;
+}
+.board__name small {
+  color: #9fb8bd;
+  font-size: 10px;
+}
+.board__stamp {
+  color: #9fb8bd;
+}
+.board__stamp[data-stamped='true'],
+.logbook li[data-stamped='true'] {
+  color: #7de3c3;
+}
+
+/* --- Segmented choice, on native radios so the arrows already work --- */
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 16px 0 0;
+  padding: 0;
+  border: 0;
+}
+.choice legend {
+  margin-bottom: 6px;
+  padding: 0;
+  color: #9fb8bd;
+  font-size: 11px;
+}
+.choice input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.choice span {
+  display: block;
+  padding: 8px 12px;
+  background: #1b2429;
+  font-size: 11px;
+  cursor: pointer;
+}
+.choice input:checked + span {
+  background: #ffb020;
+  color: #14100a;
+}
+
+/* --- Switches --- */
+.switches {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+}
+.switch {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 11px 12px;
+  border: 0;
+  background: #1b2429;
+  color: inherit;
+  font-size: 11px !important;
+  text-align: left;
+}
+.switch__light {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #3b474d;
+}
+.switch[aria-checked='true'] .switch__light {
+  background: #7de3c3;
+  box-shadow: 0 0 8px #7de3c3;
+}
+
+/* --- Logbook --- */
+.logbook__total {
+  margin: 0 0 10px;
+  color: #9fb8bd;
+}
+.logbook {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.logbook li {
+  display: grid;
+  gap: 3px;
+  padding: 9px 6px;
+  background: #1b2429;
+  color: #9fb8bd;
+  font-size: 10px;
+  text-align: center;
+}
+.logbook strong {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+@media (max-width: 700px) {
+  .panel {
+    padding: 18px 16px;
+  }
+  .board button {
+    grid-template-columns: 1.5em 1fr auto;
+    row-gap: 2px;
+  }
+  .board__when,
+  .board__sky {
+    grid-column: 2;
+    color: #9fb8bd;
+    font-size: 11px;
+  }
+  .board__best {
+    grid-row: 1;
+    grid-column: 3;
+  }
+  .board__stamp {
+    grid-row: 2;
+    grid-column: 3;
+    text-align: right;
+  }
+}

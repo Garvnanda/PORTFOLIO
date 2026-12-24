@@ -1,0 +1,174 @@
+/* An approach plate: heavy frame, ruled boxes, condensed type, one chart colour. */
+html[data-route='page'] {
+  color-scheme: light dark;
+  --paper: #fbfcfc;
+  --ink: #14202b;
+  --soft: #4b5b69;
+  --rule: #14202b;
+  --chart: #a3195b;
+  background: var(--paper);
+}
+@media (prefers-color-scheme: dark) {
+  html[data-route='page'] {
+    --paper: #10171d;
+    --ink: #e4eaee;
+    --soft: #a3b1bb;
+    --rule: #55646f;
+    --chart: #f58ab8;
+  }
+}
+
+.plate {
+  box-sizing: border-box;
+  max-width: 940px;
+  margin: 0 auto;
+  padding: clamp(16px, 4vw, 44px);
+  color: var(--ink);
+  font: 400 17px/1.6 'Segoe UI', system-ui, sans-serif;
+}
+.plate h1,
+.plate h2,
+.plate h3,
+.leg__fix,
+.plate__contact span {
+  font-family: Bahnschrift, 'DIN Alternate', 'Roboto Condensed', 'Arial Narrow', sans-serif;
+  font-stretch: condensed;
+}
+.plate a {
+  color: var(--chart);
+  text-underline-offset: 3px;
+}
+.plate a:focus-visible {
+  outline: 3px solid var(--chart);
+  outline-offset: 3px;
+}
+
+.plate__head {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  border: 2px solid var(--rule);
+}
+.plate__who {
+  padding: 18px 22px 20px;
+}
+.plate__who h1 {
+  margin: 0;
+  font-size: clamp(34px, 6vw, 58px);
+  font-weight: 700;
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+.plate__who p {
+  margin: 10px 0 0;
+  color: var(--soft);
+}
+.plate__contact {
+  border-left: 2px solid var(--rule);
+}
+.plate__contact ul {
+  display: grid;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.plate__contact li {
+  display: grid;
+  grid-template-columns: 5em minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 9px 16px;
+  overflow-wrap: anywhere;
+}
+.plate__contact li + li {
+  border-top: 1px solid var(--rule);
+}
+.plate__contact span {
+  color: var(--soft);
+  font-size: 15px;
+}
+.plate__contact b {
+  font-weight: 500;
+}
+
+.plate__summary {
+  max-width: 62ch;
+  margin: 28px 0 36px;
+  font-size: 20px;
+  line-height: 1.5;
+}
+
+/* Each chapter is a leg: the fix it is flown to on the left, the route beside it. */
+.leg {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+}
+.leg__fix {
+  display: flex;
+  flex-direction: column;
+  padding: 2px 18px 0 0;
+  color: var(--chart);
+  font-size: 16px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.leg__fix span + span {
+  color: var(--soft);
+}
+.leg__body {
+  max-width: 62ch;
+  padding: 0 0 38px 28px;
+  border-left: 2px solid var(--chart);
+}
+.leg h2 {
+  margin: 0 0 10px;
+  font-size: 28px;
+  line-height: 1.1;
+}
+.leg p {
+  margin: 0 0 14px;
+}
+.leg img {
+  max-width: 100%;
+  height: auto;
+}
+.project {
+  margin: 22px 0;
+}
+.project h3 {
+  margin: 0;
+  font-size: 21px;
+}
+.project__role {
+  color: var(--soft);
+}
+
+.plate__foot {
+  margin-top: 12px;
+  padding-top: 16px;
+  border-top: 2px solid var(--rule);
+}
+
+@media (max-width: 640px) {
+  .plate__head,
+  .leg {
+    grid-template-columns: 1fr;
+  }
+  .plate__contact {
+    border-top: 2px solid var(--rule);
+    border-left: 0;
+  }
+  .leg__fix {
+    flex-direction: row;
+    gap: 12px;
+    padding-bottom: 6px;
+  }
+  .leg__body {
+    padding-left: 18px;
+  }
+}
+@media print {
+  .plate__foot {
+    display: none;
+  }
+}

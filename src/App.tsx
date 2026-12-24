@@ -1,107 +1,118 @@
-import { Suspense } from 'react';
+import { lazy, Suspense, useEffect, useRef, useSyncExternalStore } from 'react';
 import { Canvas } from '@react-three/fiber';
+import type { Mesh } from 'three';
+import { RAILS } from './device';
 import { CabinEnvironment } from './scene/CabinEnvironment';
 import { CameraRig } from './scene/CameraRig';
+import { ChapterCamera } from './scene/ChapterCamera';
 import { Chevrons } from './scene/Chevrons';
 import { Effects } from './scene/Effects';
 import { Helicopter } from './scene/Helicopter';
-import { SEAT, VIEWS } from './scene/views';
+import { QualityProbe, dprFor } from './scene/QualityProbe';
+import { Screens } from './scene/Screens';
+import { SEAT } from './scene/views';
 import { TargetMarker } from './scene/TargetMarker';
+import { WarmUp } from './scene/WarmUp';
+import { WindowImage } from './scene/WindowImage';
 import { World } from './scene/World';
-import { AIRCRAFT_CREDIT } from './content/credits';
+import { applySensitivity, applySpeed } from './sim/presets';
 import { useGame } from './store/useGame';
-import { Dev, DevPerf } from './ui/Dev';
+import { useSettings } from './store/useSettings';
+import { Board } from './ui/Board';
+import { Boot } from './ui/Boot';
+import { Chapter } from './ui/Chapter';
+import { HoverAid } from './ui/HoverAid';
 import { Hud } from './ui/Hud';
-import { TuningPanel } from './ui/TuningPanel';
+import { Overhead } from './ui/Overhead';
+import { Sound } from './ui/Sound';
 import { ViewSwitcher } from './ui/ViewSwitcher';
-import { useDevControls } from './ui/useDevControls';
 
-/*
- * PARKED, NOT DELETED — 2026-08-12. The code-built cockpit stays parked: the
- * project pivoted to a downloaded EC135 model (2026-08-15, see
- * docs/PROGRESS.md, "Decision: the helicopter pivot"), which is what rides in
- * CameraRig below. Restoring `<Cockpit />` means removing `<Helicopter>` and
- * setting `VIEW_PITCH` in CameraRig.tsx back to 12°.
- *
- * `Fms` and `ChapterCamera` were parked alongside it but are back as of
- * 2026-09-01, re-anchored to the EC135's own centre MFD instead of the old
- * code-built panel — see the "chapter display" entry in PROGRESS.md.
- */
-// import { Cockpit } from './scene/Cockpit';
-import { useRef } from 'react';
-import type { Mesh } from 'three';
-import { ChapterCamera } from './scene/ChapterCamera';
-import { Fms } from './scene/Fms';
-
-// Cap at 1.5 — beyond that the fragment cost buys nothing a player can see.
-// See TECHNICAL.md "Performance budget".
-const MAX_DPR = 1.5;
+// Behind a dynamic import so r3f-perf is not in the production bundle at all.
+const DevTools = import.meta.env.DEV ? lazy(() => import('./ui/Dev')) : null;
 
 // FOV is driven by speed in CameraRig; this is only the starting value.
-// `far` has to clear the fog cut at 16km.
+// `far` has to clear the sky dome at 20km.
 const CAMERA = { fov: 62, near: 0.1, far: 25000 };
 
+// Opaque, so the browser can lay the canvas down without blending it with the page.
+const GL = { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' } as const;
+
+const onResize = (changed: () => void) => {
+  window.addEventListener('resize', changed);
+  return () => window.removeEventListener('resize', changed);
+};
+
+/**
+ * Asked before anything mounts. Left to find out for itself, the renderer fails inside
+ * the canvas and the self-test above it waits forever for a cockpit that is not coming.
+ */
+const HAS_WEBGL = document.createElement('canvas').getContext('webgl2') !== null;
+
 export default function App() {
-  const { showGrid } = useDevControls();
-  // Discrete — three times a session at most, which is exactly what the store
-  // is for. The frame loop reads it through `getState()`, not this.
-  const view = useGame((s) => s.view);
+  if (!HAS_WEBGL) throw new Error('WebGL 2 is not available'); // Caught by SimBoundary.
+  const quality = useSettings((s) => s.quality);
+  const autoTier = useGame((s) => s.autoTier);
+  const sensitivity = useSettings((s) => s.sensitivity);
+  const speed = useSettings((s) => s.speed);
   // The chapter tween needs the panel's world pose, so the ref crosses out of
   // the rig here rather than the tween hunting for it in the scene graph.
-  const fms = useRef<Mesh>(null);
+  const display = useRef<Mesh>(null);
+
+  useEffect(() => applySensitivity(sensitivity), [sensitivity]);
+  useEffect(() => applySpeed(speed), [speed]);
+
+  // Phones start at the middle tier: they are fill-rate bound and their screens
+  // are dense enough that nobody can tell.
+  const tier = quality === 'auto' ? (RAILS && autoTier === 'high' ? 'medium' : autoTier) : quality;
+
+  // Subscribed to the window, because the ceiling is on pixels and not on the ratio.
+  const dpr = useSyncExternalStore(onResize, () => dprFor(tier));
 
   return (
     <>
-      <Dev />
-      <TuningPanel />
       <Canvas
-        dpr={[1, MAX_DPR]}
+        dpr={dpr}
         camera={CAMERA}
-        // World geometry is still unlit meshBasicMaterial (Phase 1 grey box).
-        // These lights exist only for the EC135's PBR materials — placeholder
-        // until Phase 3's real lighting pass, same as `?demo=heli`.
         flat
+        // The post stack ends in a full-screen quad, so the canvas's own MSAA and
+        // depth buffer would be tens of megabytes that nothing ever draws into.
+        gl={GL}
+        // Clicking away from the display puts the visitor back in the seat.
+        onPointerMissed={() => {
+          const game = useGame.getState();
+          if (game.phase === 'chapter') game.setPhase('landed');
+        }}
       >
-        <DevPerf />
+        {DevTools && (
+          <Suspense fallback={null}>
+            <DevTools />
+          </Suspense>
+        )}
         <CabinEnvironment />
-        <hemisphereLight args={['#cfe0ee', '#4d5158', 2.2]} />
-        <directionalLight position={[600, 800, 400]} intensity={2.6} />
-        {/* The cabin roof shades the panel from both of the above, and a dark
-            grey instrument panel under a sky-blue hemisphere reads as black.
-            An ambient term is the only fill that costs no draw call and casts
-            no shadow — see the budget in CLAUDE.md. Placeholder until the
-            Phase 3 lighting pass and the lightmap bake. */}
-        <ambientLight intensity={1.1} />
-        <World showGrid={showGrid} />
+        <World />
         <Chevrons />
         <TargetMarker />
         <CameraRig>
-          {/* The model is authored around its own footprint centre; this
-              offset is what makes the pilot's seat — not the fuselage
-              centreline — line up with the rig's origin (the eye). */}
-          <Suspense fallback={null}>
-            <group position={[-SEAT.x, -SEAT.y, -SEAT.z]}>
-              {/* The crew figures are right in an exterior view and impossible
-                  in the seat, where the pilot's own head would be rendered
-                  around the camera. */}
-              <Helicopter showCrew={VIEWS[view].crew} />
-            </group>
-          </Suspense>
-          <Fms ref={fms} />
+          {/* Drawn about its own centre; this puts the pilot's eye on the rig's origin. */}
+          <group position={[-SEAT.x, -SEAT.y, -SEAT.z]}>
+            <Helicopter />
+            <Screens display={display} />
+          </group>
+          <WindowImage />
         </CameraRig>
-        <ChapterCamera panel={fms} />
+        <ChapterCamera panel={display} />
+        <WarmUp />
+        <QualityProbe />
         <Effects />
       </Canvas>
+      <Sound />
+      <Boot />
       <Hud />
+      <Chapter />
+      <HoverAid />
       <ViewSwitcher />
-      {/* CC-BY: the EC135 requires this credit wherever it's shown. Only the
-          aircraft — the pad model doesn't render in this route yet. */}
-      <footer className="credits">
-        <a href={AIRCRAFT_CREDIT.url} target="_blank" rel="noreferrer">
-          {AIRCRAFT_CREDIT.title}
-        </a>{' '}
-        by {AIRCRAFT_CREDIT.author} — {AIRCRAFT_CREDIT.licence}
-      </footer>
+      <Board />
+      <Overhead />
     </>
   );
 }

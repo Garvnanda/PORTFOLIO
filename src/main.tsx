@@ -1,18 +1,28 @@
-import { StrictMode } from 'react';
+import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
-import App from './App.tsx';
-import { HeliDemo } from './ui/HeliDemo.tsx';
+import { SimBoundary } from './ui/SimBoundary';
 
 /**
- * `?demo=heli` swaps the sim for the helicopter asset viewer.
+ * Two routes, no router. Each is its own chunk, and that is the point: the skip
+ * page must never pull Three into its bundle, because the person who asked for it
+ * is in a hurry.
  *
- * A query param rather than a router: the viewer is a temporary fixture for
- * judging the pivot before `sim/` is rewritten, and it should cost one line to
- * delete. See ui/HeliDemo.tsx.
+ *   /portfolio    the plain page
+ *   anything else the simulator
  */
-const isHeliDemo = new URLSearchParams(window.location.search).get('demo') === 'heli';
+// Set in index.html, before first paint, so the two routes never flash each
+// other's background.
+const isPage = document.documentElement.dataset.route === 'page';
+
+const Route = isPage ? lazy(() => import('./ui/SkipPage')) : lazy(() => import('./App'));
 
 createRoot(document.getElementById('root')!).render(
-  <StrictMode>{isHeliDemo ? <HeliDemo /> : <App />}</StrictMode>,
+  <StrictMode>
+    <SimBoundary>
+      <Suspense fallback={null}>
+        <Route />
+      </Suspense>
+    </SimBoundary>
+  </StrictMode>,
 );

@@ -1,50 +1,48 @@
 import { CHAPTERS, type Block } from '../content/chapters';
+import { RAILS } from '../device';
+import { MAIN_SCREEN } from '../scene/cabin';
+import { FILL_HEIGHT, FILL_WIDTH } from '../scene/ChapterCamera';
+import { press } from '../sim/input';
 import { useGame } from '../store/useGame';
 import './chapter.css';
 
+/** The display's own share of the frame: see `readDistance` in ChapterCamera. */
+const ASPECT = MAIN_SCREEN.w / MAIN_SCREEN.h;
+const SIZE = {
+  width: `min(${FILL_WIDTH * 100}cqw, ${FILL_HEIGHT * ASPECT * 100}cqh)`,
+  aspectRatio: String(ASPECT),
+};
+
 /**
- * Chapter content, rendered as real DOM onto the flight display.
+ * The chapter's page, as real text: selectable, crisp, and there for a screen reader.
+ *
+ * It appears once the camera has stopped square on to the display, laid over it to the
+ * pixel, and goes the moment the camera leaves. While anything moves, what is on the panel
+ * is the panel's own texture, so the page can never trail behind the aircraft.
  *
  * Every visible string here is PLACEHOLDER by design — see content/chapters.ts.
- * The layout is what Phase 2 establishes; the words arrive in Phase 8.
  */
 export function Chapter() {
-  const phase = useGame((s) => s.phase);
-  const airport = useGame((s) => s.airport);
-  const grade = useGame((s) => s.lastGrade);
-  const chapter = CHAPTERS[airport];
+  const open = useGame((s) => s.phase === 'chapter' && s.reading);
+  const pad = useGame((s) => s.pad);
+  if (!open) return null;
+  const chapter = CHAPTERS[pad];
 
-  if (phase === 'chapter') {
-    return (
-      <article className="fms fms--open">
+  return (
+    <div className="fms-stage">
+      <article className="fms" style={SIZE}>
         <header className="fms__head">
           <span className="fms__code">{chapter.code}</span>
           <h1 className="fms__title">{chapter.title}</h1>
         </header>
         <div className="fms__body">{chapter.blocks.map(renderBlock)}</div>
-        <footer className="fms__foot">SPACE — CLOSE</footer>
+        <footer className="fms__foot">
+          <button type="button" onClick={() => press('Space')}>
+            {RAILS ? 'CLOSE' : 'SPACE — CLOSE'}
+          </button>
+        </footer>
       </article>
-    );
-  }
-
-  // Standby: the display is on but there is nothing to read yet.
-  return (
-    <article className="fms">
-      <div className="fms__standby">
-        {grade ? (
-          <>
-            <div className="fms__score">{grade.score}</div>
-            <div className="fms__verdict">{grade.verdict}</div>
-            <div className="fms__detail">
-              {grade.fpm.toFixed(0)} FPM · {grade.offset.toFixed(1)}M OFF CENTRE ·{' '}
-              {grade.drift.toFixed(1)} M/S DRIFT
-            </div>
-          </>
-        ) : (
-          <div className="fms__verdict">STANDBY</div>
-        )}
-      </div>
-    </article>
+    </div>
   );
 }
 
@@ -59,19 +57,31 @@ function renderBlock(block: Block, i: number) {
     case 'project':
       return (
         <section key={i} className="fms__project">
-          <h2 className="fms__projectName">{block.name}</h2>
+          <h2 className="fms__projectName">
+            {block.link ? (
+              <a href={block.link} target="_blank" rel="noreferrer">
+                {block.name}
+              </a>
+            ) : (
+              block.name
+            )}
+          </h2>
           <p className="fms__role">{block.role}</p>
           <p className="fms__text">{block.body}</p>
         </section>
       );
     case 'image':
-    case 'window':
       // TODO(content): the owner supplies images in Phase 8. Until then the
       // slot is drawn but empty — no placeholder art, no stock photography.
-      return (
+      return block.src ? (
+        <img key={i} className="fms__image" src={block.src} alt={block.alt} />
+      ) : (
         <figure key={i} className="fms__imageSlot" aria-label={block.alt}>
           <span>IMAGE</span>
         </figure>
       );
+    case 'window':
+      // Out of the windscreen, not on the display. See scene/WindowImage.tsx.
+      return null;
   }
 }

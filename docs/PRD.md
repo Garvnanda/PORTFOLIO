@@ -42,7 +42,7 @@ with the same care as the sim.
 - Once the skids are down and settled, the context action becomes `OPEN CHAPTER`
 
 ### FR4 — Chapters
-- Content renders on the aircraft's flight display (the EC135's centre MFD), in the
+- Content renders on the aircraft's flight display (the panel's main display), in the
   seat, without a scene change
 - Clicking the display eases the camera to a straight-on reading view
 - Content is data-driven from `content/chapters.ts`
@@ -88,9 +88,7 @@ data is poured in later by the owner.
 Four chapters. Organisation (chronological vs thematic) is undecided and does not
 block any engineering work.
 
-Third-party assets are a separate obligation from content: the EC135 and the pad
-are both CC-BY-4.0, so a credit line must be visible on the page wherever they
-render. It lives in `content/credits.ts`.
+No third-party models are used, so no credit line is owed. Every model is our own.
 
 ## Success criteria
 

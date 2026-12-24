@@ -1,44 +1,66 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useThree } from '@react-three/fiber';
-import { PMREMGenerator } from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { BackSide, Mesh, PMREMGenerator, Scene, ShaderMaterial, SphereGeometry, Vector3, type WebGLRenderTarget } from 'three';
+import { useGame } from '../store/useGame';
+import { THEMES } from './themes';
 
 /**
- * Gives the EC135's metals something to reflect.
+ * What the aircraft's paint and panels reflect: each pad's own sky, over dark ground.
  *
- * Every material on the model carries a real `metalnessMap` from the original
- * PBR authoring, so large parts of the instrument panel are genuinely metallic.
- * A metal surface has no diffuse response at all — it is *only* a reflection —
- * so under lights alone and no environment it renders very close to black, no
- * matter how many lamps are added. That is why the panel read as an unlit slab.
- *
- * `RoomEnvironment` ships inside three, so this costs no new dependency and
- * nothing against the 40MB download budget: the cube map is generated on the
- * GPU at boot from a handful of boxes. Not art direction — a stand-in so the
- * cockpit is legible until the Phase 3 lighting pass and the lightmap bake
- * replace it with something chosen.
- *
- * Runs once at mount. Nothing here touches the frame loop.
+ * All four are made at start-up. They are the same size, so changing pad swaps a texture
+ * and recompiles nothing.
  */
 export function CabinEnvironment() {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
+  const pad = useGame((s) => s.pad);
+  const [maps, setMaps] = useState<readonly WebGLRenderTarget[]>([]);
 
   useEffect(() => {
-    const room = new RoomEnvironment();
     const pmrem = new PMREMGenerator(gl);
-    // 0.04 blurs the room's hard box edges into something that reads as light
-    // rather than as furniture reflected in the glareshield.
-    const target = pmrem.fromScene(room, 0.04);
-    scene.environment = target.texture;
-
+    const dome = new SphereGeometry(10, 32, 24);
+    const made = THEMES.map((t) => {
+      const material = new ShaderMaterial({
+        side: BackSide,
+        uniforms: {
+          horizon: { value: t.horizon },
+          zenith: { value: t.zenith },
+          sun: { value: t.sun },
+          halo: { value: t.halo },
+          sunDir: { value: new Vector3(t.sunX, t.sunY, t.sunZ).normalize() },
+        },
+        vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: /* glsl */ `
+          uniform vec3 horizon, zenith, sun, sunDir;
+          uniform float halo;
+          varying vec3 vDir;
+          void main() {
+            vec3 d = normalize(vDir);
+            vec3 col = mix(horizon * 1.5, zenith, smoothstep(0.0, 0.6, d.y));
+            col += mix(sun, vec3(1.0), 0.4) * halo * (0.25 * pow(max(dot(d, sunDir), 0.0), 6.0) + 2.0 * pow(max(dot(d, sunDir), 0.0), 120.0));
+            col = mix(horizon * 0.12, col, smoothstep(-0.04, 0.03, d.y));
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `,
+      });
+      const world = new Scene();
+      world.add(new Mesh(dome, material));
+      const target = pmrem.fromScene(world, 0.015);
+      material.dispose();
+      return target;
+    });
+    dome.dispose();
+    pmrem.dispose();
+    setMaps(made);
     return () => {
       scene.environment = null;
-      target.dispose();
-      pmrem.dispose();
-      room.dispose();
+      for (const target of made) target.dispose();
     };
   }, [gl, scene]);
+
+  useEffect(() => {
+    if (maps[pad]) scene.environment = maps[pad].texture;
+  }, [maps, pad, scene]);
 
   return null;
 }

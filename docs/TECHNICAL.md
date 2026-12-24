@@ -15,7 +15,7 @@ npm i three @react-three/fiber @react-three/drei @react-three/postprocessing
 npm i zustand gsap howler
 
 # dev
-npm i -D @types/three r3f-perf leva vite-plugin-glsl
+npm i -D @types/three r3f-perf vite-plugin-glsl
 ```
 
 | Package | Why this one |
@@ -23,13 +23,12 @@ npm i -D @types/three r3f-perf leva vite-plugin-glsl
 | `vite` | Fast HMR, good tree-shaking, first-class glTF/asset handling |
 | `three` | The renderer. Pin the version — R3F is version-sensitive. |
 | `@react-three/fiber` | React renderer for Three. Keeps scene graph declarative. |
-| `@react-three/drei` | `useGLTF`, `<Html transform occlude>`, `<Environment>`, `<Instances>` |
+| `@react-three/drei` | `useTexture`, for a chapter's window image |
 | `@react-three/postprocessing` | Bloom / LUT / vignette / noise, all half-res capable |
 | `zustand` | Discrete state outside React's render cycle. No context re-render storms. |
 | `gsap` | Camera timelines for touchdown → chapter transitions |
 | `howler` | Audio with explicit decode control and `rate()` for engine pitch |
 | `r3f-perf` | Live draw calls / triangles / GPU memory. Keep visible all through dev. |
-| `leva` | Dev-only slider panel for tuning flight constants. Strip from prod build. |
 
 **Do not install a physics engine.** No cannon, no rapier. The flight model is
 seven constants and some damping. A physics engine costs frames and control.
@@ -79,7 +78,7 @@ Vercel or Netlify. Static output with long-cache immutable asset headers:
 /index.html Cache-Control: no-cache
 ```
 
-Brotli enabled. `.glb` and `.ktx2` are already compressed — do not double-compress.
+Brotli enabled.
 
 ---
 
@@ -100,7 +99,7 @@ do not change — only what they mean.
 |---|---|---|
 | W / S | Pitch | Cyclic fore/aft — nose down accelerates, nose up decelerates |
 | A / D | Roll | Cyclic lateral — bank, which turns *or* slides |
-| Shift / Ctrl | Throttle | Collective — climb and descend |
+| E / Q (or Shift / Ctrl) | Throttle | Collective — climb and descend |
 
 ```ts
 export const TUNING = {
@@ -128,7 +127,7 @@ Four differences that matter, all of them consequences of the aircraft:
    in the hover it slides it sideways, and the two blend. Banking on the spot
    and spinning like a top is the most obviously wrong thing a helicopter model
    can do, and lining up on a pad is done by sliding.
-4. **No stall, no gear.** The EC135 has skids, so `GEAR UP` / `GEAR DOWN` are
+4. **No stall, no gear.** The aircraft has skids, so `GEAR UP` / `GEAR DOWN` are
    gone from the context system and nothing has taken the slot.
 
 **`ACCEL_GAIN` was dropped from the sketch above.** An acceleration gain and a
@@ -232,7 +231,7 @@ addEventListener('blur',    () => keys.clear());   // prevents stuck keys on tab
 export function readInput(f: Flight) {
   f.inPitch    = bit('KeyS','ArrowDown') - bit('KeyW','ArrowUp');
   f.inRoll     = bit('KeyD','ArrowRight') - bit('KeyA','ArrowLeft');
-  f.inThrottle = bit('ShiftLeft') - bit('ControlLeft');
+  f.inThrottle = bit('ShiftLeft', 'KeyE') - bit('ControlLeft', 'KeyQ');
 }
 ```
 
@@ -241,7 +240,7 @@ The five keys survive the pivot unchanged; only their meaning moves, and
 read as cyclic and collective instead.
 
 **Context action** — one key that is always correct. Two labels now, not four:
-the gear prompts described a control the EC135 does not have.
+the gear prompts described a control the aircraft does not have.
 
 ```ts
 export function contextAction(f: Flight, phase: Phase) {
@@ -321,16 +320,15 @@ There is no fail state. `R` rewinds to 2km out at any time.
 
 ## Chapter rendering (FMS)
 
-Use `<Html transform occlude>` anchored to the display mesh. Real DOM projected into
-3D: selectable text, CSS styling, accessible, crisp at any zoom.
+The display is a face in the instrument panel, textured from a canvas (`scene/Screens.tsx`),
+so it moves with the aircraft on the same frame and sits behind a real bezel.
 
-```tsx
-<Html transform occlude distanceFactor={1.2} position={FMS_ANCHOR} rotation={FMS_TILT}>
-  <div className="fms">{blocks.map(renderBlock)}</div>
-</Html>
-```
+The page itself is DOM: selectable, accessible, crisp. It is mounted only once the camera has
+stopped square on to the display, and is sized by the same `FILL_HEIGHT` and `FILL_WIDTH` the
+camera uses, so it covers the screen exactly.
 
-Click the display → GSAP eases the camera to a straight-on view. Click away → back to seat.
+Do not go back to drei's `<Html transform>`. The browser composites it separately from the
+canvas, so it trails the aircraft by a frame and ignores depth.
 
 **Throttle instrument texture updates to 10Hz, not 60Hz.** Nobody notices; you get
 frames back.
@@ -343,7 +341,7 @@ The most important 20 seconds in the project. Shader compilation happens on **fi
 render**, not on load — which is why sites stutter 4 seconds in. Kill it here.
 
 ```ts
-// 1. aircraft first — it is the only thing on screen at boot (13.3MB, Draco)
+// 1. aircraft first — it is the only thing on screen at boot (generated, no download)
 // 2. parallel download: pad, terrain, audio
 // 3. battery switch → user gesture unlocks audio
 // 4. precompile EVERY shader
@@ -383,7 +381,6 @@ Each stage advances the sequence. It reads as a pre-flight check, not a loading 
   1000 lights = 1 draw call via `InstancedMesh`.
 - **One texture atlas** for the world, one for the cockpit. KTX2/Basis compressed —
   uploads to the GPU already compressed, less VRAM, faster.
-- **Draco-compress** all geometry.
 - **Aggressive fog + LOD.** Haze hides the draw-distance cut and looks good at golden
   hour. Free art direction.
 - **Cap DPR:** `Math.min(devicePixelRatio, 1.5)`.
@@ -398,51 +395,11 @@ select high / med / low. Manual override on the overhead panel.
 
 ---
 
-## Asset pipeline commands
+## Assets
 
-One command, because the steps have to run in the same order every time:
-
-```bash
-node scripts/build-models.mjs ec135 1024     # assets-src/ec135/x -> public/models/ec135.glb
-node scripts/build-models.mjs helipad 1024
-```
-
-It does: sharp (force sRGB, resize, PNG to webp, lossless for normal and
-metallicRoughness maps), then `gltf-transform prune / dedup / weld`, then
-`gltf-transform draco --quantize-position 14`.
-
-Two things worth knowing before reaching for `gltf-transform optimize` instead:
-
-- `--texture-compress` fails on these downloads with `colourspace: parameter
-  space not set` — libvips chokes on the palette PNGs. Forcing sRGB in sharp
-  first is the fix.
-- Draco needs its decoder served. It is copied from
-  `node_modules/three/examples/jsm/libs/draco/` into `public/draco/`, and
-  `useGLTF(url, '/draco/gltf/')` points at it, so boot never depends on a CDN.
-
-`gltfjsx` is not used: both models load whole through `useGLTF`, and their
-moving parts are found by name (`Rotor_Main_01`, `Rotor_Rear_02`).
-
-| Asset | Source | Note |
-|---|---|---|
-| Aircraft — `EC 135` by GRIP420 | Sketchfab, CC-BY-4.0 | Cockpit, exterior and crew in one model. 13.3MB shipped |
-| Landing site — `Heliport Helipad air base helicopter` by ahmagh2e | Sketchfab, CC-BY-4.0 | 12.0MB shipped. Replaces an entire airport |
-| Terrain kit | Blender, modular | ~6 building shapes, terrain chunks, trees, pad surrounds |
-| Pads 2–4 | Re-dress the same kit | Palette, bake, fog, wind differ. Geometry does not. |
-| Sky | HDRI or procedural gradient + cloud planes | Where the graphics impression actually comes from |
-| Audio | Freesound / commercial pack | Rotor, wind, skid contact, radio blips |
-
-**CC-BY means the credit ships too.** Both models require attribution on the
-page; it lives in `content/credits.ts`. Downloading the model rather than
-embedding it is also what removes Sketchfab's loading screen, watermark and
-third-party code entirely — none of that was ever a property of the model.
-
-**The "never model the aircraft exterior" rule is withdrawn.** It was written
-when pilot POV was the only view; the owner has since asked for chase and wing
-views, and the aircraft now arrives as one model carrying its own exterior.
-Only one view renders at a time, so the per-frame triangle ceiling survives —
-**the binding constraint is the 40MB download**, and at 25.3MB for two assets it
-is already the tightest number in the project.
+All geometry and every texture is generated in code; see "Where the 3D comes from" in
+`ARCHITECTURE.md`. The only downloaded assets are the sounds in `public/audio`, which
+`scripts/build-audio.mjs` and `scripts/build-voice.py` generate.
 
 ---
 

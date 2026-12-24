@@ -13,20 +13,31 @@ Start at [`docs/START_HERE.md`](docs/START_HERE.md). Build rules are in
 | `npm run check` | Architectural boundary check (see below) |
 | `npm run lint` | oxlint |
 | `npm run build` | `check` → typecheck → production build |
-| `npm test` | vitest, over `src/sim/` |
-| `node scripts/build-models.mjs <name> [size]` | `assets-src/<name>/x` → `public/models/<name>.glb` |
+| `npm test` | vitest, over `src/sim/`, `src/store/` and `api/` |
+| `npm run test:e2e [-- name]` | Flies the real site in Chrome: controls, phases, menus, failures, phone |
 
-`?demo=heli` on the dev server opens the asset viewer for the helicopter and the
-pad — orbit, cockpit and rotor toggle, no sim. It is a fixture; see
-`src/ui/HeliDemo.tsx`.
+On any build, `?rails` forces the phone version and `/portfolio` is the plain page.
 
-## Third-party assets
+## Controls
 
-Both 3D models are CC-BY-4.0 and require credit on the page, which
-`src/content/credits.ts` renders:
+W/S forward and back, A/D bank, E/Q up and down (Shift/Ctrl also work), Space for whatever
+the prompt says, R to go back to the approach.
 
-- `EC 135` by GRIP420 — https://sketchfab.com/3d-models/ec-135-ec30f802c6ac43a8843948fbadb674d2
-- `Heliport Helipad air base helicopter` by ahmagh2e — https://sketchfab.com/3d-models/heliport-helipad-air-base-helicopter-5bc89e02a58b4ebca7404e5e35da2481
+## Content
+
+Everything marked `TODO(content)` is the owner's to write: `src/content/chapters.ts`,
+`src/content/radio.ts`, `src/content/profile.ts`, and the title in `index.html`. Radio lines
+still reading `PLACEHOLDER` are not shown in production builds.
+
+## Deploying
+
+`vercel login`, then `vercel --prod`. Headers and the `/portfolio` rewrite are in
+`vercel.json`. The global logbook in `api/` is optional and off by default; `.env.example`
+says how to turn it on.
+
+## Models
+
+All our own, generated in code. See `docs/ARCHITECTURE.md`.
 
 ## The boundary check
 
@@ -53,4 +64,6 @@ src/scene/    3D objects, camera, post — never setState, never allocates in th
 src/ui/       DOM overlays, FMS content, skip page
 src/store/    zustand, discrete state only
 src/content/  typed placeholder data, zero logic
+src/audio/    howler: loops, callouts, radio
+api/          optional logbook backend, unused unless configured
 ```

@@ -4,6 +4,8 @@ import gsap from 'gsap';
 import { Quaternion, Vector3, type Mesh, type PerspectiveCamera } from 'three';
 import type { Phase } from '../sim/context';
 import { useGame } from '../store/useGame';
+import { reducedMotion } from '../device';
+import { MAIN_SCREEN } from './cabin';
 
 /**
  * Eases the camera from the seat to a straight-on reading view of the flight
@@ -18,8 +20,19 @@ import { useGame } from '../store/useGame';
 export const cameraOwnership = { tweening: false };
 
 const DURATION = 1.1; // s
-/** How far back from the panel the reading view sits. */
-const READ_DISTANCE = 0.42; // m
+/**
+ * How much of the frame the display fills in the reading view. Solved for rather
+ * than fixed: one distance that reads well on a laptop leaves a phone held upright
+ * looking at a display wider than its screen. `ui/Chapter.tsx` sizes the page by these
+ * same two numbers, which is why it lands exactly on the screen.
+ */
+export const FILL_HEIGHT = 0.8;
+export const FILL_WIDTH = 0.94;
+
+function readDistance(camera: PerspectiveCamera): number {
+  const half = Math.tan((camera.fov * Math.PI) / 360);
+  return Math.max(MAIN_SCREEN.h / (2 * half * FILL_HEIGHT), MAIN_SCREEN.w / (2 * half * camera.aspect * FILL_WIDTH));
+}
 
 // Allocated once at mount, reused by every tween. These are only touched when a
 // chapter opens or closes, but there is no reason to make garbage either.
@@ -67,7 +80,7 @@ export function ChapterCamera({ panel }: { panel: React.RefObject<Mesh | null> }
       target.getWorldQuaternion(_panelQuat);
       // Straight out from the panel's face, which is its local +Z.
       _forward.set(0, 0, 1).applyQuaternion(_panelQuat);
-      _toPos.copy(_panelPos).addScaledVector(_forward, READ_DISTANCE);
+      _toPos.copy(_panelPos).addScaledVector(_forward, readDistance(camera));
       // Facing the panel means sharing its orientation.
       _toQuat.copy(_panelQuat);
     } else {
@@ -76,10 +89,11 @@ export function ChapterCamera({ panel }: { panel: React.RefObject<Mesh | null> }
     }
 
     cameraOwnership.tweening = true;
+    useGame.setState({ reading: false });
     progress.current.t = 0;
     tween.current = gsap.to(progress.current, {
       t: 1,
-      duration: DURATION,
+      duration: reducedMotion() ? 0 : DURATION,
       ease: 'power2.inOut',
       onUpdate: () => {
         const t = progress.current.t;
@@ -89,6 +103,8 @@ export function ChapterCamera({ panel }: { panel: React.RefObject<Mesh | null> }
       onComplete: () => {
         // Hand the camera back only once it is home. Releasing early snaps.
         cameraOwnership.tweening = opening;
+        // Only now is there nothing moving for the page to lag behind.
+        if (opening) useGame.setState({ reading: true });
       },
     });
 

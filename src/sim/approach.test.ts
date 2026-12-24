@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { correct, idealAltitude } from './approach';
+import { stepFlight } from './flightModel';
 import { APPROACH_ANGLE, HOVER_HEIGHT, PAD } from './pad';
 import { flight, resetFlight, type Flight } from './state';
 
@@ -67,11 +68,19 @@ describe('correct', () => {
    * same split the flight model makes for the bank input.
    */
   it('slides back toward the pad when wide and slow, without yawing', () => {
-    const f = onApproach(200, 60);
-    f.speed = 0;
-    for (let i = 0; i < 60; i++) correct(f, PAD, STEP);
-    expect(f.heading).toBeCloseTo(0, 6);
-    expect(f.latSpeed).toBeLessThan(0); // negative latSpeed is to the pilot's left, toward -X
+    // Flown through stepFlight and judged on position, not on latSpeed's sign:
+    // the sign-only version of this test passed for months while the funnel was
+    // pushing a hovering aircraft *away* from the pad.
+    for (const x of [60, -60]) {
+      const f = onApproach(200, x);
+      f.speed = 0;
+      for (let i = 0; i < 300; i++) {
+        stepFlight(f, STEP);
+        correct(f, PAD, STEP);
+      }
+      expect(f.heading).toBeCloseTo(0, 6);
+      expect(Math.abs(f.pos.x)).toBeLessThan(58);
+    }
   });
 
   /**
@@ -141,5 +150,21 @@ describe('correct', () => {
     expect(f.distToPad).toBeCloseTo(600, 6);
     expect(f.latError).toBeCloseTo(25, 6);
     expect(f.gsError).toBeCloseTo(0, 6);
+  });
+
+  it('leaves a low hover over the pad alone, but still catches an undershoot', () => {
+    const f = flight;
+    resetFlight(f);
+    f.pos.x = 0;
+    f.pos.y = PAD.elevation + 1;
+    f.pos.z = PAD.z - 5;
+    f.collective = 0;
+    correct(f, PAD, 1 / 60);
+    expect(f.collective).toBe(0);
+    expect(f.funnelDev).toBeLessThan(0.7);
+
+    f.pos.z = PAD.z - 60;
+    correct(f, PAD, 1 / 60);
+    expect(f.collective).toBeGreaterThan(0);
   });
 });

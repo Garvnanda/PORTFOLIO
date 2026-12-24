@@ -39,8 +39,11 @@ export interface Flight {
   inRoll: number; // -1..1 — cyclic lateral
   inThrottle: number; // -1..1 — collective
 
+  /** 0..1 of flight RPM. Drives the blades and the rotor sound from one number. */
+  rotor: number;
+
   onGround: boolean;
-  /** Set for exactly one step on touchdown, so the renderer can react once. */
+  /** Raised on touchdown by `checkGround`; the consumer lowers it. */
   justTouched: boolean;
 
   // Written by approach.ts every step, read by the guidance meshes. Derived
@@ -74,6 +77,7 @@ function createFlight(): Flight {
     inPitch: 0,
     inRoll: 0,
     inThrottle: 0,
+    rotor: 0,
     onGround: false,
     justTouched: false,
     distToPad: 0,

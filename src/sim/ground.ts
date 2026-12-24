@@ -1,3 +1,4 @@
+import { groundDrift } from './flightModel';
 import type { Flight } from './state';
 import { groundHeight, PAD } from './pad';
 
@@ -11,9 +12,13 @@ const MS_TO_FPM = 196.85;
  * helipad deck stands above it, and landing beside the pad has to be possible
  * because there is no fail state. So the height under the skids is asked for
  * per position rather than read off a constant.
+ *
+ * `justTouched` is raised here and lowered by whoever consumes it. Clearing it
+ * on the next step looks equivalent and is not: below 60fps two steps run per
+ * frame, so the flag would be gone before the frame loop ever saw it, and above
+ * 60fps a frame can run no steps at all and see the same touchdown twice.
  */
 export function checkGround(f: Flight): void {
-  f.justTouched = false;
   if (f.onGround) return;
 
   const surface = groundHeight(PAD, f.pos.x, f.pos.z);
@@ -22,7 +27,7 @@ export function checkGround(f: Flight): void {
   const dx = f.pos.x - PAD.x;
   const dz = f.pos.z - PAD.z;
   const offset = Math.sqrt(dx * dx + dz * dz);
-  const drift = Math.sqrt(f.speed * f.speed + f.latSpeed * f.latSpeed);
+  const drift = groundDrift(f);
   const fpm = Math.abs(f.vs) * MS_TO_FPM;
 
   f.pos.y = surface;

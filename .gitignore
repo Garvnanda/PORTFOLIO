@@ -32,3 +32,6 @@ assets-src/
 *.njsproj
 *.sln
 *.sw?
+
+# Secrets for the optional backend. .env.example is the template.
+.env

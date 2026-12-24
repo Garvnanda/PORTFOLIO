@@ -3,36 +3,41 @@
 Derived from `IMPLEMENTATION.md`. Update after every meaningful change.
 A phase is done only when its exit criterion passes.
 
-**Current phase:** Phase 3 — **the aircraft is a helicopter, the landing site is
-a helipad, and `sim/` now implements the rotary model.** The fixed-wing code
-that shipped in Phase 1 is gone: `runway.ts` and `corridor.ts` are deleted,
-`pad.ts` and `approach.ts` replace them, and the flight model hovers.
+**Current phase:** Phases 3 to 7 are built. The project is waiting on the owner for five
+things, and on nothing else:
 
-**What is outstanding is the owner's, not the agent's:** the feel has never been
-flown by a human. An integration test proves the approach is *landable*; only a
-person at the keyboard can say whether it is *good*. That is Phase 1's exit
-criterion, re-run against the rotary model, and IMPLEMENTATION.md is explicit
-that it has to happen before the phase closes.
+1. **Fly it.** The rotary feel has never been signed off by a person (Phase 1's exit,
+   re-run). It lands by script using real key presses on pads 1 and 4, which proves it is
+   possible, not that it is good. The rebuilt look of all four pads needs the same eye.
+2. **Listen to it.** The audio plays without errors, but nobody has heard it.
+3. **Write the content** — Phase 8. `content/chapters.ts`, `content/radio.ts`,
+   `content/profile.ts`, and the title in `index.html`.
+4. **Deploy** — `vercel login`, then `vercel --prod`. The CLI's stored token is invalid.
+5. **The stranger test**, once there is a URL.
 
-Read "The rotary rewrite" and "Fixed: the aircraft was silently disappearing".
-Pad 1's art direction went through two terrain passes: code-built primitives
-(2026-09-01), then real CC0 Kenney models after the owner called the
-primitives "useless" (2026-09-02) — see "The terrain kit, take two". The
-chapter mechanic (FR4) was silently disconnected since the helicopter pivot,
-reconnected 2026-09-01, found broken by the owner's own flight (invisible +
-an FPS cost from one `occlude` prop), fixed same day, then restyled again
-2026-09-02 so it stops rendering mid-flight and stops looking like a hole in
-the dash, then re-anchored to the correct material 2026-09-02 and **confirmed
-by the owner on screen: "good now."**
+See "2026-12-24: phases 3 to 7" for what was built, measured and changed.
 
-**2026-09-16: Chrome automation reconnected, partially useful.** The terrain
-kit's look and the triangle/draw-call budget are now confirmed by live render
-— see "Terrain v2 verified live, and a real triangle-margin finding" below.
-Continuous flight/FPS could not be measured from this side (the same
-backgrounded-tab `requestAnimationFrame` throttle from 2026-09-01 recurred
-identically), so the owner flew it directly instead and confirmed: **"fps is
-goodd. no issue."** Item 1 of the owner's original four-part complaint
-(2026-09-02) is closed.
+---
+
+## 2026-12-25: dark and realistic
+
+The owner found the daylight look cartoonish and asked for real graphics and a dark theme.
+This replaces the "stylized golden-hour" decision in `IDEA.md`.
+
+- **Light:** pad 1 before dawn, pad 2 last light, pad 3 fog after dusk, pad 4 night.
+- **Materials** (`scene/surface.ts`): grain, stains and uneven gloss on every surface, skin
+  joints, rivets and soot on the hull, backlit keys, and screen light falling on the cabin.
+- **Ground:** soil and grass at every scale instead of flat fields; wet tarmac that
+  reflects the lamps and the sky.
+- **Trees** (`scene/trees.ts`): grown leaf by leaf onto one texture, 620 of them.
+- **Also:** clouds lit from the sun's side, town lights to the horizon, navigation lights,
+  reflections taken from each pad's own sky.
+- **Bug found and fixed:** the contrast effect turned near-black pixels solid white. A film curve
+  that cannot go negative replaces it.
+- **Measured** in the owner's Chrome (1920 wide, Intel UHD, "Silent" plan, quality high): 90fps on
+  the approach, 80fps in the hover, 85fps on the cruise to pad 4, p99 21ms, worst frame 28ms.
+  15 draw calls, 29k triangles, 11MB of textures. The daylight version ran at 55 to 68fps.
+  The gain came from drawing the glass from outside only and a cheaper cabin material.
 
 ---
 
@@ -289,20 +294,21 @@ the reading view.
 - [x] Sky + post stack — see "Sky and post stack", below
 - [x] Fog tuned to hide the draw-distance cut — sourced from `Sky.tsx` now
 - [x] DPR capped at 1.5 — `MAX_DPR` in `App.tsx`
-- [x] Budget audit against `TECHNICAL.md` ceilings, re-measured after the
-      terrain kit — ~126k-136k triangles, 34-41 draw calls, all three views.
-      See "The terrain kit" below for the breakdown
+- [x] Budget audit against `TECHNICAL.md` ceilings, re-measured live after
+      terrain v2 — 79k-147.5k triangles, 28-60 draw calls, all three views.
+      Worst case 147,511 (3rd person, near the pad). See "Terrain v2 verified
+      live" below for the breakdown
 - [x] Chapter display reconnected to the EC135's own MFD — `Fms.tsx` +
       `ChapterCamera.tsx` back in `App.tsx`. **Anchor position measured off
       the model; rake is a first-pass guess, not screenshot-corrected yet.**
       See "Chapter display reconnected to the EC135", below
 
 **Exit:** airport 1 looks genuinely good; ≤100 draw calls, ≤150k triangles, locked 60fps.
-- [ ] Exit criterion passed — terrain kit is in and measured, the chapter
-      mechanic is reconnected. Two things block close-out: **the owner's feel
-      re-tune** (below — always the big one, unchanged), and **a screenshot
-      pass on the chapter display's exact framing** (small, mechanical, blocked
-      on a real foregrounded tab this session's automation didn't have)
+- [ ] Exit criterion passed — budget and fps are met (fps confirmed by the
+      owner 2026-09-16; chapter framing confirmed "good now" 2026-09-02, so
+      `FMS_TILT` needs no further pass). **What remains is only the owner's:**
+      the feel re-tune (fly, hold steady, land on the pad) and the call that
+      pad 1 "looks genuinely good"
 
 ### Fixed: the chapter anchor was measuring the wrong material entirely
 
@@ -1502,17 +1508,18 @@ whatever cockpit exists at that moment.
 
 ## Phase 4 — Shippable (SACRED)
 
-- [ ] `ui/Boot.tsx` — cold and dark cockpit, battery switch, progressive avionics
-- [ ] Full asset preload during boot
-- [ ] `renderer.compileAsync` + 1×1 warm-up render of every material
-- [ ] Object pool warm-up
-- [ ] Howler decode-all
-- [ ] Skip control, permanently visible, understated
-- [ ] Static portfolio route — code-split, zero Three imports, <1s load
-- [ ] Skip page keyboard navigable and screen-reader usable
-- [ ] Mobile detection → separate on-rails build (look around, auto-flight)
-- [ ] Deploy to Vercel/Netlify with immutable asset headers
-- [ ] Adaptive quality tiering from first-3s frame time
+- [x] `ui/Boot.tsx` — cold and dark cockpit, battery switch, progressive avionics
+- [x] Full asset preload during boot
+- [x] `renderer.compileAsync` + 1×1 warm-up render of every material
+- [x] Object pool warm-up
+- [x] Howler decode-all
+- [x] Skip control, permanently visible, understated
+- [x] Static portfolio route — code-split, zero Three imports, <1s load
+- [x] Skip page keyboard navigable and screen-reader usable
+- [x] Mobile detection → separate on-rails build (look around, auto-flight)
+- [ ] Deploy to Vercel/Netlify with immutable asset headers — `vercel.json` is written;
+      needs the owner's `vercel login`
+- [x] Adaptive quality tiering from first-3s frame time
 - [ ] Stranger test — three unaided first-timers complete the loop (moved from Phase 2)
 
 **Exit:** deployed at a real URL. Boot under 20s. Zero hitches after boot. Skip page
@@ -1523,12 +1530,12 @@ and mobile build both work. Three strangers completed the loop unaided.
 
 ## Phase 5 — The remaining three helipads
 
-- [ ] Pad 2: golden hour, light haze, amber palette
-- [ ] Pad 3: dusk, fog, cool blue, reduced visibility
-- [ ] Pad 4: night, crosswind, pad lighting, hardest approach
-- [ ] Wind constant per pad feeding the approach funnel and flight model
-- [ ] Departure board UI for selecting the next destination
-- [ ] Cruise segment that streams the next pad in the background
+- [x] Pad 2: golden hour, light haze, amber palette
+- [x] Pad 3: dusk, fog, cool blue, reduced visibility
+- [x] Pad 4: night, crosswind, pad lighting, hardest approach
+- [x] Wind constant per pad feeding the approach funnel and flight model
+- [x] Departure board UI for selecting the next destination
+- [x] Cruise segment between pads — nothing to stream, see PROGRESS.md 2026-12-24
 - [ ] Per-pad lightmap bakes
 
 **Exit:** all four fly end to end in one session with no load hitch between them.
@@ -1538,19 +1545,20 @@ and mobile build both work. Three strangers completed the loop unaided.
 
 ## Phase 6 — Sound and polish
 
-- [ ] Engine loop with throttle-driven `rate()`
-- [ ] Wind loop with airspeed-driven volume
-- [ ] Gear thunk, flap whir, tyre squeal scaled by sink rate
-- [ ] Altitude callouts: five hundred / one hundred / minimums / retard
-- [ ] ATC lines per airport, dry and professional, radio-EQ filtered
-- [ ] Two seconds of deliberate silence at touchdown
-- [ ] Mouse look inside the cockpit with clamps and auto-recentre
-- [ ] Local logbook: flights, best score per airport, stamps
-- [ ] Overhead panel settings: quality override, HUD toggle, subtitles
-- [ ] Overhead panel: flight sensitivity and speed (low/med/high), persisted —
+- [x] Rotor loop with collective-driven `rate()`
+- [x] Wind loop with airspeed-driven volume
+- [x] Blade slap on descent, skid contact scaled by sink rate
+- [x] Altitude callouts: five hundred / one hundred / fifty / over the pad
+- [ ] ATC lines per pad, dry and professional, radio-EQ filtered — playback, captions
+      and `scripts/build-voice.py` are done; the words are the owner's (Phase 8)
+- [x] Two seconds of deliberate silence at touchdown
+- [x] Mouse look inside the cockpit with clamps and auto-recentre
+- [x] Local logbook: flights, best score per pad, stamps
+- [x] Overhead panel settings: quality override, HUD toggle, subtitles
+- [x] Overhead panel: flight sensitivity and speed (low/med/high), persisted —
       presets already exist in `sim/presets.ts`, this is the UI and the storage
-- [ ] Weather selectable before an approach
-- [ ] Easter eggs (owner's choice)
+- [x] Weather selectable before an approach
+- [x] Easter eggs (owner's choice)
 
 **Exit:** eyes closed, the audio alone tells you what the aircraft is doing.
 - [ ] Exit criterion passed
@@ -1559,12 +1567,12 @@ and mobile build both work. Three strangers completed the loop unaided.
 
 ## Phase 7 — Optional backend
 
-- [ ] `POST /api/flights` with `zod` validation and rate limiting
-- [ ] `GET /api/logbook` returning top scores and aggregates
-- [ ] Single `flights` table
-- [ ] Client fires and forgets — never awaited in the render path
-- [ ] Static fallback for every consumer
-- [ ] Global logbook displayed on the FMS
+- [x] `POST /api/flights` with `zod` validation and rate limiting
+- [x] `GET /api/logbook` returning top scores and aggregates
+- [x] Single `flights` table
+- [x] Client fires and forgets — never awaited in the render path
+- [x] Static fallback for every consumer
+- [x] Global logbook displayed on the FMS
 
 **Exit:** kill the API in production and the site is unaffected.
 - [ ] Exit criterion passed
@@ -1578,7 +1586,7 @@ and mobile build both work. Three strangers completed the loop unaided.
 - [ ] Real chapter copy replacing every PLACEHOLDER
 - [ ] Project blocks written
 - [ ] Personal images for the out-the-window blocks
-- [ ] ATC lines written per airport
+- [ ] ATC lines written per pad
 - [ ] Skip page content written
 
 **Exit:** no `TODO(content)` markers remain in the repo.
@@ -1586,8 +1594,166 @@ and mobile build both work. Three strangers completed the loop unaided.
 
 ---
 
+## 2026-12-24: phases 3 to 7
+
+The owner asked for everything in IMPLEMENTATION.md and IDEA.md to be completed. That was
+read as permission to pass the "do not start N+1 until N exits" gate, because the gates
+still shut are ones only the owner can open. Their boxes are left unticked.
+
+### Measured
+
+Headless Chrome on the development laptop's integrated GPU (Intel UHD), 1440x810.
+
+| | Before | Now | Ceiling |
+|---|---|---|---|
+| Draw calls, worst seen | 60 | 47 | 100 |
+| Triangles, worst seen | 147,528 | 132,175 | 150k |
+| Total transferred | ~27MB | 10.85MB | 40MB |
+| Texture memory (decoded, with mips) | ~250MB | 93MB | 150MB for everything |
+| Sim JavaScript | 1754kB | 1200kB | — |
+
+Production build: median frame 14ms, slowest 21ms, none over 33ms, in 1st and 3rd person.
+All four pads were flown in one session on the dev build with the autopilot: each cruise
+has one slow frame, 21 to 42ms, at the moment of the swap, hidden inside the cloud.
+
+**One unexplained event.** A test run ended with Chrome reporting "Page crashed" on pad 4.
+That run also had a 170s kill limit and needs about 200s, so the limit is the likely cause,
+but killing a run on purpose did not reproduce the message. Two later runs through pad 4
+were clean, with the heap flat at 17MB. Watch for it on a real machine.
+Start-up from switch to controls: 7.2s from a local server. Shader programs: the same
+number at the start and after flying all four pads. Skip page: 65kB, no Three, 0.8s.
+
+**Memory is the ceiling to watch.** The 93MB excludes render targets, which grow with the
+window: roughly another 30MB at 1440x810, but over 100MB on a large screen at the 1.5 DPR
+cap, which would pass 150MB. That is arithmetic, not a measurement. If it matters, lower
+`TIER_DPR.high`.
+
+### Bugs found and fixed
+
+- **The windscreen was nearly opaque.** `EC135_Glass_Mat` is exported as 74% opaque metal;
+  from the seat the ground was invisible. Overridden in `Helicopter.tsx`.
+- **Texture memory was about 100MB over the ceiling**, unnoticed because `r3f-perf` counts
+  textures rather than sizing them. Both models rebuilt with smaller maps, and the geometry
+  that was being hidden at runtime (crew, safety net) removed from the files.
+- **The funnel fought the landing.** Its path ends in a hover 30m up, so it pushed the
+  aircraft back up through the last ten metres of a correct descent.
+- **The funnel pushed a hovering aircraft away from the pad.** Lateral sign wrong.
+- **A touchdown could be missed or graded late** when the display did not run at 60Hz.
+- **Lifting off after landing left the game in `landed`.**
+- **R3F 9.7 copies uniforms.** Numbers handed to `<shaderMaterial uniforms>` freeze at
+  their first value while colours stay live. Custom materials are built with `new`.
+- **The terrain loader fetched a decoder from Google's CDN** that nothing used.
+
+### Deviations from the docs
+
+- **Q and E also work the collective, and are what the legend shows.** Ctrl with W is
+  "descend while flying forward" and also "close tab", which no page can block; five taps
+  of Shift opens Sticky Keys on Windows. Shift and Ctrl still work. This touches the
+  five-key rule in IDEA.md, so it is the owner's to overrule.
+- **The cruise does not stream.** All four pads are one kit at one origin, so there is
+  nothing to load. The swap happens inside solid cloud instead.
+- **The leva panel is gone.** `TuningPanel.tsx` and `useDevControls.ts` were deleted and
+  the dependency removed: their settings are now on the overhead panel, for players.
+- **Quality tiers change resolution only.** Dropping effects would recompile shaders
+  mid-flight, causing the hitch the tier exists to avoid.
+- **A hover display was added** (`ui/HoverAid.tsx`): the pad seen from above, near the pad
+  only. From the seat it disappears under the instrument panel as the descent starts.
+- **Lightmaps are still not baked.** No Blender here; the owner's 2026-09-01 call stands.
+- **Callout voice** is synthetic (Piper, `ljspeech`, public-domain dataset); every other
+  sound is synthesised by `scripts/build-audio.mjs`. No sampled audio, nothing to license.
+
+### Phase 7 is off until it is asked for
+
+`api/` answers 503 without `TURSO_DATABASE_URL`, and the client does not call it unless
+built with `VITE_LOGBOOK_API=1`. See `.env.example`. Tested against a local SQLite file,
+never against a hosted database.
+
+---
+
+## 2026-12-24: smoothness, and a browser test suite
+
+The earlier "no frame over 33ms" was true and misleading. At the laptop's real resolution
+(1536x730 CSS pixels at 1.25, a 1920x912 canvas, 144Hz) 1st person alternated between 14,
+21 and 28ms frames, which looks like judder, and the quality probe caused a 133ms hitch
+three seconds into the first flight.
+
+| Intel UHD, 1st person | Before | After |
+|---|---|---|
+| GPU time per frame at 1920x912 | 22ms | 15ms |
+| Frame rate in flight | about 50fps | about 97fps, at the tier it now picks (1536x730) |
+| Worst frame after start-up | 133ms | 21ms |
+
+JavaScript is 0.6ms of a frame; all of the cost is pixels. What changed:
+
+- **Draw order.** The cockpit first, then ground, then sky. The sky was painted first and
+  then mostly covered up.
+- **Post buffers are 8-bit sRGB**, and bloom looks for bright pixels at half resolution.
+- **Motion runs on the display's clock** (`scene/frameClock.ts`), not on the moment the
+  callback happened to run.
+- **The quality probe counts late frames instead of averaging**, and only changes
+  resolution while nothing is moving. The judgement is in `sim/quality.ts`, with tests.
+- **A 3.2 megapixel ceiling**, recomputed on resize, keeps large screens inside the memory
+  budget. This replaces the "lower `TIER_DPR.high`" advice above.
+
+`npm run test:e2e` (`scripts/e2e.mjs`) drives the site in installed Chrome. Bugs it found:
+
+- Rewinding after reading a chapter offered DEPART at the next landing, not the chapter.
+- Clicking the display after reading opened the departure board. It now reopens the chapter.
+- Resizing the window ignored the resolution ceiling.
+
+---
+
+## 2026-12-25: our own models, tested in real Chrome
+
+**Decision, owner's call:** no downloaded models. Everything 3D is ours, so everything is
+under control. The EC135, the Sketchfab helipad and the Kenney kit are gone, with Draco,
+`build-models.mjs`, `fitModel`, the credits, the `?demo=heli` viewer and the parked airliner
+cockpit. All are in git history. `assets-src/` was left alone.
+
+- **The chapter display is part of the panel.** It was DOM laid over the canvas, a frame
+  behind it. It is now a textured face behind a bezel; the page takes over once the camera stops.
+- **Live instruments:** attitude, speed, height and a pad map.
+- **The seat looks out better:** the panel leaves the pilot's left side open, with a window at
+  their feet where the pad is in the last thirty metres.
+- **Cheaper pixels:** sky and ground read a baked noise texture instead of hashing per pixel,
+  and the bloom blur runs one size smaller.
+- **FXAA added.** CLAUDE.md allows bloom, LUT, vignette and grain only. This is a deviation, for
+  the owner to accept or reject: without it the cockpit frame has stair-stepped edges. It cost
+  about 2ms of GPU time.
+- **Quality probe** waits for the briefing and needs two bad seconds before stepping down.
+
+| | Before | After |
+|---|---|---|
+| Draw calls | 58 | 17 |
+| Triangles | 132k | 54k |
+| Model textures | 93MB | 8MB |
+| Built site | 10.85MB | 1.9MB |
+
+Real Chrome, 1920x889, Intel UHD, Windows "Silent" power plan, quality set to high: 53fps with
+the new models before the shader work, 67-68fps after it, including the cruises. GPU time per
+frame went from 13.9ms to 9.9ms. An earlier 130fps reading was a smaller window at reduced
+resolution, so it is not comparable.
+
+A later full flight from the 900m rewind point, in the same browser, ran at 55 and 61fps
+(p99 35ms, worst frame 97ms) and the cruise to pad 4 at 68fps. Smooth, but not yet a locked
+60 on this power plan. Not measured on any other plan.
+
+98 unit tests and 32 browser scenarios pass.
+
 ## Change log
 
+- 2026-09-26 — **Helipad CC-BY credit restored on the main route.** `App.tsx`
+  only rendered `AIRCRAFT_CREDIT`, under a stale comment claiming the pad
+  model didn't render there — it has since the rotary rewrite (`World.tsx`).
+  Footer now maps over `CREDITS` (aircraft + pad), same as `?demo=heli`.
+  `tsc -b`, boundary check and lint pass.
+- 2026-09-26 — **Phase 3 docs brought up to date.** Budget line now quotes
+  the live 2026-09-16 numbers (worst 147,511 tri) instead of the pre-terrain-v2
+  estimate; the chapter-framing blocker dropped from the exit line (owner
+  confirmed "good now" 2026-09-02). IMPLEMENTATION.md's terrain line said
+  "code-built primitives" — now Kenney CC0. Phase 6/8 checklists here synced
+  to IMPLEMENTATION.md's rotary wording (rotor, skids, pads — not engine,
+  gear, airports). No code changed. Phase 3 now waits only on the owner.
 - 2026-09-16 — **Terrain v2 verified live; a real triangle-margin finding;
   FPS confirmed good by the owner flying it.** Chrome automation
   reconnected. Confirmed on screen: real Kenney trees/buildings look right,

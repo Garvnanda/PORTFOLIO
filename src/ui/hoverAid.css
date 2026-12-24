@@ -1,0 +1,40 @@
+.hover-aid {
+  position: fixed;
+  left: 22px;
+  bottom: 44px;
+  color: #cfe6df;
+  font: 11px/1 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 70%);
+  pointer-events: none;
+  transition: opacity 400ms ease;
+}
+.hover-aid[data-on='false'] {
+  opacity: 0;
+}
+.hover-aid p {
+  margin: 8px 0 0;
+}
+.hover-aid__rim {
+  fill: rgb(6 10 13 / 62%);
+  stroke: rgb(255 255 255 / 40%);
+}
+.hover-aid__pad {
+  fill: none;
+  stroke: #ff5cf0;
+  stroke-width: 2;
+  transition: transform 100ms linear;
+}
+.hover-aid__pad[data-over='true'] {
+  stroke: #39d98a;
+}
+.hover-aid__self {
+  stroke: #ffffff;
+  stroke-width: 1.5;
+}
+@media (max-width: 700px) {
+  .hover-aid {
+    display: none;
+  }
+}

@@ -10,6 +10,7 @@ import {
 import { idealAltitude } from '../sim/approach';
 import { APPROACH_LENGTH, PAD } from '../sim/pad';
 import { flight } from '../sim/state';
+import { atmosphere } from './atmosphere';
 
 /**
  * Guidance chevrons: a ladder of gates down the glideslope, showing where to be
@@ -34,7 +35,7 @@ const COUNT = GATES * BARS_PER_GATE;
  */
 const NEAREST = 120; // m from the pad
 const BAR_LENGTH = 12; // m
-const BAR_THICKNESS = 1; // m
+const BAR_THICKNESS = 0.4; // m
 const BAR_ANGLE = 0.45; // rad, the V's half-spread
 const BAR_SPREAD = 11; // m between the two bars' centres
 
@@ -45,6 +46,7 @@ const HIDE_BEYOND = 1800; // m
 /** Gates fade in over this distance rather than popping into existence. */
 const FADE_OVER = 120; // m
 
+const OPACITY = 0.55;
 const ON_TRACK = new Color('#39d98a');
 const OFF_TRACK = new Color('#ffb020');
 
@@ -97,12 +99,14 @@ export function Chevrons() {
     const t = Math.min(flight.funnelDev / WARN_AT, 1);
     _color.copy(ON_TRACK).lerp(OFF_TRACK, t);
     m.material.color.copy(_color);
+    m.material.opacity = OPACITY * (1 - atmosphere.haze.value);
   });
 
   return (
     <instancedMesh ref={mesh} args={[undefined, undefined, COUNT]} frustumCulled={false}>
       <boxGeometry args={[BAR_LENGTH, BAR_THICKNESS, BAR_THICKNESS]} />
-      <meshBasicMaterial toneMapped={false} transparent opacity={0.85} />
+      {/* No fog: like the TARGET marker, this is symbology rather than scenery. */}
+      <meshBasicMaterial toneMapped={false} fog={false} transparent opacity={OPACITY} />
     </instancedMesh>
   );
 }
