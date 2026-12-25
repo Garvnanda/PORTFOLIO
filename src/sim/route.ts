@@ -349,12 +349,12 @@ export function stepRoute(f: Flight, dt: number): boolean {
 }
 
 /**
- * What there is to see behind the start screen: the aircraft going round over the middle of
- * the city, for as long as somebody takes to read who this is. A test checks it against every
- * roof on the way.
+ * What there is to see on the start screen: the aircraft going round the name on the first
+ * bridge (`SIGN`, in `scene/city.ts`), low in front of the letters and over the top of them
+ * behind. A test checks it against every roof on the way.
  */
-export const LAP = { x: 0, z: 290, radius: 170, height: 57, speed: 25 } as const; // m, m/s
-let lap = -0.97; // rad round it, so that it begins with the sunset and the towers ahead
+export const LAP = { x: 0, z: -298, radius: 68, low: 12.5, high: 38, speed: 15 } as const; // m, m/s
+let lap = 2.3; // rad round it, so that it begins by coming in from the left, in front
 export function circle(f: Flight, dt: number): void {
   f.prevPos.x = f.pos.x;
   f.prevPos.y = f.pos.y;
@@ -363,11 +363,13 @@ export function circle(f: Flight, dt: number): void {
   f.prevRoll = f.roll;
   f.prevHeading = f.heading;
   lap += (LAP.speed / LAP.radius) * dt;
+  const half = (LAP.high - LAP.low) / 2;
   f.pos.x = LAP.x + LAP.radius * Math.sin(lap);
-  f.pos.y = LAP.height;
+  f.pos.y = LAP.low + half + half * Math.cos(lap);
   f.pos.z = LAP.z + LAP.radius * Math.cos(lap);
   f.heading = lap + Math.PI / 2;
-  f.pitch = -0.07;
+  f.vs = -half * Math.sin(lap) * (LAP.speed / LAP.radius);
+  f.pitch = -0.05 + f.vs * 0.015;
   f.roll = -Math.atan((LAP.speed * LAP.speed) / (LAP.radius * 9.81));
   f.speed = LAP.speed;
   f.onGround = false;

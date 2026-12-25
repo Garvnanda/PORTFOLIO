@@ -112,8 +112,8 @@ useFrame(delta)
 `landed` has a flag, `onPad`: down anywhere else, the only offer is to be flown to a pad. Who does the
 `flying` is chosen on the start screen and is `auto` in `store/useCockpit.ts`: it stays as it is from one
 flight to the next, AUTO DRIVE and MANUAL at the bottom right change it, and touching the controls takes
-them. Either way the phases, the prompt and the places are the same. In `boot` the aircraft goes round a
-lap over the city (`circle` in `sim/route.ts`). The simulation holds still in `page`, but the place beside
+them. Either way the phases, the prompt and the places are the same. In `boot` the aircraft goes round the
+name on the first bridge (`circle` in `sim/route.ts`). The simulation holds still in `page`, but the place beside
 it goes on being drawn, unless the page covers the whole screen (`scene/Effects.tsx`). After a landing by
 the autopilot `CameraRig` opens the page of that place. The plain page is a route of its own, reachable from every phase.
 
@@ -153,6 +153,7 @@ The aircraft is a real model; the world it flies over is generated from code at 
 | `scene/Helipad.tsx` | The four decks, their markings, and the compound of whichever is nearest |
 | `scene/terminalPlan.ts` | The terminal: what its board says, and what the building is made of. Tested |
 | `scene/Terminal.tsx` | Its flaps, its glass and its stone, and clicking a row |
+| `scene/NameSign.tsx` | The owner's name in lit letters on the first bridge, and in the river under it |
 | `scene/PlaceNames.tsx`, `ui/Places.tsx` | The four names over the roofs |
 | `scene/themes.ts`, `atmosphere.ts`, `Rain.tsx` | The sky: three times of day by three kinds of weather |
 

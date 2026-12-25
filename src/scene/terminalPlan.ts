@@ -99,7 +99,7 @@ const PAVING = '#77746d';
 const BRONZE = '#231f1c';
 const METAL = '#7b8287';
 const TIMBER = '#7d5433';
-const FONT = new Font(helvetiker);
+export const FONT = new Font(helvetiker);
 const LETTERS = 1.95; // m, the capitals
 const GLOWING = lit('#fff6ec', 0.74);
 /** Lit in front, and a metal can behind. */

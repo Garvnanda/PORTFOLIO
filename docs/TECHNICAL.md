@@ -255,6 +255,12 @@ pad, from outside, from the seat, and the landing from beside the pad it is land
 by hand it goes back to the seat, in front of the board; after one by the autopilot it stands behind the
 aircraft with the terminal beyond it. With reduced motion there are no cuts.
 
+**The name on the bridge** (`scene/NameSign.tsx`) is the start screen's one piece of art, and three draw calls.
+The lit fronts, the tin and steel that hold them, and a sheet lying on the river in front, which looks the
+letters up in a picture of them along the line of sight mirrored in the same ripples as the river's own
+(`RIPPLE` in `scene/glsl.ts`). There is no second render of the scene, and the river everywhere else pays nothing.
+The camera sets its field of view by the width of the letters, so they fill the same part of any window.
+
 **Words over the picture.** The start screen and the pages cover part of the window. The camera does not turn
 away to make room, which would lean every tower: the lens is shifted, by writing the two off-centre terms
 of the projection matrix each frame. Anything that projects or picks goes through that matrix, so clicks

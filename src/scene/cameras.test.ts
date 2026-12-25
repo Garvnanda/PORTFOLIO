@@ -42,15 +42,15 @@ test('a flight is shown from the ground, from behind, from the seat and from bes
   }
 });
 
-test('the lap behind the start screen is clear of every roof, the camera beside it too, and joins up', () => {
+test('the lap round the name is clear of the letters and of every roof, and joins up', () => {
   const times = (2 * Math.PI * LAP.radius) / LAP.speed;
   let start = { x: 0, z: 0 };
   for (let t = 0; t < times; t += 0.1) {
     circle(flight, 0.1);
     if (t === 0) start = { ...flight.pos };
-    // The camera is inside or outside of it by as much as 23 m, and a little higher.
-    for (const [dx, dz] of [[0, 0], [23, 0], [-23, 0], [0, 23], [0, -23], [16, 16], [-16, -16], [16, -16], [-16, 16]]) {
-      expect(roofAt(flight.pos.x + dx, flight.pos.z + dz)).toBeLessThan(flight.pos.y - 12);
+    // Its blades reach 5 m, and it is to look as if somebody were flying it.
+    for (const [dx, dz] of [[0, 0], [8, 0], [-8, 0], [0, 8], [0, -8], [6, 6], [-6, -6], [6, -6], [-6, 6]]) {
+      expect(roofAt(flight.pos.x + dx, flight.pos.z + dz)).toBeLessThan(flight.pos.y - 5);
     }
     expect(Math.hypot(flight.pos.x - flight.prevPos.x, flight.pos.z - flight.prevPos.z)).toBeLessThan(LAP.speed * 0.11 + (t === 0 ? 1e9 : 0));
   }

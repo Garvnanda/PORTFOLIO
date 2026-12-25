@@ -110,7 +110,8 @@ What to reject:
 | Arcade flight, invisible help | Full control, cannot crash: it brakes before a wall, climbs over a roof, and is drawn to the middle of a deck it is nearly over. Landing quality is the variable, not landing success. |
 | Landing is graded, never failed | A visitor who rage-quits leaves with a negative impression of the owner. |
 | One typeface, one yellow | Added 2026-12-25. Black, white and wayfinding yellow, in the plain sans every computer has: what airport signs are made of, on the boards, the buttons and the pages alike. Yellow is for what to do next. |
-| Titles are split-flap boards | Added 2026-12-25. The owner's name, the title of every page and the name of every project turn over letter by letter, like the boards on the terminals. It is the one flourish. Nothing else on a page moves. |
+| The name is a thing in the city | Added 2026-12-26, after the owner called the start screen "AI slop". It was a name, a tagline, a paragraph and two buttons over a darkened picture, which is what every generated page has. Now the name is lit letters twelve metres high on a bridge, with their light in the river and a helicopter going round them, and what has to be HTML is one strip of signs under the picture. Nothing lies over the city. |
+| Titles are split-flap boards | Added 2026-12-25. The title of every page and the name of every project turn over letter by letter, like the boards on the terminals. It is the one flourish. Nothing else on a page moves. |
 | A page stands beside its place | Added 2026-12-25, in place of pages on the cockpit's main display. Two thirds of the window were bezel. |
 | Five keys, one context action | W/S cyclic, A/D turn, E/Q (or Shift/Ctrl) collective, Space contextual, R a practice landing. Nothing else. |
 | Dry, professional ATC voice | Real radio phraseology. Restraint reads as authentic; jokes would cheapen it. |

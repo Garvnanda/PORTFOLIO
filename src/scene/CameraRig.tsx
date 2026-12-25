@@ -44,7 +44,7 @@ const SHORT_FINAL = 160; // m
  * camera looks at is moved over to the part that is left. The lens is shifted and not turned,
  * which would lean every tower. In halves of the window, to the right and up.
  */
-const BESIDE_NAME = { across: 0.36, up: 0.05, tallUp: 0.6 } as const;
+const OVER_SIGNS = { wide: 0.12, tall: 0.42 } as const;
 const ASIDE_K = 5.5; // 1/s
 let across = 0;
 let up = 0;
@@ -340,8 +340,8 @@ export function CameraRig({ children }: { children?: ReactNode }) {
     camera.quaternion.copy(seat.quaternion);
     camera.fov = seat.fov;
     camera.updateProjectionMatrix();
-    const beside = phase === 'page' && camera.aspect > 1 ? -SHEET : phase === 'boot' && camera.aspect > 1 ? BESIDE_NAME.across : 0;
-    const over = phase !== 'boot' ? 0 : camera.aspect > 1 ? BESIDE_NAME.up : BESIDE_NAME.tallUp;
+    const beside = phase === 'page' && camera.aspect > 1 ? -SHEET : 0;
+    const over = phase !== 'boot' ? 0 : camera.aspect > 1 ? OVER_SIGNS.wide : OVER_SIGNS.tall;
     const still = reducedMotion() || phase === 'boot';
     across = still ? beside : damp(across, beside, ASIDE_K, delta);
     up = still ? over : damp(up, over, ASIDE_K, delta);

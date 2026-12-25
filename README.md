@@ -25,8 +25,9 @@ Click a row of the board outside, a screen, a key, a lamp or a name in the bar t
 there. Space does whatever the prompt says, Escape goes back, the arrow keys turn pages.
 
 A loader comes first, for two or three seconds, and does all of the heavy work.
-The first screen asks FLY or PORTFOLIO, and PORTFOLIO is the plain page. After FLY, the second asks who flies,
-FLY YOURSELF or AUTOMATED, and under which sky. AUTO DRIVE and MANUAL at the bottom right change it at
+Then the city, with the owner's name in lit letters across a bridge, and a strip of signs under it. The first
+asks Fly or Portfolio, and Portfolio is the plain page. After Fly, the second asks who flies, Fly yourself or
+Automated, and under which sky. AUTO DRIVE and MANUAL at the bottom right change it at
 any time. On AUTO DRIVE the yellow button at the foot of each page flies to the next, and the page there
 opens by itself.
 

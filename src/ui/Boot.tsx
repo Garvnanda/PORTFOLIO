@@ -6,16 +6,17 @@ import { RAILS } from '../device';
 import { ENTRIES, written } from '../store/library';
 import { useCockpit } from '../store/useCockpit';
 import { BOOT_STAGES, useGame } from '../store/useGame';
-import { Flaps } from './Flaps';
 import { holdBehind, liftLoader, setLoaded } from './loader';
 import { SkyChoices } from './ViewSwitcher';
 import './boot.css';
 
 /**
- * Who this is, over the city, with the aircraft going round above it.
+ * Whose site it is stands in the city, in lit letters across a bridge (`scene/NameSign.tsx`),
+ * and is only said here for whoever cannot see it. Under the picture is a strip of signs, like
+ * the ones over the way out of an airport: what this is on the left, and where to go on the right.
  *
- * Two questions, a screen each. First whether to fly at all, or go straight to all of it on one
- * page. Then who flies, and under which sky, which changes behind the words as it is picked.
+ * Two questions, a strip each. First whether to fly at all, or go straight to all of it on one
+ * page. Then who flies, and under which sky, which changes behind the strip as it is picked.
  * Whoever is flown starts with the first page open: they came to read. A phone has nothing to
  * fly with, and is not asked who does.
  *
@@ -24,9 +25,16 @@ import './boot.css';
  * `scene/WarmUp.tsx`. From there on nothing has to be waited for.
  */
 const WAYS = [
-  { auto: false, name: 'FLY YOURSELF', what: 'It shows you how' },
-  { auto: true, name: 'AUTOMATED', what: 'It flies, you read' },
+  { auto: false, name: 'Fly yourself', what: 'It shows you how' },
+  { auto: true, name: 'Automated', what: 'It flies, you read' },
 ] as const;
+
+/** As on any sign: ahead and up, or this way. */
+const Arrow = ({ up = false }: { up?: boolean }) => (
+  <svg viewBox="0 0 24 24" aria-hidden="true" style={up ? { rotate: '-45deg' } : undefined}>
+    <path d="M2 12H21M12.5 3.5L21 12L12.5 20.5" />
+  </svg>
+);
 
 export function Boot() {
   const phase = useGame((s) => s.phase);
@@ -75,44 +83,36 @@ export function Boot() {
         if (ready && phase !== 'boot' && e.target === e.currentTarget && e.propertyName === 'opacity') setGone(true);
       }}
     >
+      <h1>{name}</h1>
       {flying ? (
-        <div className="boot__who" onKeyDown={(e) => e.key === 'Escape' && setFlying(false)}>
-          <div className="boot__ways" role="group" aria-label="Who flies">
-            {WAYS.filter((w) => w.auto || !RAILS).map((w, i) => (
-              <button
-                key={w.name}
-                ref={i === 0 ? button : undefined}
-                type="button"
-                className="boot__enter"
-                onClick={() => enter(w.auto)}
-              >
-                <strong>{RAILS ? 'START' : w.name}</strong>
-                <span>{w.what}</span>
-              </button>
-            ))}
-          </div>
+        <div className="boot__strip" onKeyDown={(e) => e.key === 'Escape' && setFlying(false)}>
           <div className="boot__sky" role="group" aria-label="Sky">
             <SkyChoices />
           </div>
+          {WAYS.filter((w) => w.auto || !RAILS).map((w, i) => (
+            <button key={w.name} ref={i === 0 ? button : undefined} type="button" className="boot__enter" onClick={() => enter(w.auto)}>
+              <strong>{RAILS ? 'Start' : w.name}</strong>
+              <span>{w.what}</span>
+              <Arrow up />
+            </button>
+          ))}
         </div>
       ) : (
-        <div className="boot__who">
-          <h1 aria-label={name}>
-            {/* Again once it can be seen. */}
-            <Flaps key={String(ready)} text={name} />
-          </h1>
-          <p className="boot__role">{ENTRIES.about[0].note}</p>
-          <p className="boot__summary">{written(PROFILE.summary, 'One or two sentences on what you do go here.')}</p>
-          <div className="boot__ways">
-            <button ref={button} type="button" className="boot__enter" onClick={() => setFlying(true)}>
-              <strong>FLY</strong>
-              <span>See it from a helicopter</span>
-            </button>
-            <a className="boot__enter" href="/portfolio">
-              <strong>PORTFOLIO</strong>
-              <span>Straight to all of it, on one page</span>
-            </a>
+        <div className="boot__strip">
+          <div className="boot__about">
+            <p>{ENTRIES.about[0].note}</p>
+            <p>{written(PROFILE.summary, 'One or two sentences on what you do go here.')}</p>
           </div>
+          <button ref={button} type="button" className="boot__enter" onClick={() => setFlying(true)}>
+            <strong>Fly</strong>
+            <span>See it from a helicopter</span>
+            <Arrow up />
+          </button>
+          <a className="boot__enter" href="/portfolio">
+            <strong>Portfolio</strong>
+            <span>All of it on one page</span>
+            <Arrow />
+          </a>
         </div>
       )}
     </section>

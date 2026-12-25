@@ -1,7 +1,8 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import {
   BufferGeometry, CanvasTexture, DataTexture, LinearMipmapLinearFilter, MeshLambertMaterial, NearestFilter, NoColorSpace, PlaneGeometry, ShaderMaterial,
+  type Group,
 } from 'three';
 import { playSwitch } from '../audio/sound';
 import { reducedMotion } from '../device';
@@ -296,8 +297,11 @@ const READABLE = 130; // m
 let near = -1;
 
 export function Terminals() {
+  const first = useRef<Group>(null);
   useFrame(() => {
     const { phase } = useGame.getState();
+    // From the river its name is a small one behind the big one on the bridge, and reads as part of it.
+    if (first.current) first.current.visible = phase !== 'boot';
     let at = -1;
     for (let i = 0; i < PADS.length; i++) if (distanceTo(PADS[i], flight.pos.x, flight.pos.z) < READABLE) at = i;
     if (phase === 'boot') at = -1;
@@ -331,7 +335,7 @@ export function Terminals() {
     [],
   );
   return PADS.map((p, pad) => (
-    <group key={pad} position={[p.x, p.elevation - DECK, p.z]} rotation={[0, p.heading + Math.PI, 0]}>
+    <group key={pad} ref={pad === 0 ? first : undefined} position={[p.x, p.elevation - DECK, p.z]} rotation={[0, p.heading + Math.PI, 0]}>
       <mesh geometry={BUILDINGS[pad]} material={STONEWORK} />
       <mesh geometry={PANES} material={GLASS} />
       <mesh name={`board ${pad}`} geometry={SCREEN} material={FLAPS[pad]} {...events[pad]} />

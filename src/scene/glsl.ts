@@ -131,6 +131,22 @@ export const CITY_LIGHT = /* glsl */ `
   }
 `;
 
+/** Which way the river faces at a point. The noise is `CITY_LIGHT`'s. */
+export const RIPPLE = /* glsl */ `
+  uniform float swell;
+  vec3 ripple(vec2 p, float depth) {
+    float away = 1.0 - smoothstep(60.0, 900.0, depth);
+    vec2 a = noise2(p * 0.19 + clock * vec2(0.10, 0.22));
+    vec2 b = noise2(p * 0.83 + clock * vec2(-0.5, 0.35));
+    vec2 d = noise2(p * 2.9 + clock * vec2(0.9, -0.7));
+    vec2 e = noise2(p * vec2(5.1, 8.3) + clock * vec2(-0.8, 1.3));
+    vec2 tilt = (a - 0.5) * 0.05 + (b - 0.5) * 0.05 * (0.25 + 0.75 * away) + ((d - 0.5) * 0.09 + (e - 0.5) * 0.07) * (1.0 - smoothstep(30.0, 260.0, depth));
+    tilt *= swell;
+    // Long swell flattens to a mirror with distance, but never quite.
+    return normalize(vec3(tilt.x * 0.5, 1.0, tilt.y));
+  }
+`;
+
 /**
  * Where some point of a car is by now, given where on the car it is. For the cars, for the
  * light they throw on the road and for their lamps, which all have to stay together.

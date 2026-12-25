@@ -28,6 +28,18 @@ export const BRIDGES: readonly number[] = [3 * STREET, 9 * STREET, -3 * STREET];
 /** The two it is hung from, across the river. */
 export const PYLONS = [-36, 36] as const; // m
 
+/**
+ * The name, on the side of the bridge behind the first pad that faces down the river: see
+ * `NameSign.tsx`. Whoever reads it has the whole city behind it.
+ */
+export const SIGN = {
+  z: BRIDGES[2] - 9.6,
+  foot: 10.2, // m, above the streets
+  tall: 12.5, // m, at most
+  half: 52, // m, at most
+  reach: 330, // m of river in front of it, with its light on it
+} as const;
+
 export interface Tower {
   readonly x: number; // m, centre
   readonly z: number;
@@ -206,6 +218,7 @@ function build(): City {
   // What holds the skids up is what is drawn.
   for (const t of towers.concat(halls)) raise(t.x, t.z, t.w, t.d, t.to);
   for (const z of BRIDGES) for (let x = -QUAY; x <= QUAY; x += 2) raise(x, z, 2, STREET_HALF * 2 + 5, bridgeRise(x) + 0.2);
+  raise(0, SIGN.z, SIGN.half * 2 + 4, 5, SIGN.foot + SIGN.tall);
   for (const x of PYLONS) raise(x, BRIDGES[0], 5, 22, 47);
   return { towers, halls, trees, parks, beacons };
 }

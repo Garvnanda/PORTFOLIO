@@ -6,6 +6,7 @@ import { nearestPad, type Pad } from '../sim/pad';
 import { route, turn } from '../sim/route';
 import { groundHeight, roofAt } from '../sim/site';
 import { flight } from '../sim/state';
+import { SIGN } from './city';
 import { switches } from './switches';
 import { HANDS_ON, headBack, SEAT, VIEWS, type CameraId } from './views';
 
@@ -104,10 +105,15 @@ const PLACE_HALF = 0.325;
 /** A page takes this much of the window, as in `ui/page.css`, or all of one that is taller than wide. */
 export const SHEET = 0.62;
 
-/** Alongside, behind the start screen, and never quite still. */
-const ALONGSIDE = { away: 23, up: 2.6, from: 0.95, sway: 0.4, rate: 0.13 } as const; // m, rad, rad/s
-const ALONGSIDE_FOV = 44 * DEG;
-let sway = 0;
+/**
+ * The start screen: on the river, looking up it at the name on the bridge, never quite still.
+ * A little to one side, or letters twelve metres high look like something printed on the glass.
+ */
+const OPENING = { aside: -26, up: 4.8, away: 172, tallAway: 290, drift: 5, rate: 0.11 } as const; // m, rad/s
+const OPENING_AT = { x: -4, y: 16 } as const; // m, the middle of what it looks at
+/** Of the width of the window, for the name. */
+const OPENING_FILLS = { wide: 0.68, tall: 0.88 } as const;
+let adrift = 0; // rad
 
 const WIDEST = 58 * DEG;
 const TIGHTEST = 24 * DEG;
@@ -192,7 +198,7 @@ export function placeCamera(rig: Group | null, alpha: number, id: CameraId, phas
   const cut = id !== was;
   was = id;
   if (id === 'stand') {
-    if (phase === 'boot') return fromAlongside(x, y + 1.7, z, heading, dt);
+    if (phase === 'boot') return fromTheRiver(dt);
     if (phase !== 'flying') return ofPlace(nearestPad(x, z));
     if (stand.pad !== null) return fromStand(x, y + 1.6, z, stand.pad);
   }
@@ -273,11 +279,12 @@ function ofPlace(pad: Pad): number {
   return Math.max(PLACE_FOV, 2 * Math.atan(PLACE_HALF / beside));
 }
 
-function fromAlongside(x: number, y: number, z: number, heading: number, dt: number): number {
-  sway += ALONGSIDE.rate * dt;
-  const from = heading + Math.PI - ALONGSIDE.from + ALONGSIDE.sway * Math.sin(sway);
-  aimFrom(x + Math.sin(from) * ALONGSIDE.away, y + ALONGSIDE.up, z + Math.cos(from) * ALONGSIDE.away, x, y, z);
-  return ALONGSIDE_FOV;
+function fromTheRiver(dt: number): number {
+  adrift += OPENING.rate * dt;
+  const tall = lens.aspect < 1;
+  const away = tall ? OPENING.tallAway : OPENING.away;
+  aimFrom(OPENING.aside + OPENING.drift * Math.sin(adrift), OPENING.up + 0.4 * Math.sin(adrift * 0.7), SIGN.z - away, OPENING_AT.x, OPENING_AT.y, SIGN.z);
+  return 2 * Math.atan(SIGN.half / (tall ? OPENING_FILLS.tall : OPENING_FILLS.wide) / away / lens.aspect);
 }
 
 /** Turned to between the aircraft and the pad, and open as wide as it takes for both. */

@@ -3,6 +3,7 @@ import { Gates } from './Gates';
 import { Ground } from './Ground';
 import { Helipad } from './Helipad';
 import { Lighting } from './Lighting';
+import { NameSign } from './NameSign';
 import { Rain } from './Rain';
 import { Sky } from './Sky';
 import { Streets } from './Streets';
@@ -17,6 +18,7 @@ export function World() {
       <BlobShadow />
       <Helipad />
       <Streets />
+      <NameSign />
       <Gates />
       <Rain />
     </>

@@ -189,7 +189,7 @@ anybody can change, and the board and the cruise are gone.
 - [x] Day, dusk, night; clear, haze, rain; live
 - [x] Who flies, asked at the start; an instructor and rings on the way for whoever flies by hand; pads that
       can be seen from across town; a camera that cuts to whatever shows most (`PROGRESS.md`, 2026-12-25)
-- [x] The live city behind the name on the start screen; pages beside their places; one yellow button that
+- [x] The start screen: the name in lit letters on a bridge in the live city, over a strip of signs; pages beside their places; one yellow button that
       leads through all four
 
 **Exit:** all four fly end to end in one session with no load hitch between them.

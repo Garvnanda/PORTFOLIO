@@ -98,7 +98,7 @@ export const useGame = create<GameState>((set, get) => ({
   stopRead: false,
   section: 'about',
   item: 0,
-  // Alongside, behind the start screen.
+  // From outside, which is how the start screen shows the aircraft.
   view: 'stand',
   chosen: 'first',
   caught: 0,

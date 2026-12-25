@@ -72,7 +72,7 @@ function pilot(page) {
     /** Both start screens, for whoever is flown. */
     async enter() {
       await page.locator('.boot__enter').first().click();
-      await page.locator('.boot__enter', { hasText: /AUTOMATED|START/ }).click();
+      await page.locator('.boot__enter', { hasText: /automated|start/i }).click();
     },
     /** The other way in, which starts on the first page, and then that closed: on the pad, seen from beside it. */
     async driven() {
@@ -81,6 +81,19 @@ function pilot(page) {
       await page.keyboard.press('Escape');
       await self.phase('landed');
       await page.waitForFunction(() => !document.querySelector('.boot'), null, { timeout: 5000 });
+    },
+    /** The letters on the bridge, all of them in the window and over the strip of signs. */
+    async nameSeen() {
+      const box = await page.evaluate(() => {
+        const mesh = window.__scene.getObjectByName('name');
+        mesh.geometry.computeBoundingBox();
+        const { min, max } = mesh.geometry.boundingBox;
+        const ends = [min, max].map((v) => mesh.localToWorld(v.clone()).project(window.__camera));
+        const down = ends.map((v) => ((1 - v.y) / 2) * window.innerHeight);
+        return { left: ends[0].x, right: ends[1].x, top: Math.min(...down), foot: Math.max(...down), strip: document.querySelector('.boot__strip').getBoundingClientRect().top };
+      });
+      ok(box.left > -1 && box.right < 1 && box.right - box.left > 1, `the name is from ${box.left} to ${box.right} of the window`);
+      ok(box.top > 0 && box.foot < box.strip, `the name is ${box.top} to ${box.foot} px down, and the signs start at ${box.strip}`);
     },
     /** One of the choices under SKY or CAMERA. */
     async pick(menu, name) {
@@ -169,7 +182,7 @@ function pilot(page) {
 
 // --- Start-up -------------------------------------------------------------
 test('start: says whose site it is over the live city, then asks who flies and under which sky, and the keyboard is enough', async (p) => {
-  ok(await p.page.locator('.boot h1').isVisible(), 'no name on the start screen');
+  ok((await p.page.locator('.boot h1').textContent()) === (await p.page.title()).split(/[·|,–-]/)[0].trim(), 'no name for whoever cannot see the one on the bridge');
   await p.page.waitForSelector('.boot[data-ready=true]');
   ok(!(await p.page.locator('.skip-link').isVisible()), 'two links to the same page');
   await p.key('KeyR');
@@ -179,23 +192,18 @@ test('start: says whose site it is over the live city, then asks who flies and u
   const a = await p.flight();
   await p.wait(1000);
   const b = await p.flight();
-  ok(a.pos.y === b.pos.y && a.pos.y > 50, `it is not on its lap, at ${b.pos.y} m`);
+  ok(a.pos.y > 12 && b.pos.y > 12, `it is not on its lap, at ${b.pos.y} m`);
   ok(Math.hypot(b.pos.x - a.pos.x, b.pos.z - a.pos.z) > 10, 'nothing moves behind the name');
-  const at = await p.page.evaluate(() => {
-    const f = window.__flight.pos;
-    const v = window.__camera.position.clone().set(f.x, f.y + 1.7, f.z).project(window.__camera);
-    return v.x;
-  });
-  ok(at > 0.2 && at < 0.6, `the aircraft is at ${at.toFixed(2)}, and the name is on the left`);
+  await p.nameSeen();
   const ways = await p.page.locator('.boot__enter strong').allTextContents();
-  ok(ways.join() === 'FLY,PORTFOLIO', `the first two choices are ${ways}`);
+  ok(ways.join() === 'Fly,Portfolio', `the first two choices are ${ways}`);
   ok(await p.page.evaluate(() => document.activeElement === document.querySelector('.boot__enter')), 'the first way does not have the focus');
   await p.page.keyboard.press('Enter');
   await p.page.waitForSelector('.boot__sky');
-  ok((await p.page.locator('.boot__enter strong').allTextContents()).join() === 'FLY YOURSELF,AUTOMATED', 'does not ask who flies');
-  ok(!(await p.page.locator('.boot h1').isVisible()), 'more on the second screen than its choices');
+  ok((await p.page.locator('.boot__enter strong').allTextContents()).join() === 'Fly yourself,Automated', 'does not ask who flies');
+  ok(!(await p.page.locator('.boot__about').isVisible()), 'more on the second screen than its choices');
   await p.page.keyboard.press('Escape');
-  await p.page.waitForSelector('.boot h1');
+  await p.page.waitForSelector('.boot__about');
   await p.page.keyboard.press('Enter');
   await p.page.locator('.boot__sky button', { hasText: 'night' }).click();
   await p.page.waitForSelector('.boot__sky button[aria-pressed=true]:text-is("night")');
@@ -1127,6 +1135,7 @@ test('reduced motion: a page opens with the picture already where it belongs, an
 // --- Phone and page -------------------------------------------------------
 const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true };
 test('phone: flies itself, reads, and goes on by touch alone', async (p) => {
+  await p.nameSeen();
   await p.page.locator('.boot__enter').first().tap();
   await p.page.waitForSelector('.boot__sky');
   ok((await p.page.locator('.boot__enter').count()) === 1, 'asks who flies, with nothing to fly with');

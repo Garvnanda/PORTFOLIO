@@ -15,6 +15,28 @@ owner for five things, and on nothing else:
 
 ---
 
+## 2026-12-26: a start screen that is a place
+
+The owner about the start screen: "looks like an AI slop". It had a big name, a coloured tagline, a paragraph, a
+filled button and an outlined one, over a picture darkened on the left. All of that is gone.
+
+- **The name stands in the city.** `scene/NameSign.tsx`: lit letters on a lattice girder along the first bridge,
+  facing down the river, with the sunset and the towers behind them. They come on one after the other as the
+  loader leaves, and their light lies in the water, broken up by the river's own ripples. They stay there while flying.
+- **The camera is on the river**, a little to one side, drifting. The helicopter comes past in front of the
+  letters, goes round and returns over the top of them.
+- **One strip of signs** in black and yellow is all the HTML there is. Two screens and the same choices as before.
+- The river's ripples are finer near the camera, and what is mirrored in them is softer: it had hard-edged patches.
+
+**Numbers.** The sign took the worst view to 151,732 triangles, over the ceiling. Bars of three and four sides
+(lamp posts, cables, struts) no longer have end caps, which nobody can see: worst view 140,884 triangles and 56 draw
+calls. From the first screen into the air it holds 72 fps on the Intel laptop, and the longest frame is 28 ms.
+
+The tests now ask that the whole name is inside the window and above the strip, on a desktop and on a phone,
+and that the helicopter's lap clears the letters.
+
+---
+
 ## 2026-12-26: ready for Vercel
 
 **The meter is off.** The `r3f-perf` overlay is shown in development at `/?perf` only, at the owner's request.
