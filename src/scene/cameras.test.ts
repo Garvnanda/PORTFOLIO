@@ -1,12 +1,12 @@
 import { expect, test, vi } from 'vitest';
 import { PADS } from '../sim/pad';
-import { engage, planRoute, route, stepRoute } from '../sim/route';
+import { circle, engage, LAP, planRoute, route, stepRoute } from '../sim/route';
 import { roofAt } from '../sim/site';
 import { flight, park } from '../sim/state';
 import { CITY } from './city';
 import type { CameraId } from './views';
 
-// The page camera asks the browser about itself as soon as it is loaded.
+// The device asks the browser about itself as soon as it is loaded.
 vi.stubGlobal('window', { location: { search: '' }, matchMedia: () => ({ matches: false }) });
 const { direct, stand, standBy } = await import('./cameras');
 
@@ -42,10 +42,27 @@ test('a flight is shown from the ground, from behind, from the seat and from bes
   }
 });
 
+test('the lap behind the start screen is clear of every roof, the camera beside it too, and joins up', () => {
+  const times = (2 * Math.PI * LAP.radius) / LAP.speed;
+  let start = { x: 0, z: 0 };
+  for (let t = 0; t < times; t += 0.1) {
+    circle(flight, 0.1);
+    if (t === 0) start = { ...flight.pos };
+    // The camera is inside or outside of it by as much as 23 m, and a little higher.
+    for (const [dx, dz] of [[0, 0], [23, 0], [-23, 0], [0, 23], [0, -23], [16, 16], [-16, -16], [16, -16], [-16, 16]]) {
+      expect(roofAt(flight.pos.x + dx, flight.pos.z + dz)).toBeLessThan(flight.pos.y - 12);
+    }
+    expect(Math.hypot(flight.pos.x - flight.prevPos.x, flight.pos.z - flight.prevPos.z)).toBeLessThan(LAP.speed * 0.11 + (t === 0 ? 1e9 : 0));
+  }
+  expect(Math.hypot(flight.pos.x - start.x, flight.pos.z - start.z)).toBeLessThan(5);
+});
+
 test('by hand it stays behind, on the pad it goes back to the seat, and nobody who asked for calm sees a cut', () => {
   expect(direct('first', true, false, true, false, 0.02)).toBe('third');
   expect(direct('third', false, true, true, false, 0.5)).toBe('third');
   expect(direct('third', false, true, true, false, 2)).toBe('first');
+  // Whoever was flown there has the place to look at.
+  expect(direct('stand', false, true, false, false, 2)).toBe('stand');
   // On somebody's roof there is no board to look at.
   expect(direct('third', false, false, true, false, 9)).toBe('third');
   planRoute(flight, PADS[1]);

@@ -1,7 +1,7 @@
-import { clamp, damp } from './flightModel';
-import { distanceTo, type Pad } from './pad';
+import { clamp, damp, lerp } from './flightModel';
+import { DECK, DECK_RADIUS, distanceTo, nearestPad, type Pad } from './pad';
 import { aim, takeAim, turn } from './route';
-import { groundHeight, roofAt, TOWN } from './site';
+import { CELL, groundHeight, isWater, roofAt, TOWN } from './site';
 import type { Flight } from './state';
 
 /**
@@ -13,10 +13,34 @@ import type { Flight } from './state';
  */
 const LOOK = 3; // s ahead
 const CLEAR = 9; // m over a roof, and over the ground after a take-off
-const WALL = 1.3; // s from a wall, when it starts to brake
-const BRAKE_K = 12; // 1/s, against a stick held right forward
+const BRAKING = 14; // m/s^2, what it can count on to stop short of a wall
+const BRAKE_MOST = 24; // m/s^2, against a stick held right forward
+const SAMPLE = 2.5; // m between looks along the way ahead
 const LIFT_K = 4; // 1/s
 const NUDGE = 8; // m/s
+
+/**
+ * Buildings are not to be touched, by any part of it: the rotor is 5.95 m from the mast to the
+ * tips. Nearer and nearer a wall it goes towards it slower and slower, and never gets there; what
+ * speed it has along the wall it keeps.
+ */
+const BODY = 8; // m
+const REACH = 24; // m, from where a wall begins to matter
+const BLEND = 1.2; // m further off than the nearest, and it hardly counts for which way is out
+const OFF_K = 2.4; // m/s towards a wall for every metre there is left
+const OFF_MOST = 5; // m/s back out, if it is too near already
+/** A roof it has just sunk below is a wall all at once. It is felt as a hand, and harder the nearer. */
+const HAND = { far: 50, near: 260 } as const; // m/s^2
+const OVER = 2; // m. Any less than this above a roof, and the building is a wall
+const HOVER = 2.8; // m over a roof, and no lower
+const DOWN_K = 1.6; // 1/s
+/** The river lies below its banks, and a deck above what it is on: neither edge is to be run into. */
+const OVER_WATER = 2; // m above the streets
+const EDGE_OF_DECK = { from: 14, over: 0.5 } as const; // m outside it, and above it
+/** Lower than this is a kerb or the end of a bridge. */
+const KERB = 1.5; // m
+/** The roof with a deck on it is the one roof to come down to. */
+const OWN_ROOF = 60; // m from the middle of the deck
 /** How hard the edge of town and the top of the sky push back, for every metre past them. */
 const EDGE_K = 0.8; // 1/s
 
@@ -96,7 +120,10 @@ function work(f: Flight, pad: Pad, dt: number): void {
 export function assist(f: Flight, pad: Pad, dt: number): void {
   const distance = distanceTo(pad, f.pos.x, f.pos.z);
   f.distToPad = distance;
-  if (f.onGround) return;
+  if (f.onGround) {
+    keepOff(f, nearestPad(f.pos.x, f.pos.z), dt);
+    return;
+  }
 
   const sin = Math.sin(f.heading);
   const cos = Math.cos(f.heading);
@@ -105,20 +132,25 @@ export function assist(f: Flight, pad: Pad, dt: number): void {
   const vx = sin * speed - cos * f.latSpeed;
   const vz = cos * speed + sin * f.latSpeed;
   let short = 0; // m
-  let wall = false;
-  for (let i = 1; i <= 8; i++) {
-    const t = (LOOK * i) / 8;
-    const roof = roofAt(f.pos.x + vx * t, f.pos.z + vz * t);
-    if (roof === 0) continue;
+  const going = Math.sqrt(vx * vx + vz * vz);
+  const from = nearestPad(f.pos.x, f.pos.z);
+  let room = Infinity; // m to the first wall straight ahead
+  for (let s = SAMPLE; s <= going * LOOK; s += SAMPLE) {
+    const roof = roofAt(f.pos.x + (vx / going) * s, f.pos.z + (vz / going) * s);
+    if (roof < KERB) continue;
     short = Math.max(short, roof + CLEAR - f.pos.y);
-    if (t <= WALL && roof + 3 > f.pos.y) wall = true;
+    if (room === Infinity && roof + over(roof, from, f) > f.pos.y) room = Math.max(s - BODY, 0);
   }
   // Not over the roof it is coming down on: that one it is allowed to land on.
-  if (short > 0 && vx * vx + vz * vz > 9) f.collective = damp(f.collective, 1, LIFT_K * clamp(short / 8, 0, 1), dt);
-  if (wall) {
-    f.speed = damp(f.speed, 0, BRAKE_K, dt);
-    f.latSpeed = damp(f.latSpeed, 0, BRAKE_K, dt);
+  if (short > 0 && going > 3) f.collective = damp(f.collective, 1, LIFT_K * clamp(short / 8, 0, 1), dt);
+  const now = Math.sqrt(f.speed * f.speed + f.latSpeed * f.latSpeed);
+  const most = Math.sqrt(2 * BRAKING * room);
+  if (now > most) {
+    const slower = Math.max(most, now - BRAKE_MOST * dt) / now;
+    f.speed *= slower;
+    f.latSpeed *= slower;
   }
+  keepOff(f, from, dt);
 
   const out = Math.sqrt((f.pos.x - TOWN.x) ** 2 + (f.pos.z - TOWN.z) ** 2);
   if (out > TOWN.radius) {
@@ -128,18 +160,80 @@ export function assist(f: Flight, pad: Pad, dt: number): void {
   }
   if (f.pos.y > TOWN.ceiling) f.pos.y -= (f.pos.y - TOWN.ceiling) * EDGE_K * dt;
 
-  const over = f.pos.y - pad.elevation;
+  const height = f.pos.y - pad.elevation;
   // Or it is behind them and they are turning back to it, which at full speed is a circle round
   // it that never gets there.
   const ahead = (sin * (pad.x - f.pos.x) + cos * (pad.z - f.pos.z)) / Math.max(distance, 1);
-  if (distance < NEARING && over < LOW * 1.7 && f.speed > 0 && (ahead > 0.5 || (f.inRoll !== 0 && distance < BACK))) {
+  if (distance < NEARING && height < LOW * 1.7 && f.speed > 0 && (ahead > 0.5 || (f.inRoll !== 0 && distance < BACK))) {
     f.speed += clamp(SLOWEST + distance * SLOWING - f.speed, -EASE_OFF * dt, 0);
   }
-  if (distance < NEAR && distance > 0.2 && over < LOW && vx * vx + vz * vz < STILL * STILL) {
+  if (distance < NEAR && distance > 0.2 && height < LOW && vx * vx + vz * vz < STILL * STILL) {
     const pull = (Math.min(distance * PULL, PULL_MOST) / distance) * dt;
     f.pos.x += (pad.x - f.pos.x) * pull;
     f.pos.z += (pad.z - f.pos.z) * pull;
   }
+}
+
+/** m there has to be between the skids and a roof, for that roof not to be a wall. */
+function over(roof: number, pad: Pad, f: Flight): number {
+  return roof <= pad.elevation && pad.elevation > DECK && distanceTo(pad, f.pos.x, f.pos.z) < OWN_ROOF ? -0.5 : OVER;
+}
+
+/** Holds it off what stands round it, and above what is under it. */
+function keepOff(f: Flight, pad: Pad, dt: number): void {
+  const { x, y, z } = f.pos;
+  const c = Math.floor(x / CELL);
+  const r = Math.floor(z / CELL);
+  const cells = REACH / CELL;
+  let nearest = REACH;
+  let nx = 0;
+  let nz = 0;
+  let floor = isWater(x, z) ? OVER_WATER : -Infinity;
+  const off = distanceTo(pad, x, z) - DECK_RADIUS;
+  if (off > 0 && off < EDGE_OF_DECK.from && Math.abs(f.speed) > 2 && pad.elevation - groundHeight(x, z) < DECK * 2) floor = Math.max(floor, pad.elevation + EDGE_OF_DECK.over);
+  for (let i = -cells; i <= cells; i++) {
+    for (let j = -cells; j <= cells; j++) {
+      const cx = (c + i + 0.5) * CELL;
+      const cz = (r + j + 0.5) * CELL;
+      const roof = roofAt(cx, cz);
+      if (roof < KERB) continue;
+      const ax = x - clamp(x, cx - CELL / 2, cx + CELL / 2);
+      const az = z - clamp(z, cz - CELL / 2, cz + CELL / 2);
+      const away = Math.sqrt(ax * ax + az * az);
+      if (away >= REACH) continue;
+      const margin = over(roof, pad, f);
+      if (roof + margin > y) {
+        // The nearest of it counts for nearly all: a sum, so that the way out turns and never jumps.
+        const near = Math.exp(-away / BLEND);
+        const middle = Math.max(Math.sqrt((x - cx) ** 2 + (z - cz) ** 2), 0.01);
+        nx += ((x - cx) / middle) * near;
+        nz += ((z - cz) / middle) * near;
+        nearest = Math.min(nearest, away);
+      } else if (margin > 0 && away < BODY) floor = Math.max(floor, roof + HOVER);
+    }
+  }
+
+  const sink = Math.min((floor - y) * DOWN_K, OFF_MOST);
+  if (f.vs < sink && !f.onGround) {
+    f.pos.y += (sink - f.vs) * dt;
+    f.vs = sink;
+  }
+
+  const n = Math.sqrt(nx * nx + nz * nz);
+  if (n === 0) return;
+  nx /= n;
+  nz /= n;
+  const sin = Math.sin(f.heading);
+  const cos = Math.cos(f.heading);
+  const out = (sin * f.speed - cos * f.latSpeed) * nx + (cos * f.speed + sin * f.latSpeed) * nz;
+  const more = Math.max((BODY - nearest) * OFF_K, -REACH * OFF_K);
+  const close = clamp((REACH - nearest) / (REACH - BODY), 0, 1) ** 2;
+  const push = Math.min(Math.min(more, OFF_MOST) - out, lerp(HAND.far, HAND.near, close) * dt);
+  if (push <= 0) return;
+  f.pos.x += nx * push * dt;
+  f.pos.z += nz * push * dt;
+  f.speed += (sin * nx + cos * nz) * push;
+  f.latSpeed += (sin * nz - cos * nx) * push;
 }
 
 /** A step up of more than this is a wall, and not something to be standing on. */

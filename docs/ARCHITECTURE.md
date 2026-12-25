@@ -102,19 +102,20 @@ useFrame(delta)
 ## Phase state machine
 
 ```
- boot ──ENTER──► landed ──FLY TO──► flying ──touchdown──► landed
+ boot ──MANUAL──► landed ──FLY TO──► flying ──touchdown──► landed
                    │                   │
                    └────────┬──────────┘
                             ▼
-                          page ──close──► landed, at the place where that page is kept
+     AUTO DRIVE ────────► page ──close──► landed, at the place where that page is kept
 ```
 
 `landed` has a flag, `onPad`: down anywhere else, the only offer is to be flown to a pad. Who does the
 `flying` is chosen on the start screen and is `auto` in `store/useCockpit.ts`: it stays as it is from one
 flight to the next, AUTO DRIVE and MANUAL at the bottom right change it, and touching the controls takes
-them. Either way the phases, the prompt and the places are the same. The
-simulation holds still in `page`, and once the camera has stopped nothing is drawn behind it
-(`scene/Effects.tsx`). The plain page is a route of its own, reachable from every phase.
+them. Either way the phases, the prompt and the places are the same. In `boot` the aircraft goes round a
+lap over the city (`circle` in `sim/route.ts`). The simulation holds still in `page`, but the place beside
+it goes on being drawn, unless the page covers the whole screen (`scene/Effects.tsx`). After a landing by
+the autopilot `CameraRig` opens the page of that place. The plain page is a route of its own, reachable from every phase.
 
 ## Module boundaries
 
@@ -131,7 +132,7 @@ simulation holds still in `page`, and once the camera has stopped nothing is dra
 `content/portfolio.ts` is the only file with facts about the owner. `store/library.ts` flattens it
 into numbered entries, which is what a key, a knob, a screen, the computer's search and a page all
 point at. What is still `PLACEHOLDER` gets a stand-in there ("PROJECT 2"), so nothing downstream
-has to know. `ui/parts.tsx` lays a section out once, for the page in the cockpit and the plain page.
+has to know. `ui/parts.tsx` lays a section out once, for the pages beside the city and the plain page.
 
 ## Where the 3D comes from
 
@@ -140,11 +141,11 @@ The aircraft is a real model; the world it flies over is generated from code at 
 
 | File | Makes |
 |---|---|
-| `public/models/` | The EC135, made from the CC BY source by `scripts/build-aircraft.mjs` and `build-livery.py`. Credited on the page (`content/credits.ts`) |
+| `public/models/` | The EC135, made from the CC BY source by `scripts/build-aircraft.mjs` and `build-livery.py`. Credited in the settings (`content/credits.ts`) |
 | `scene/aircraft.ts`, `aircraft.json` | Its materials, and the numbered list of its controls and screens |
 | `scene/Cockpit.tsx` | Finding, working and moving the controls; their lettering |
 | `scene/Levers.tsx` | The stick, collective and pedals: they follow the flight, and can be dragged |
-| `scene/PageCamera.tsx` | The move to the main display and back |
+| `scene/cameras.ts`, `CameraRig.tsx` | Every shot, which of them is on, and the frame loop |
 | `scene/Displays.tsx`, `instruments.ts` | What the screens and round gauges show |
 | `sim/site.ts` | The shape of the town: banks, islands, ground height, and how high the roofs are |
 | `scene/city.ts` | Where every building, street, tree, lamp and car goes. Plain numbers, tested |
@@ -199,7 +200,8 @@ position rounded to 0.1°), and the clock alone if either is refused.
 
 ## Loading strategy
 
-Boot loads everything: the aircraft, the city, all audio, all shaders. There is no second load. The
+Boot loads everything: the aircraft, the city, all audio, all shaders. Behind the loader it also goes
+through all of it once, so that no first time is left for the visitor. There is no second load. The
 aircraft is one model serving every view, so switching camera never loads anything.
 
 ## Optional backend (Phase 7 only)

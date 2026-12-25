@@ -9,7 +9,7 @@
   overflow-y: auto;
   background: rgb(10 14 17 / 94%);
   color: #cfe6df;
-  font: 13px/1.4 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font: 13px/1.4 var(--sign);
   letter-spacing: 0.06em;
 }
 .panel--board {

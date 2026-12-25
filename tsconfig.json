@@ -1,5 +1,7 @@
 {
   "files": [],
+  // Vercel compiles api/ by this file and not by the one that is meant for it.
+  "compilerOptions": { "types": ["node"] },
   "references": [
     { "path": "./tsconfig.app.json" },
     { "path": "./tsconfig.node.json" }

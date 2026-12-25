@@ -1,6 +1,6 @@
 import { EDUCATION, EXPERIENCE, PROFILE, PROJECTS, SECTIONS, type SectionId } from '../content/portfolio';
 import { ENTRIES, written } from '../store/library';
-import { ContactList, ProjectBody, SkillGroups, Timeline, TITLE, Words } from './parts';
+import { Awards, ContactList, ProjectBody, SkillGroups, Timeline, TITLE, Words } from './parts';
 import './skip.css';
 
 /**
@@ -20,7 +20,7 @@ export default function SkipPage() {
           <p>{ENTRIES.about[0].note}</p>
           {PROFILE.cv && (
             <p>
-              <a href={PROFILE.cv}>CV</a>
+              <a href={PROFILE.cv}>CV (PDF)</a>
             </p>
           )}
         </div>
@@ -41,11 +41,14 @@ export default function SkipPage() {
         <Leg id="about">
           <p className="lead">{written(PROFILE.summary, 'One or two sentences on what you do go here.')}</p>
           <Words of={PROFILE.about} />
+          <h3 className="also">Hackathons</h3>
+          <Awards />
         </Leg>
         <Leg id="projects">
-          {PROJECTS.map((_, i) => (
+          {PROJECTS.map((p, i) => (
             <article key={i} className="project" id={`project-${i + 1}`}>
               <h3>{ENTRIES.projects[i].name}</h3>
+              {p.image && <img src={p.image} alt="" loading="lazy" />}
               <ProjectBody item={i} />
             </article>
           ))}

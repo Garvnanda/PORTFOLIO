@@ -1,31 +1,28 @@
 import { useEffect, useRef, type CSSProperties, type KeyboardEvent } from 'react';
 import { CHOICES } from '../content/cockpit';
-import { EDUCATION, EXPERIENCE, PROFILE, SKILLS, type SectionId } from '../content/portfolio';
+import { EDUCATION, EXPERIENCE, PROFILE, PROJECTS, SKILLS, type SectionId } from '../content/portfolio';
 import { RAILS } from '../device';
 import { PADS } from '../sim/pad';
-import { MAIN_SCREEN } from '../scene/aircraft';
 import { INKS } from '../scene/instruments';
-import { FILL_HEIGHT, FILL_WIDTH } from '../scene/PageCamera';
 import { ENTRIES, sectionAt, written } from '../store/library';
 import { flyTo, useCockpit } from '../store/useCockpit';
 import { useGame } from '../store/useGame';
-import { ContactList, ProjectBody, SkillGroups, Timeline, TITLE, Words } from './parts';
+import { Flaps } from './Flaps';
+import { Awards, ContactList, ProjectBody, SkillGroups, Timeline, TITLE, Words } from './parts';
 import './page.css';
 
-/** The display's own share of the frame: see `readDistance` in PageCamera. */
-const ASPECT = MAIN_SCREEN.w / MAIN_SCREEN.h;
-const TEXT_STEP = 0.18;
+const TEXT_STEP = 0.14;
 
 /**
- * What is kept at one of the four places, as real text: selectable, crisp, and there for a screen reader.
+ * What is kept at one of the four places, beside the place itself: the aircraft on its pad and
+ * the terminal behind it go on living in what is left of the window, and `CameraRig` moves the
+ * picture over to there. On a screen taller than it is wide the page is the whole screen.
  *
- * It appears once the camera has stopped square on to the main display, laid over it to the
- * pixel, and goes the moment the camera leaves. While anything moves, what is on the panel
- * is the panel's own texture, so the page can never trail behind the aircraft. On a screen
- * taller than it is wide it is simply the whole screen.
+ * Until 2026-12-25 this lay on the main display in the cockpit. A display has a bezel, and two
+ * thirds of the window were bezel.
  */
 export function Page() {
-  const open = useGame((s) => s.phase === 'page' && s.reading);
+  const open = useGame((s) => s.phase === 'page');
   return open ? <Reading /> : null;
 }
 
@@ -33,21 +30,24 @@ function Reading() {
   const section = useGame((s) => s.section);
   const item = useGame((s) => s.item);
   const choice = useCockpit((s) => s.choice);
+  const auto = useCockpit((s) => s.auto);
   const pad = useGame((s) => s.pad);
   const { open: go, close } = useGame.getState();
   const body = useRef<HTMLDivElement>(null);
   const before = pad > 0 ? sectionAt(pad - 1) : null;
   const after = pad < PADS.length - 1 ? sectionAt(pad + 1) : null;
+  const title = TITLE[sectionAt(pad).id];
 
-  // Each page starts at its top, and has the keys: the arrows scroll it.
+  // Each page starts at its top, or at the one of its parts that was asked for, and has the
+  // keys: the arrows scroll it.
   useEffect(() => {
     body.current?.focus({ preventScroll: true });
     body.current?.scrollTo(0, 0);
-    body.current?.querySelector('[data-marked="true"]')?.scrollIntoView({ block: 'center' });
+    if (item > 0 || section === 'skills' || section === 'education') body.current?.querySelector('[data-marked="true"]')?.scrollIntoView();
   }, [section, item]);
 
   const onKeyDown = (e: KeyboardEvent) => {
-    const onControl = e.target instanceof Element && e.target.closest('a, button') !== null;
+    const onControl = e.target instanceof Element && e.target.closest('a, button, summary') !== null;
     if (e.key === 'Escape' || (e.key === ' ' && !onControl)) close();
     else if (e.key === 'ArrowLeft' && before) go(before.id);
     else if (e.key === 'ArrowRight' && after) go(after.id);
@@ -58,33 +58,37 @@ function Reading() {
   const style = {
     '--ink': INKS[choice.ink],
     '--text': 1 + TEXT_STEP * CHOICES.textSize.indexOf(choice.textSize as (typeof CHOICES.textSize)[number]),
-    '--wide': `min(${FILL_WIDTH * 100}cqw, ${FILL_HEIGHT * ASPECT * 100}cqh)`,
-    '--aspect': ASPECT,
   } as CSSProperties;
 
   return (
-    <div className="page-stage">
-      <article className="page" style={style} data-panel aria-labelledby="page-title" onKeyDown={onKeyDown}>
+    <article className="page" style={style} data-panel aria-labelledby="page-title" onKeyDown={onKeyDown}>
+      <div className="page__body" ref={body} tabIndex={-1} key={pad}>
         <header className="page__head">
-          <h1 id="page-title">{TITLE[sectionAt(pad).id]}</h1>
+          <h1 id="page-title" aria-label={title}>
+            <Flaps text={title} />
+          </h1>
           <button type="button" onClick={close}>
-            {RAILS ? 'CLOSE' : 'SPACE: BACK TO THE COCKPIT'}
+            CLOSE {!RAILS && <kbd>SPACE</kbd>}
           </button>
         </header>
-        <div className="page__body" ref={body} tabIndex={-1} key={pad}>
-          <Content section={section} item={item} />
-        </div>
-        <footer className="page__foot">
-          {before ? <button type="button" onClick={() => go(before.id)}>PREVIOUS: {before.label}</button> : <span />}
-          {after && (
-            <span>
-              <button type="button" onClick={() => go(after.id)}>NEXT: {after.label}</button>
-              <button type="button" onClick={() => flyTo(pad + 1)}>OR FLY THERE</button>
-            </span>
-          )}
-        </footer>
-      </article>
-    </div>
+        <Content section={section} item={item} />
+      </div>
+      <footer className="page__foot">
+        {before ? <button type="button" onClick={() => go(before.id)}>BACK TO {before.label}</button> : <span />}
+        {after ? (
+          <span>
+            <button type="button" onClick={() => go(after.id)}>OPEN {after.label}</button>
+            <button type="button" className="page__on" onClick={() => flyTo(pad + 1)}>
+              {auto ? 'FLY' : 'FLY YOURSELF'} TO {after.label}
+            </button>
+          </span>
+        ) : (
+          <button type="button" className="page__on" onClick={close}>
+            LOOK ROUND THE CITY
+          </button>
+        )}
+      </footer>
+    </article>
   );
 }
 
@@ -105,29 +109,40 @@ function Content({ section, item }: { section: SectionId; item: number }) {
             <button type="button" onClick={() => go('contact')}>GET IN TOUCH</button>
             {PROFILE.cv && <a href={PROFILE.cv} target="_blank" rel="noreferrer">OPEN THE CV</a>}
           </p>
+          <h2 className="also">Hackathons</h2>
+          <Awards onProject={(i) => go('projects', i)} />
           <h2 className="also">{TITLE.skills}</h2>
           <SkillGroups marked={section === 'skills' ? item : undefined} onProject={(i) => go('projects', i)} />
         </div>
       );
     case 'projects':
       return (
-        <div className="work">
-          <nav aria-label="Projects">
-            <ol>
-              {ENTRIES.projects.map((p, i) => (
-                <li key={i}>
-                  <button type="button" aria-current={i === item} onClick={() => go('projects', i)}>
-                    <span>{i + 1}</span> {p.name}
-                  </button>
-                </li>
-              ))}
-            </ol>
-          </nav>
-          <section key={item}>
-            <h2>{ENTRIES.projects[item].name}</h2>
-            <ProjectBody item={item} onSkill={(skill) => go('skills', Math.max(SKILLS.findIndex((g) => g.skills.includes(skill)), 0))} />
-          </section>
-        </div>
+        <>
+          <ol className="departures" aria-label="Projects">
+            {ENTRIES.projects.map((p, i) => (
+              <li key={i}>
+                <button type="button" aria-current={i === item} onClick={() => go('projects', i)}>
+                  <span>{i + 1}</span>
+                  <strong>{p.name}</strong>
+                  <em>{p.note}</em>
+                  <span>{written(PROJECTS[i].year)}</span>
+                </button>
+              </li>
+            ))}
+          </ol>
+          {PROJECTS.map((p, i) => (
+            <section key={i} className="case" data-marked={i === item} aria-label={ENTRIES.projects[i].name}>
+              <h2 aria-label={ENTRIES.projects[i].name}>
+                <span aria-hidden="true">{i + 1}</span>
+                <span>
+                  <Flaps text={ENTRIES.projects[i].name} />
+                </span>
+              </h2>
+              {p.image && <img src={p.image} alt="" loading="lazy" />}
+              <ProjectBody item={i} onSkill={(skill) => go('skills', Math.max(SKILLS.findIndex((g) => g.skills.includes(skill)), 0))} />
+            </section>
+          ))}
+        </>
       );
     case 'experience':
     case 'education':

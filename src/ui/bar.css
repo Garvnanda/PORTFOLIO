@@ -1,4 +1,7 @@
 /* The site's own bar, along the top of everything but the start screen. */
+:root {
+  --bar: 52px;
+}
 .bar {
   position: fixed;
   inset: 0 0 auto;
@@ -7,11 +10,11 @@
   align-items: center;
   gap: 28px;
   box-sizing: border-box;
-  height: 52px;
+  height: var(--bar);
   padding: 0 18px;
   background: linear-gradient(rgb(6 8 10 / 86%), rgb(6 8 10 / 72%) 72%, transparent);
   color: #f2f0ea;
-  font: 600 13px/1 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font: 600 13px/1 var(--sign);
   letter-spacing: 0.04em;
 }
 .bar > :not(.panel) button,
@@ -80,11 +83,20 @@
   color: #d5d2ca !important;
 }
 
-@media (max-width: 1020px) {
+/* What they do is on the first page; the name has to fit. */
+@media (max-width: 960px) {
+  .bar__who span {
+    display: none;
+  }
+}
+/* Not enough across for all of it: the places go under the name. */
+@media (max-width: 780px) {
+  :root {
+    --bar: 104px;
+  }
   .bar {
     flex-wrap: wrap;
     gap: 0 12px;
-    height: 104px;
     padding: 0;
   }
   .bar__who {

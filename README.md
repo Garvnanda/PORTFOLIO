@@ -24,11 +24,14 @@ On any build, `?rails` forces the phone version and `/portfolio` is the plain pa
 Click a row of the board outside, a screen, a key, a lamp or a name in the bar to read. Click a name over the city to go
 there. Space does whatever the prompt says, Escape goes back, the arrow keys turn pages.
 
-The start screen asks who flies: AUTO DRIVE or MANUAL. The same two words at the bottom right change it at
-any time. BEST VIEW next to the three cameras picks the camera for you.
+A loader comes first, for two or three seconds, and does all of the heavy work.
+The first screen asks FLY or PORTFOLIO, and PORTFOLIO is the plain page. After FLY, the second asks who flies,
+FLY YOURSELF or AUTOMATED, and under which sky. AUTO DRIVE and MANUAL at the bottom right change it at
+any time. On AUTO DRIVE the yellow button at the foot of each page flies to the next, and the page there
+opens by itself.
 
-The sky buttons, bottom right: DAY, DUSK, NIGHT; CLEAR, HAZE, RAIN; or LIVE for the real time and
-weather outside.
+Next to them, CAMERA has the three views, starting in the 1ST PERSON VIEW, and BEST VIEW, which picks for you, and SKY has DAY, DUSK, NIGHT;
+CLEAR, HAZE, RAIN; or LIVE for the real time and weather outside.
 
 To fly by hand: MANUAL, or drag the stick, or R for a practice landing. W go, S brake and back, A/D turn,
 E/Q up and down (Shift/Ctrl also work). The key to press next is lit. Space gives it back to the autopilot,
@@ -41,11 +44,14 @@ and the boards on the terminals, the cockpit, the pages, the search and the plai
 can be any length. Images and a CV go in `public/`. What is still `PLACEHOLDER` shows as a neutral
 stand-in ("PROJECT 1"), never as the word.
 
-`SKY_AT` in the same file is for LIVE. Empty, it asks each visitor for their own rough position. With
-the owner's coordinates in it, everybody sees the sky over the owner's city and nobody is asked.
+The facts in it are from the resume. `AWARDS` go with a project by its name, and show both there and on the
+ABOUT page. `public/resume.pdf` is the CV behind OPEN THE CV: replace that file when the resume changes.
 
-The rest marked `TODO(content)`: the tower's lines in `src/content/radio.ts`, and the title and
-description in `index.html`. Radio lines still reading `PLACEHOLDER` are not shown in production.
+`SKY_AT` in the same file is for LIVE: everybody sees the sky over New Delhi, and nobody is asked where they
+are. Set to `null`, it asks each visitor for their own rough position.
+
+The title and description are in `index.html`. Still marked `TODO(content)`: the tower's lines in
+`src/content/radio.ts`. Radio lines still reading `PLACEHOLDER` are not shown in production.
 
 ## Deploying
 
@@ -62,7 +68,7 @@ or a lever, right-click or Shift-click to go back a step, scroll to lean in. Wha
 ## Models
 
 The aircraft is "EC 135" by GRIP420, CC BY 4.0, changed by `scripts/build-aircraft.mjs` and
-`scripts/build-livery.py`. The credit line on the page is a condition of that licence. The city
+`scripts/build-livery.py`. The credit line at the foot of the settings is a condition of that licence. The city
 is generated in code. See `docs/ARCHITECTURE.md`.
 
 ## The boundary check

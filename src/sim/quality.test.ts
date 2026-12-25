@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { probeFrame, resetProbe, type Probe } from './quality';
+import { mostRefreshes, paceFor, probeFrame, resetProbe, type Probe } from './quality';
 
 const p: Probe = { frames: 0, late: 0, elapsed: 0 };
 
@@ -25,4 +25,17 @@ it.each([
   ['a stopped clock', [0], null],
 ])('%s', (_name, pattern, expected) => {
   expect(verdict(pattern)).toBe(expected);
+});
+
+it('is as quick as the machine can keep up with, and then even', () => {
+  expect(paceFor(0.005, 1 / 144)).toBe(1);
+  expect(paceFor(0.0115, 1 / 144)).toBe(2);
+  expect(paceFor(0.012, 1 / 60)).toBe(1);
+  expect(paceFor(0.012, 1 / 240)).toBe(4);
+});
+
+it('is never slower than an ordinary display: then it has to be fewer pixels', () => {
+  expect(paceFor(0.016, 1 / 144)).toBeNull();
+  expect(paceFor(0.02, 1 / 60)).toBeNull();
+  for (const hz of [30, 60, 75, 90, 120, 144, 165, 240]) expect(hz / mostRefreshes(1 / hz)).toBeGreaterThanOrEqual(Math.min(hz, 57));
 });

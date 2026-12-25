@@ -35,6 +35,11 @@ there is to read there.
 
 It is a portfolio first and a flight second. None of it waits for a landing.
 
+And it has to look like one from the first second (2026-12-25, after "I'm still not impressed"). The best
+thing here is the city at dusk with a helicopter over it, so that is what the name stands in front of.
+What somebody came to read is set like a page, large, with the place it belongs to beside it, and not
+shown on a screen inside a screen.
+
 **The aircraft is a helicopter and the sites are helipads** (owner's call,
 2026-08-15). The premise is unchanged — an approach, a landing, something to read — but
 the way there ends in a hover over a pad rather than a touchdown on a runway.
@@ -104,7 +109,9 @@ What to reject:
 | Every control means something here | Added 2026-12-25. A key shows a project, a skill or a job; a knob turns through them; the rest change the flight, the sky, the picture or the voice that reads aloud. No row of dimmers. |
 | Arcade flight, invisible help | Full control, cannot crash: it brakes before a wall, climbs over a roof, and is drawn to the middle of a deck it is nearly over. Landing quality is the variable, not landing success. |
 | Landing is graded, never failed | A visitor who rage-quits leaves with a negative impression of the owner. |
-| One typeface, one yellow | Added 2026-12-25. Black, white and wayfinding yellow, in Helvetica: what airport signs are made of, on the boards, the buttons and the pages alike. Yellow is for what to do next. |
+| One typeface, one yellow | Added 2026-12-25. Black, white and wayfinding yellow, in the plain sans every computer has: what airport signs are made of, on the boards, the buttons and the pages alike. Yellow is for what to do next. |
+| Titles are split-flap boards | Added 2026-12-25. The owner's name, the title of every page and the name of every project turn over letter by letter, like the boards on the terminals. It is the one flourish. Nothing else on a page moves. |
+| A page stands beside its place | Added 2026-12-25, in place of pages on the cockpit's main display. Two thirds of the window were bezel. |
 | Five keys, one context action | W/S cyclic, A/D turn, E/Q (or Shift/Ctrl) collective, Space contextual, R a practice landing. Nothing else. |
 | Dry, professional ATC voice | Real radio phraseology. Restraint reads as authentic; jokes would cheapen it. |
 | 15–20s loading screen is acceptable | Bought deliberately, to precompile shaders and fully resident assets. Zero jitter afterward is non-negotiable. |

@@ -54,13 +54,12 @@ interface GameState {
   rings: number;
   /** The settings are open, which also holds the aircraft still. */
   overhead: boolean;
-  /** The camera has arrived at the display and the page is up. */
-  reading: boolean;
   ready: Record<BootStage, boolean>;
   /** Measured, not chosen. Used while the quality setting is on auto. */
   autoTier: Tier;
 
-  setPhase: (phase: Phase) => void;
+  /** Through the start screen, and into the seat on the first pad. */
+  enter: () => void;
   setPrompt: (prompt: ContextLabel | null) => void;
   setRadio: (radio: string | null) => void;
   setGrade: (grade: Grade | null) => void;
@@ -99,19 +98,18 @@ export const useGame = create<GameState>((set, get) => ({
   stopRead: false,
   section: 'about',
   item: 0,
-  // The seat is the premise (see IDEA.md); the other two are there to be
-  // discovered, not to be the default.
-  view: 'first',
-  chosen: null,
+  // Alongside, behind the start screen.
+  view: 'stand',
+  chosen: 'first',
   caught: 0,
   rings: 0,
   overhead: false,
-  reading: false,
   ready: { airframe: false, site: false, terrain: false, audio: false, displays: false },
   autoTier: 'high',
 
-  setPhase: (phase) => {
-    if (get().phase !== phase) set({ phase });
+  enter: () => {
+    // The seat is the premise (see IDEA.md); the other two are there to be discovered.
+    if (get().phase === 'boot') set({ phase: 'landed', view: 'first' });
   },
   setPrompt: (prompt) => {
     if (get().prompt !== prompt) set({ prompt });
@@ -155,12 +153,12 @@ export const useGame = create<GameState>((set, get) => ({
     markRead(section);
     set({ overhead: false, stopRead: true, onPad: true, pad: SECTIONS.find((s) => s.id === section)!.pad, radio: null });
     if (phase === 'page') return;
-    // It is read in the cockpit, looking straight at the screen, wherever the visitor was.
+    // Read beside a view of the place it is kept at, wherever the visitor was.
     resetLook();
-    set({ phase: 'page', view: 'first', prompt: null, reading: false });
+    set({ phase: 'page', view: 'stand', prompt: null });
   },
   close: () => {
-    if (get().phase === 'page') set({ phase: 'landed', reading: false });
+    if (get().phase === 'page') set({ phase: 'landed' });
   },
   land: (at) => {
     const { pad, stopRead } = get();

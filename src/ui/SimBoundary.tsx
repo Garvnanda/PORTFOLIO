@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from 'react';
+import { liftLoader } from './loader';
 
 /**
  * No WebGL, a lost chunk, a model that never arrived: whatever went wrong, the
@@ -10,6 +11,10 @@ export class SimBoundary extends Component<{ children: ReactNode }, { failed: bo
 
   static getDerivedStateFromError() {
     return { failed: true };
+  }
+
+  componentDidCatch() {
+    liftLoader(true);
   }
 
   render() {

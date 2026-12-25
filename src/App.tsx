@@ -1,12 +1,11 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { Canvas, type GLProps } from '@react-three/fiber';
-import { WebGLRenderer, type Mesh } from 'three';
+import { WebGLRenderer } from 'three';
 import { RAILS } from './device';
 import { CabinEnvironment } from './scene/CabinEnvironment';
 import { CameraRig } from './scene/CameraRig';
 import { Effects } from './scene/Effects';
 import { Helicopter } from './scene/Helicopter';
-import { PageCamera } from './scene/PageCamera';
 import { QualityProbe, dprFor } from './scene/QualityProbe';
 import { Displays } from './scene/Displays';
 import { PlaceNames } from './scene/PlaceNames';
@@ -20,7 +19,6 @@ import { useSettings } from './store/useSettings';
 import { Bar } from './ui/Bar';
 import { Boot } from './ui/Boot';
 import { ControlTip } from './ui/ControlTip';
-import { Credits } from './ui/Credits';
 import { HoverAid } from './ui/HoverAid';
 import { Hud } from './ui/Hud';
 import { Page } from './ui/Page';
@@ -67,9 +65,6 @@ export default function App() {
   const autoTier = useGame((s) => s.autoTier);
   const sensitivity = useSettings((s) => s.sensitivity);
   const speed = useSettings((s) => s.speed);
-  // The reading camera needs the panel's world pose, so the ref crosses out of
-  // the rig here rather than the tween hunting for it in the scene graph.
-  const display = useRef<Mesh>(null);
 
   useEffect(() => applySensitivity(sensitivity), [sensitivity]);
   useEffect(() => applySpeed(speed), [speed]);
@@ -87,12 +82,14 @@ export default function App() {
     <>
       <Canvas
         dpr={dpr}
+        // `runFrames` does it, at an even pace: see `QualityProbe`.
+        frameloop="never"
         camera={CAMERA}
         flat
         // The post stack ends in a full-screen quad, so the canvas's own MSAA and
         // depth buffer would be tens of megabytes that nothing ever draws into.
         gl={renderer}
-        // Clicking away from the display puts the visitor back in the seat.
+        // Clicking on the city closes the page in front of it.
         onPointerMissed={() => {
           useGame.getState().close();
         }}
@@ -110,10 +107,9 @@ export default function App() {
             <Suspense fallback={null}>
               <Helicopter />
             </Suspense>
-            <Displays main={display} />
+            <Displays />
           </group>
         </CameraRig>
-        <PageCamera panel={display} />
         <PlaceNames />
         <WarmUp />
         <QualityProbe />
@@ -124,7 +120,6 @@ export default function App() {
       <Places />
       <Hud />
       <ControlTip />
-      <Credits />
       <Page />
       <HoverAid />
       <ViewSwitcher />

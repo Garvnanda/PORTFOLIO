@@ -1,4 +1,4 @@
-import { CONTACT, PROJECTS, SKILLS, type Link, type Post, type SectionId } from '../content/portfolio';
+import { AWARDS, AWARDS_LINE, CONTACT, PHONE, PROJECTS, SKILLS, type Link, type Post, type SectionId } from '../content/portfolio';
 import { ENTRIES, written } from '../store/library';
 
 /**
@@ -28,18 +28,19 @@ export function ProjectBody({ item, onSkill }: { item: number; onSkill?: (skill:
   const p = PROJECTS[item];
   return (
     <>
-      {p.image && <img src={p.image} alt="" loading="lazy" />}
       <p className="lead">{written(p.summary, 'One line on what it is goes here.')}</p>
-      <dl className="facts">
-        <div>
-          <dt>Year</dt>
-          <dd>{written(p.year, '-')}</dd>
-        </div>
-        <div>
-          <dt>Role</dt>
-          <dd>{written(p.role, '-')}</dd>
-        </div>
-      </dl>
+      <p className="when">{[written(p.year), written(p.role)].filter(Boolean).join(', ')}</p>
+      <Won by={p.name} />
+      {p.results.length > 0 && (
+        <dl className="results">
+          {p.results.map((r) => (
+            <div key={r.what}>
+              <dt>{r.what}</dt>
+              <dd>{r.figure}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       <Words of={p.body} />
       <ul className="tags" aria-label="Skills used">
         {p.skills.map((s, i) => (
@@ -47,6 +48,46 @@ export function ProjectBody({ item, onSkill }: { item: number; onSkill?: (skill:
         ))}
       </ul>
       <Links of={p.links} />
+    </>
+  );
+}
+
+/** What one project has won. */
+function Won({ by }: { by: string }) {
+  const won = AWARDS.filter((a) => a.project === by);
+  if (won.length === 0) return null;
+  return (
+    <ul className="won">
+      {won.map((a) => (
+        <li key={a.where}>
+          <strong>{a.what}</strong> {a.where}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** All of it, each with the project that won it. `onProject` as in `SkillGroups`. */
+export function Awards({ onProject }: { onProject?: (item: number) => void }) {
+  return (
+    <>
+      <p className="when">{AWARDS_LINE}</p>
+      <ol className="awards">
+        {AWARDS.map((a) => {
+          const item = PROJECTS.findIndex((p) => p.name === a.project);
+          return (
+            <li key={a.where}>
+              <h3>{a.what}</h3>
+              <p>
+                {a.where}
+                {a.note && <em>{a.note}</em>}
+              </p>
+              {onProject ? <button type="button" onClick={() => onProject(item)}>{a.project}</button> : <a href={`#project-${item + 1}`}>{a.project}</a>}
+              <time>{a.when}</time>
+            </li>
+          );
+        })}
+      </ol>
     </>
   );
 }
@@ -95,14 +136,22 @@ export function Timeline({ of, kind, marked }: { of: readonly Post[]; kind: stri
 
 export function ContactList() {
   return (
-    <ul className="contact">
-      {CONTACT.map((c) => (
-        <li key={c.label}>
-          <span>{c.label}</span>
-          {c.href ? <a href={c.href} {...outside(c.href)}>{written(c.value, 'Yours goes here')}</a> : <b>{written(c.value, 'Yours goes here')}</b>}
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="contact">
+        {CONTACT.map((c) => (
+          <li key={c.label}>
+            <span>{c.label}</span>
+            {c.href ? <a href={c.href} {...outside(c.href)}>{written(c.value, 'Yours goes here')}</a> : <b>{written(c.value, 'Yours goes here')}</b>}
+          </li>
+        ))}
+      </ul>
+      {PHONE && (
+        <details className="phone">
+          <summary>Phone</summary>
+          <a href={`tel:${PHONE.replaceAll(' ', '')}`}>{PHONE}</a>
+        </details>
+      )}
+    </>
   );
 }
 

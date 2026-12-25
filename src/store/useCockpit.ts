@@ -3,7 +3,7 @@ import { playSwitch, playVoice, readAloud, type Feel } from '../audio/sound';
 import {
   CDU_PAGES, CHOICES, CONTROLS, PRESETS, type Act, type CduLine, type CduPage, type Choice, type Command, type Control, type List, type Preset,
 } from '../content/cockpit';
-import { EDUCATION, EXPERIENCE, PROFILE, PROJECTS, SECTIONS, SKILLS, CONTACT, type SectionId } from '../content/portfolio';
+import { AWARDS, EDUCATION, EXPERIENCE, PROFILE, PROJECTS, SECTIONS, SKILLS, CONTACT, type SectionId } from '../content/portfolio';
 import { RADIO, type RadioLine } from '../content/radio';
 import { switches, type SwitchName } from '../scene/switches';
 import type { ViewId } from '../scene/views';
@@ -151,8 +151,8 @@ export function destination(): number {
 function script(section: SectionId, item: number): string {
   const posts = { experience: EXPERIENCE, education: EDUCATION };
   const words =
-    section === 'about' ? [PROFILE.name, PROFILE.role, PROFILE.summary, ...PROFILE.about]
-    : section === 'projects' ? [PROJECTS[item].name, PROJECTS[item].summary, PROJECTS[item].role, ...PROJECTS[item].body]
+    section === 'about' ? [PROFILE.name, PROFILE.role, PROFILE.summary, ...PROFILE.about, ...AWARDS.map((a) => `${a.what}, ${a.where}`)]
+    : section === 'projects' ? [PROJECTS[item].name, PROJECTS[item].summary, PROJECTS[item].role, ...PROJECTS[item].body, ...PROJECTS[item].results.map((r) => `${r.figure} ${r.what}`)]
     : section === 'skills' ? SKILLS.flatMap((g) => [g.name, g.skills.map((s) => written(s)).filter(Boolean).join(', ')])
     : section === 'contact' ? CONTACT.flatMap((c) => (written(c.value) ? [`${c.label}: ${c.value}`] : []))
     : posts[section].flatMap((p) => [p.what, p.where, p.when, ...p.body]);

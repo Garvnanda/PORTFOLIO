@@ -13,7 +13,7 @@ Get a canvas on screen with instrumentation, and nothing else.
 - [ ] All dependencies from `TECHNICAL.md` installed, `three` version pinned
 - [ ] Folder structure created exactly as in `ARCHITECTURE.md`
 - [ ] `<Canvas>` rendering an empty scene with a grid helper
-- [ ] `r3f-perf` overlay visible and staying visible for the rest of the project
+- [x] `r3f-perf` overlay, at `/?perf` since 2026-12-26 (the owner wants it off otherwise)
 - [ ] `leva` dev panel wired up
 - [ ] `docs/PROGRESS.md` created from this file
 - [ ] ESLint rule or documented convention banning `new` inside `useFrame`
@@ -59,7 +59,8 @@ Everything working end to end, still ugly.
 - [ ] `store/useGame.ts` phase machine: boot → briefing → flying → landed → chapter
 - [ ] `content/chapters.ts` with four PLACEHOLDER chapters
 - [ ] `ui/Chapter.tsx` on the FMS via `<Html transform occlude>`
-- [ ] GSAP camera tween into and out of the reading view
+- [x] ~~GSAP camera tween into and out of the reading view~~: a page stands beside its place, and the
+      picture slides over (`PROGRESS.md`, 2026-12-25)
 - [ ] Minimal HUD: speed, altitude, vertical speed
 
 **Exit:** the full loop runs end to end, and a cold run reads clean on the three
@@ -152,6 +153,7 @@ From the end of this phase, the site could go live at any moment.
 - [x] Full asset preload during boot
 - [x] `renderer.compileAsync` + 1×1 warm-up render of every material
 - [x] Object pool warm-up
+- [x] A loader, and everything gone through once behind it
 - [x] Howler decode-all
 - [x] Skip control, permanently visible, understated
 - [x] Static portfolio route — code-split, zero Three imports, <1s load
@@ -159,7 +161,7 @@ From the end of this phase, the site could go live at any moment.
 - [x] Mobile detection → separate on-rails build (look around, auto-flight)
 - [ ] Deploy to Vercel/Netlify with immutable asset headers — `vercel.json` is written;
       needs the owner's `vercel login`
-- [x] Adaptive quality tiering from first-3s frame time
+- [x] Adaptive quality tiering, settled behind the loader
 - [ ] **The stranger test** (moved from Phase 2) — three people who have never
       seen it get the URL and no instructions. They fly, land, read a chapter.
 
@@ -187,6 +189,8 @@ anybody can change, and the board and the cruise are gone.
 - [x] Day, dusk, night; clear, haze, rain; live
 - [x] Who flies, asked at the start; an instructor and rings on the way for whoever flies by hand; pads that
       can be seen from across town; a camera that cuts to whatever shows most (`PROGRESS.md`, 2026-12-25)
+- [x] The live city behind the name on the start screen; pages beside their places; one yellow button that
+      leads through all four
 
 **Exit:** all four fly end to end in one session with no load hitch between them.
 
@@ -232,11 +236,12 @@ Owner's work, not the agent's.
 
 - [x] Organisation decided: six sections by subject, not four chapters (2026-12-25)
 - [x] ~~Four helipads named~~ — they are called what they hold: About, Projects, Experience, Contact
-- [ ] `SKY_AT` in `content/portfolio.ts`, if LIVE should show the owner's own sky
-- [ ] `content/portfolio.ts`: profile, projects, skills, experience, education, contact, CV
+- [x] `SKY_AT` in `content/portfolio.ts`: LIVE is the sky over New Delhi
+- [x] `content/portfolio.ts`: profile, projects, skills, experience, education, contact, CV, from the owner's
+      resume (2026-12-25)
 - [ ] Pictures for the projects that have one, in `public/`
 - [ ] ATC lines written per pad
-- [ ] Title and description in `index.html`
+- [x] Title and description in `index.html`
 
 **Exit:** no `TODO(content)` markers remain in the repo.
 

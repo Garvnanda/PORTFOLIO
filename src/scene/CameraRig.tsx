@@ -3,9 +3,8 @@ import { useFrame, useThree } from '@react-three/fiber';
 import type { Group, PerspectiveCamera } from 'three';
 import { clamp, damp, stepFlight, TUNING } from '../sim/flightModel';
 import { advance, resetLoop } from '../sim/loop';
-import { blendToPage, reading, seat } from './PageCamera';
 import { frameClock } from './frameClock';
-import { direct, placeCamera, rest, stand, standBy } from './cameras';
+import { direct, placeCamera, rest, seat, SHEET, stand, standBy } from './cameras';
 import { VIEWS } from './views';
 import { assist, checkGround, helm, liftOff } from '../sim/assist';
 import { checkCallout, resetCallouts, type Callout } from '../sim/callouts';
@@ -15,7 +14,7 @@ import { clearInput, consumePress, initInput, readInput } from '../sim/input';
 import { drag, initLook, lens, look, stepLean, stepSeatLook } from '../sim/look';
 import { switches } from './switches';
 import { APPROACH_DISTANCE, nearestPad, PADS, padUnder } from '../sim/pad';
-import { clearCourse, engage, planRoute, route, stepRoute, throughGate } from '../sim/route';
+import { circle, clearCourse, engage, planRoute, route, stepRoute, throughGate } from '../sim/route';
 import { flight, park, startApproach } from '../sim/state';
 import { playCallout, playRing, playTouchdown } from '../audio/sound';
 import { RADIO } from '../content/radio';
@@ -39,6 +38,20 @@ const ROTOR_IDLE = 0.35;
 const ROTOR_K = 0.9; // 1/s, spool-up and spool-down
 
 const SHORT_FINAL = 160; // m
+
+/**
+ * Words stand over part of the picture on the start screen and beside every page, so what the
+ * camera looks at is moved over to the part that is left. The lens is shifted and not turned,
+ * which would lean every tower. In halves of the window, to the right and up.
+ */
+const BESIDE_NAME = { across: 0.36, up: 0.05, tallUp: 0.6 } as const;
+const ASIDE_K = 5.5; // 1/s
+let across = 0;
+let up = 0;
+
+/** Landed by the autopilot, this long to look at the place before what is kept there opens. */
+const LOOK_FIRST = 1.5; // s
+let opensIn = 0;
 
 /** What the autopilot sets it down at, for the sound of it. */
 const ARRIVAL = 60; // fpm
@@ -100,6 +113,7 @@ const stepByHand = (dt: number): void => {
 
 /** The last step of a flight can be the first of two in a frame. */
 let arrived = false;
+const stepRound = (dt: number): void => circle(flight, dt);
 const stepAlong = (dt: number): void => {
   if (route.to === null) return;
   const there = stepRoute(flight, dt);
@@ -119,6 +133,8 @@ function beginApproach(pad: number): void {
 }
 
 function settle(pad: number): void {
+  // Or a take-off that was broken off here goes on by itself in the next one, a frame too soon.
+  liftOff(false);
   if (flight.onGround && padUnder(flight.pos.x, flight.pos.z) === pad) return;
   park(flight, PADS[pad]);
   resetLoop();
@@ -183,18 +199,21 @@ export function CameraRig({ children }: { children?: ReactNode }) {
     }
     const { auto } = useCockpit.getState();
 
-    // A page belongs to a place, and whoever closes it is standing there. The aircraft is put
-    // there as soon as the page is in front of it, or when it closes if that comes first.
-    if ((phase === 'page' && game.reading) || (was === 'page' && phase === 'landed')) settle(game.pad);
+    // A page belongs to a place, and the place is the picture beside it. Also just after: one can
+    // be opened and closed again between two frames.
+    if (phase === 'page' || (phase === 'landed' && (was === 'page' || was === 'boot'))) settle(game.pad);
     if (phase !== was) {
-      if (was === 'boot') transmit(RADIO[game.pad].briefing);
+      if (was === 'boot') {
+        across = up = 0;
+        if (game.ready.displays) transmit(RADIO[game.pad].briefing);
+      }
       was = phase;
     }
 
     // Presses are always consumed, so one made in the wrong phase is dropped
     // rather than firing later.
-    const busy = (reading.p > 0 && phase !== 'page') || game.overhead;
-    if (consumePress('KeyR') && atControls && !busy && !RAILS) {
+    const busy = game.overhead;
+    if (consumePress('KeyR') && game.ready.displays && atControls && !busy && !RAILS) {
       startApproach(flight, PADS[game.pad], APPROACH_DISTANCE);
       resetLoop();
       clearCourse();
@@ -207,7 +226,8 @@ export function CameraRig({ children }: { children?: ReactNode }) {
     // One key, whatever the situation calls for.
     const action = busy ? null : contextAction(flight, phase, game.stopRead, !auto && !helping, game.onPad);
     game.setPrompt(action);
-    if (consumePress('Space')) {
+    // Behind the loader it is only being rehearsed, and a key pressed there is dropped.
+    if (consumePress('Space') && game.ready.displays) {
       // It closes the page too: the same key, still the only key.
       if (phase === 'page') game.close();
       else if (action === 'READ' || action === 'OPEN NOW') game.open(sectionAt(game.pad).id);
@@ -223,7 +243,8 @@ export function CameraRig({ children }: { children?: ReactNode }) {
     }
 
     // Reading, the settings and the start screen all hold the aircraft where it is.
-    if (game.overhead || cockpit.hold || !atControls) {
+    if (phase === 'boot') alpha = advance(delta, stepRound);
+    else if (game.overhead || cockpit.hold || !atControls) {
       // Held.
     } else {
       const flying = phase === 'flying';
@@ -238,12 +259,13 @@ export function CameraRig({ children }: { children?: ReactNode }) {
     const passing = game.overhead ? 0 : delta;
     switches.guide.value = damp(switches.guide.value, phase === 'flying' && !auto ? 1 : 0, GUIDE_K, passing);
 
-    const rotorTarget = phase === 'boot' ? 0 : flight.onGround && phase !== 'flying' ? ROTOR_IDLE : 1;
+    const rotorTarget = flight.onGround && phase !== 'flying' ? ROTOR_IDLE : 1;
     flight.rotor = damp(flight.rotor, rotorTarget * switches.rotorSpeed.value, ROTOR_K, delta);
 
-    if (atControls && reading.p === 0) {
+    // Not in the frame a page was opened in: that has set its own.
+    if (atControls && useGame.getState().phase !== 'page') {
       if (game.chosen === null) game.setView(direct(game.view, phase === 'flying', game.onPad, !auto, reducedMotion(), passing));
-      else if (phase === 'flying') game.setView(game.chosen);
+      else game.setView(game.chosen);
     }
     const view = useGame.getState().view;
     rest(view, phase === 'flying', passing);
@@ -251,7 +273,7 @@ export function CameraRig({ children }: { children?: ReactNode }) {
     drag.gain = switches.lookSpeed.value;
     stepLean(delta);
     if (!VIEWS[view].orbit) stepSeatLook(delta, !RAILS);
-    const insists = placeCamera(rig.current, alpha, view, game.chosen === null, passing);
+    const insists = placeCamera(rig.current, alpha, view, phase, game.chosen === null, passing);
 
     if (passed > 0) {
       passed--;
@@ -264,6 +286,7 @@ export function CameraRig({ children }: { children?: ReactNode }) {
       playTouchdown(ARRIVAL);
       game.land(game.pad);
       transmit(RADIO[game.pad].briefing);
+      if (auto) opensIn = LOOK_FIRST;
     } else if (landing) {
       if (import.meta.env.DEV) recordTouchdown();
       playTouchdown(landing.fpm);
@@ -281,6 +304,12 @@ export function CameraRig({ children }: { children?: ReactNode }) {
     } else if (phase === 'landed' && !flight.onGround) {
       // Lifted off under their own steam, for the next place if they have been at one.
       game.depart(game.onPad ? destination() : game.pad);
+    }
+
+    // Flown here to read, and here it is. Not if they have already gone on to something else.
+    if (opensIn > 0) {
+      opensIn = phase === 'flying' && !arrived && !flight.onGround ? 0 : opensIn - passing;
+      if (opensIn <= 0 && phase === 'landed' && game.onPad) game.open(sectionAt(game.pad).id);
     }
 
     if (callout) {
@@ -310,8 +339,15 @@ export function CameraRig({ children }: { children?: ReactNode }) {
     camera.position.copy(seat.position);
     camera.quaternion.copy(seat.quaternion);
     camera.fov = seat.fov;
-    blendToPage(camera);
     camera.updateProjectionMatrix();
+    const beside = phase === 'page' && camera.aspect > 1 ? -SHEET : phase === 'boot' && camera.aspect > 1 ? BESIDE_NAME.across : 0;
+    const over = phase !== 'boot' ? 0 : camera.aspect > 1 ? BESIDE_NAME.up : BESIDE_NAME.tallUp;
+    const still = reducedMotion() || phase === 'boot';
+    across = still ? beside : damp(across, beside, ASIDE_K, delta);
+    up = still ? over : damp(up, over, ASIDE_K, delta);
+    camera.projectionMatrix.elements[8] = -across;
+    camera.projectionMatrix.elements[9] = -up;
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   });
 
   return <group ref={rig}>{children}</group>;

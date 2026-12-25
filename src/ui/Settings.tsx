@@ -5,6 +5,7 @@ import { PRESET_LEVELS } from '../sim/presets';
 import { sectionAt } from '../store/library';
 import { useLogbook } from '../store/useLogbook';
 import { QUALITIES, useSettings, type Settings as Values } from '../store/useSettings';
+import { Credits } from './Credits';
 import './panel.css';
 
 /**
@@ -54,6 +55,7 @@ export function Settings({ close }: { close: () => void }) {
         </>
       )}
 
+      <Credits />
       <button type="button" className="panel__close" onClick={close}>
         CLOSE
       </button>

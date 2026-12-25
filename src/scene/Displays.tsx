@@ -1,6 +1,6 @@
-import { useEffect, type Ref } from 'react';
+import { useEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { CanvasTexture, LinearMipmapLinearFilter, PlaneGeometry, ShaderMaterial, SRGBColorSpace, type Mesh } from 'three';
+import { CanvasTexture, LinearMipmapLinearFilter, PlaneGeometry, ShaderMaterial, SRGBColorSpace } from 'three';
 import { fetchGlobalLogbook, type GlobalLogbook } from '../store/globalLogbook';
 import { useCockpit } from '../store/useCockpit';
 import { useGame } from '../store/useGame';
@@ -17,9 +17,6 @@ import { frameClock } from './frameClock';
  * The glass in the panel: nine screens and five round gauges, each lying in the frame the
  * aircraft's modeller made for it. They are part of the panel, not laid over it, so they
  * move with the aircraft on the same frame.
- *
- * The pages, which have to be selectable text, take over from the picture on the main one
- * only once the camera has stopped in front: see `ui/Page.tsx`.
  */
 const PROUD = 0.0006; // m off the glass behind it
 /** Which way the panel leans, for a thing whose own front is +Z. */
@@ -185,7 +182,7 @@ const stale = (): void => {
   for (const u of UNITS) u.wait = u.every;
 };
 
-export function Displays({ main }: { main: Ref<Mesh> }) {
+export function Displays() {
   const landed = useGame((s) => s.phase === 'landed');
   useEffect(() => {
     const stops = [useGame.subscribe(stale), useLogbook.subscribe(stale), useCockpit.subscribe((s, was) => s.hover === was.hover && stale())];
@@ -218,7 +215,7 @@ export function Displays({ main }: { main: Ref<Mesh> }) {
   return (
     <>
       {UNITS.map((u, i) => (
-        <mesh key={i} ref={i === 0 ? main : undefined} name={i === 0 ? 'display' : undefined} material={u.face.material} {...place(u.pane, i === 8 ? 1.05 : 1)} />
+        <mesh key={i} name={i === 0 ? 'display' : undefined} material={u.face.material} {...place(u.pane, i === 8 ? 1.05 : 1)} />
       ))}
       {GAUGE_FACES.map((m, i) => (
         <mesh key={i} material={m} {...place(PANES[UNITS.length + i])} />

@@ -12,21 +12,21 @@ import { initColdRun } from './coldRun';
 const PERF_STYLE = { top: 86, left: 18 };
 
 /**
- * Draw calls / triangles / GPU memory. Stays on screen in dev for the rest of the
- * project — the budget in TECHNICAL.md is a ceiling, and an unwatched ceiling gets
- * breached. Loaded dynamically and only in dev (see App.tsx), so neither this file
- * nor r3f-perf exists in the production bundle. `?noperf` hides the overlay.
+ * Draw calls / triangles / GPU memory, for whoever adds `?perf` to the address: the owner
+ * wants to see the site and not the meter. The budget in TECHNICAL.md is watched by the
+ * browser tests all the same, through `__budget`. Loaded dynamically and only in dev (see
+ * App.tsx), so neither this file nor r3f-perf exists in the production bundle.
  */
 export default function DevTools() {
   // Discoverability counters for the Phase 2 exit criterion. Listener only, so
   // it costs nothing until `window.__coldRun()` is called.
   useEffect(() => initColdRun(), []);
-  const hidden = new URLSearchParams(window.location.search).has('noperf');
+  const shown = new URLSearchParams(window.location.search).has('perf');
   return (
     <>
       <DevBudget />
       {/* Under the HUD readout: the bottom-left corner is the hover display's. */}
-      {!hidden && <Perf position="top-left" style={PERF_STYLE} />}
+      {shown && <Perf position="top-left" style={PERF_STYLE} />}
     </>
   );
 }

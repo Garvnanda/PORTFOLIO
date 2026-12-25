@@ -20,6 +20,27 @@ const LATE_SHARE = 0.1;
 /** A frame this long is a tab switch or a debugger, not a slow GPU. */
 const IGNORE_ABOVE = 0.25; // s
 
+/** Two refreshes of a quick display, or one of an ordinary one: never fewer than 57 frames a second. */
+const SLOWEST = 0.0175; // s
+/** Of the time there is. The cost is the processor and then the graphics chip, which at other times overlap. */
+const SHARE = 0.95;
+
+/** The most refreshes of a display one frame may be up for. @param refresh s */
+export const mostRefreshes = (refresh: number): number => Math.max(Math.floor(SLOWEST / refresh), 1);
+
+/**
+ * How many refreshes to show each frame for, or null if it cannot be drawn in as many as there may be.
+ *
+ * Always the same number, and not as soon as each is done: on a 144 Hz display a frame that takes
+ * 12 ms came after one refresh, or two, or three, in no order, and that looks worse than 72 a second does.
+ *
+ * @param cost s, to draw one. @param refresh s, of the display.
+ */
+export function paceFor(cost: number, refresh: number): number | null {
+  for (let n = 1; n <= mostRefreshes(refresh); n++) if (cost <= n * refresh * SHARE) return n;
+  return null;
+}
+
 export function resetProbe(p: Probe): void {
   p.frames = 0;
   p.late = 0;

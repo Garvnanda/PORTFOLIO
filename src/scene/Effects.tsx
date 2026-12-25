@@ -21,9 +21,12 @@ function takeBloom(made: BloomEffect | null): void {
   blur.setSize = (width, height) => setSize.call(blur, Math.ceil(width / 2), Math.ceil(height / 2));
 }
 
+/** Nothing is drawn while this is down. */
+export const curtain = { down: false };
+
 /**
- * Behind an open page nothing moves, and the browser keeps showing the last frame drawn. So
- * once it is up the drawing stops, and the whole graphics chip is there for scrolling text.
+ * On a screen taller than it is wide a page covers all of the picture, so once it is up the
+ * drawing stops, and the whole graphics chip is there for scrolling text.
  */
 const LAST_FEW = 4; // frames, for whatever was still settling
 let unchanged = 0; // frames since the page came up or the canvas changed size
@@ -33,7 +36,7 @@ function takeComposer(made: Composer | null): void {
   if (!made) return;
   const { render } = made;
   made.render = (delta) => {
-    if (unchanged <= LAST_FEW) render.call(made, delta);
+    if (unchanged <= LAST_FEW && !curtain.down) render.call(made, delta);
   };
 }
 
@@ -90,7 +93,7 @@ export function Effects() {
   useFrame(({ gl }) => {
     if (bloom) bloom.intensity = BLOOM * switches.bloom.value;
     const { width: w, height: h } = gl.domElement;
-    unchanged = useGame.getState().reading && w === width && h === height ? unchanged + 1 : 0;
+    unchanged = useGame.getState().phase === 'page' && w < h && w === width && h === height ? unchanged + 1 : 0;
     width = w;
     height = h;
   });

@@ -63,7 +63,7 @@ export async function outside(): Promise<Outside> {
     });
     const answer = await fetch(`https://api.open-meteo.com/v1/forecast?${query}`, { signal: AbortSignal.timeout(TIMEOUT), referrerPolicy: 'no-referrer' });
     const report = answer.ok ? fromReport(await answer.json()) : null;
-    return report ? { ...report, how: 'AS IT IS OUTSIDE' } : clock;
+    return report ? { ...report, how: SKY_AT ? `AS IT IS OVER ${SKY_AT.name}` : 'AS IT IS OUTSIDE' } : clock;
   } catch {
     return clock;
   }

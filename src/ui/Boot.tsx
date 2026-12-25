@@ -5,65 +5,61 @@ import { RADIO } from '../content/radio';
 import { RAILS } from '../device';
 import { ENTRIES, written } from '../store/library';
 import { useCockpit } from '../store/useCockpit';
-import { BOOT_STAGES, useGame, type BootStage } from '../store/useGame';
+import { BOOT_STAGES, useGame } from '../store/useGame';
+import { Flaps } from './Flaps';
+import { holdBehind, liftLoader, setLoaded } from './loader';
+import { SkyChoices } from './ViewSwitcher';
 import './boot.css';
 
 /**
- * Who this is, before anything else, with the cockpit waiting in the dark behind the words.
+ * Who this is, over the city, with the aircraft going round above it.
  *
- * The one question is who flies. Either answer gets to everything there is, and it can be
- * changed at any time. A phone has nothing to fly with, and is not asked.
+ * Two questions, a screen each. First whether to fly at all, or go straight to all of it on one
+ * page. Then who flies, and under which sky, which changes behind the words as it is picked.
+ * Whoever is flown starts with the first page open: they came to read. A phone has nothing to
+ * fly with, and is not asked who does.
  *
- * The button is the gesture browsers want before any sound, and the self-test after it is
- * the loading screen: each line is a real stage of the preload and only passes when that
- * stage has. While somebody reads the first screen most of it has already happened.
+ * The button is the gesture browsers want before any sound. The loader in `index.html` stands in
+ * front of this until all of what comes after has been loaded, and gone through once: see
+ * `scene/WarmUp.tsx`. From there on nothing has to be waited for.
  */
-const LABEL: Record<BootStage, string> = {
-  airframe: 'AIRFRAME',
-  site: 'HELIPADS',
-  terrain: 'CITY',
-  audio: 'AUDIO PANEL',
-  displays: 'DISPLAYS',
-};
-
 const WAYS = [
-  { auto: true, name: 'AUTO DRIVE', what: 'Sit back. It flies you there and lands, you look around and read.' },
-  { auto: false, name: 'MANUAL', what: 'You fly it. Six keys, and it tells you which one is next.' },
+  { auto: false, name: 'FLY YOURSELF', what: 'It shows you how' },
+  { auto: true, name: 'AUTOMATED', what: 'It flies, you read' },
 ] as const;
-
-/** Long enough to be seen to happen, short enough not to be waited for. */
-const LINE_MS = 130;
-const READY_MS = 260;
 
 export function Boot() {
   const phase = useGame((s) => s.phase);
-  const ready = useGame((s) => s.ready);
-  const [entered, setEntered] = useState(false);
-  const [passed, setPassed] = useState(0);
+  const done = useGame((s) => Object.values(s.ready).filter(Boolean).length / BOOT_STAGES.length);
+  const ready = done === 1;
+  const [flying, setFlying] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
+  const name = ENTRIES.about[0].name;
 
   useEffect(() => {
     const voices = RADIO.flatMap((r) => [r.briefing, r.cleared, r.shortFinal]).flatMap((l) => l.audio ?? []);
     void loadAudio(voices).then(() => useGame.getState().markReady('audio'));
   }, []);
 
-  useEffect(() => button.current?.focus(), []);
-
-  // One line at a time, each waiting for both its turn and its stage.
-  const next = BOOT_STAGES[passed];
-  const nextReady = next !== undefined && ready[next];
+  // The last fifth is the rehearsal, which counts for itself.
   useEffect(() => {
-    if (!entered || !nextReady) return;
-    const id = setTimeout(() => setPassed((n) => n + 1), LINE_MS);
-    return () => clearTimeout(id);
-  }, [entered, nextReady, passed]);
+    if (ready) liftLoader();
+    else setLoaded(done * 0.8);
+    holdBehind(!ready);
+    return () => holdBehind(false);
+  }, [done, ready]);
 
-  const done = passed === BOOT_STAGES.length;
   useEffect(() => {
-    if (!done) return;
-    const id = setTimeout(() => useGame.getState().setPhase('landed'), READY_MS);
-    return () => clearTimeout(id);
-  }, [done]);
+    if (ready) button.current?.focus();
+  }, [flying, ready]);
+
+  const enter = (auto: boolean) => {
+    startAudio();
+    useCockpit.setState({ auto });
+    const game = useGame.getState();
+    game.enter();
+    if (auto) game.open('about');
+  };
 
   // Kept for one fade after boot, then gone from the tree.
   const [gone, setGone] = useState(false);
@@ -71,49 +67,54 @@ export function Boot() {
 
   return (
     <section
-      className={phase === 'boot' ? 'boot' : 'boot boot--out'}
+      className={phase === 'boot' || !ready ? 'boot' : 'boot boot--out'}
+      data-ready={ready}
       data-panel
       aria-label="Start"
       onTransitionEnd={(e) => {
-        if (phase !== 'boot' && e.propertyName === 'opacity') setGone(true);
+        if (ready && phase !== 'boot' && e.target === e.currentTarget && e.propertyName === 'opacity') setGone(true);
       }}
     >
-      <div className="boot__who">
-        <h1>{ENTRIES.about[0].name}</h1>
-        <p className="boot__role">{ENTRIES.about[0].note}</p>
-        <p className="boot__summary">{written(PROFILE.summary, 'One or two sentences on what you do go here.')}</p>
-        <p className="boot__how">The portfolio is a city with four helipads: about, projects, experience, contact. Fly to one, land, and read what is kept there.</p>
-        {!entered ? (
-          <div className="boot__ways">
-            {WAYS.filter((w) => w.auto || !RAILS).map((w) => (
+      {flying ? (
+        <div className="boot__who" onKeyDown={(e) => e.key === 'Escape' && setFlying(false)}>
+          <div className="boot__ways" role="group" aria-label="Who flies">
+            {WAYS.filter((w) => w.auto || !RAILS).map((w, i) => (
               <button
                 key={w.name}
-                ref={w.auto ? button : undefined}
+                ref={i === 0 ? button : undefined}
                 type="button"
                 className="boot__enter"
-                onClick={() => {
-                  startAudio();
-                  useCockpit.setState({ auto: w.auto });
-                  setEntered(true);
-                }}
+                onClick={() => enter(w.auto)}
               >
                 <strong>{RAILS ? 'START' : w.name}</strong>
                 <span>{w.what}</span>
               </button>
             ))}
-            <a href="/portfolio">READ IT AS A PLAIN PAGE</a>
           </div>
-        ) : (
-          <ol className="boot__test" role="status">
-            {BOOT_STAGES.slice(0, passed + 1).map((stage, i) => (
-              <li key={stage} data-pass={i < passed}>
-                <span>{LABEL[stage]}</span>
-                <span>{i < passed ? 'PASS' : 'TEST'}</span>
-              </li>
-            ))}
-          </ol>
-        )}
-      </div>
+          <div className="boot__sky" role="group" aria-label="Sky">
+            <SkyChoices />
+          </div>
+        </div>
+      ) : (
+        <div className="boot__who">
+          <h1 aria-label={name}>
+            {/* Again once it can be seen. */}
+            <Flaps key={String(ready)} text={name} />
+          </h1>
+          <p className="boot__role">{ENTRIES.about[0].note}</p>
+          <p className="boot__summary">{written(PROFILE.summary, 'One or two sentences on what you do go here.')}</p>
+          <div className="boot__ways">
+            <button ref={button} type="button" className="boot__enter" onClick={() => setFlying(true)}>
+              <strong>FLY</strong>
+              <span>See it from a helicopter</span>
+            </button>
+            <a className="boot__enter" href="/portfolio">
+              <strong>PORTFOLIO</strong>
+              <span>Straight to all of it, on one page</span>
+            </a>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

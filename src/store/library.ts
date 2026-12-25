@@ -1,5 +1,5 @@
 import {
-  CONTACT, EDUCATION, EXPERIENCE, PROFILE, PROJECTS, SECTIONS, SKILLS, type Post, type SectionId,
+  AWARDS, CONTACT, EDUCATION, EXPERIENCE, PROFILE, PROJECTS, SECTIONS, SKILLS, type Post, type SectionId,
 } from '../content/portfolio';
 
 /**
@@ -62,7 +62,7 @@ const TEXT = new Map<Entry, string>(
   Object.values(ENTRIES).flat().map((e) => {
     const { section, item } = e;
     const source: unknown =
-      section === 'about' ? PROFILE : section === 'projects' ? PROJECTS[item] : section === 'skills' ? SKILLS[item]
+      section === 'about' ? { ...PROFILE, AWARDS } : section === 'projects' ? { ...PROJECTS[item], won: AWARDS.filter((a) => a.project === PROJECTS[item].name) } : section === 'skills' ? SKILLS[item]
       : section === 'experience' ? EXPERIENCE[item] : section === 'education' ? EDUCATION[item] : CONTACT[item];
     const words = JSON.stringify(Object.values(source as object));
     return [e, `${labelOf(section)} ${e.name} ${words}`.toLowerCase()];

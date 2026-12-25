@@ -1,11 +1,11 @@
-import { Euler, Vector3, type Group } from 'three';
+import { Euler, Quaternion, Vector3, type Group } from 'three';
 import { clamp, damp, lerp, TUNING } from '../sim/flightModel';
 import { lens, look } from '../sim/look';
-import type { Pad } from '../sim/pad';
+import type { Phase } from '../sim/context';
+import { nearestPad, type Pad } from '../sim/pad';
 import { route, turn } from '../sim/route';
-import { groundHeight } from '../sim/site';
+import { groundHeight, roofAt } from '../sim/site';
 import { flight } from '../sim/state';
-import { seat } from './PageCamera';
 import { switches } from './switches';
 import { HANDS_ON, headBack, SEAT, VIEWS, type CameraId } from './views';
 
@@ -13,6 +13,9 @@ import { HANDS_ON, headBack, SEAT, VIEWS, type CameraId } from './views';
  * Where the camera is and what it points at, and, for whoever has not picked one, which of
  * them shows best what is happening. `CameraRig` runs the frame and asks this for both.
  */
+
+/** Where the camera is this frame, before anybody leans in or anything shakes. */
+export const seat = { position: new Vector3(), quaternion: new Quaternion(), fov: 62 };
 
 /** Eye height above `flight.pos.y`, which is where the skids are. */
 const EYE_HEIGHT = SEAT.y; // m
@@ -53,6 +56,13 @@ const BACK_WITH_SPEED = 0.14; // of the distance, at full speed
 const OVER_GROUND = 2.2; // m
 /** m. A tower beside it is not something to climb over. */
 const HIGHEST_STEP = 12;
+const STEP_K = 5; // 1/s
+/** With a building behind it there is less room for the camera. In at once, and out again slowly. */
+const IN_K = 8; // 1/s
+const OUT_K = 1.6; // 1/s
+const WALL_ROOM = 3; // m between the camera and what is behind it
+const UNDER_IT = 2.5; // m between it and a roof
+const CLOSEST = 0.4; // of the distance
 /** While nobody is flying, it drifts round from one side to the other as it goes. */
 const SWING = { from: -0.5, to: 0.62 } as const; // rad
 
@@ -60,6 +70,8 @@ let onPad = 1;
 let final = 0;
 let high = 0;
 let followed = 0; // rad
+let step = 0; // m
+let share = 1;
 let was: CameraId = 'first';
 
 // --- The camera on a stand
@@ -77,15 +89,36 @@ export function standBy(pad: Pad, arriving: boolean): void {
   stand.pad = pad;
   stand.arriving = arriving;
 }
+
+/**
+ * On the ground, whole: the aircraft on its pad with the terminal behind it. It is the picture
+ * beside every page, where all that is left of the window is a tall strip, so the one stands
+ * above the other in it.
+ */
+const PLACE = { ahead: -27, right: 6, up: 5.4 } as const; // m, from the pad
+/** The terminals are longer on the left, where the board is. */
+const LOOKS_AT = { ahead: 26, right: -3, up: 4.6 } as const; // m
+const PLACE_FOV = 48 * DEG;
+/** Half the width of it, at a metre: what a narrow window opens up for, to have all of the board. */
+const PLACE_HALF = 0.325;
+/** A page takes this much of the window, as in `ui/page.css`, or all of one that is taller than wide. */
+export const SHEET = 0.62;
+
+/** Alongside, behind the start screen, and never quite still. */
+const ALONGSIDE = { away: 23, up: 2.6, from: 0.95, sway: 0.4, rate: 0.13 } as const; // m, rad, rad/s
+const ALONGSIDE_FOV = 44 * DEG;
+let sway = 0;
+
 const WIDEST = 58 * DEG;
 const TIGHTEST = 24 * DEG;
+const OFF_CENTRE = 17 * DEG; // clear of the bar along the top
 
 // --- The director
 
-const WATCH_LEAVE = 4.4; // s
+const WATCH_LEAVE = 3; // s, and after that it is a dot in an empty sky
 const WATCH_ARRIVE = 7.4; // s before the skids are down
 const OUTSIDE = 0.42; // of the way, and then in the seat
-const LINGER = 1.7; // s on the landing before it is back in the seat, in front of the board
+const LINGER = 1.7; // s on a landing by hand, before it is back in the seat
 let still = 0; // s
 
 /**
@@ -98,7 +131,8 @@ let still = 0; // s
 export function direct(now: CameraId, flying: boolean, down: boolean, byHand: boolean, calm: boolean, dt: number): CameraId {
   if (!flying) {
     still += dt;
-    return down && still > LINGER ? 'first' : now;
+    // Whoever flies is back in the seat. Whoever is flown has the place itself to look at.
+    return down && still > LINGER ? (byHand ? 'first' : 'stand') : now;
   }
   still = 0;
   if (byHand) return 'third';
@@ -135,13 +169,10 @@ export function rest(id: CameraId, flying: boolean, dt: number): void {
  * to the flight model no matter where the camera is standing. Only the camera
  * reads the view table.
  *
- * It only says where the seat is. How far the camera is from there to the page it is leaning
- * in to read is `PageCamera`'s to add.
- *
  * @param directed nobody picked this view, so it may move by itself.
  * @returns rad, the field of view this camera insists on, or 0.
  */
-export function placeCamera(rig: Group | null, alpha: number, id: CameraId, directed: boolean, dt: number): number {
+export function placeCamera(rig: Group | null, alpha: number, id: CameraId, phase: Phase, directed: boolean, dt: number): number {
   // Render between the last two physics steps. Without this, 60Hz physics on a
   // 144Hz display beats visibly.
   const x = lerp(flight.prevPos.x, flight.pos.x, alpha);
@@ -160,7 +191,11 @@ export function placeCamera(rig: Group | null, alpha: number, id: CameraId, dire
 
   const cut = id !== was;
   was = id;
-  if (id === 'stand' && stand.pad !== null) return fromStand(x, y + 1.6, z, stand.pad);
+  if (id === 'stand') {
+    if (phase === 'boot') return fromAlongside(x, y + 1.7, z, heading, dt);
+    if (phase !== 'flying') return ofPlace(nearestPad(x, z));
+    if (stand.pad !== null) return fromStand(x, y + 1.6, z, stand.pad);
+  }
 
   const view = VIEWS[id];
   // Aim first: an orbiting view places itself relative to where it is looking,
@@ -177,7 +212,14 @@ export function placeCamera(rig: Group | null, alpha: number, id: CameraId, dire
     // around the aircraft and the aircraft stays centred.
     _offset.set(view.dx, view.dy * (1 - 0.7 * final), view.dz * switches.chase.value * back).applyEuler(_aim);
     const floor = groundHeight(x + _offset.x, z + _offset.z) + OVER_GROUND - (y + EYE_HEIGHT);
-    if (floor > _offset.y && floor - _offset.y < HIGHEST_STEP) _offset.y = floor;
+    const up = floor > _offset.y && floor - _offset.y < HIGHEST_STEP ? floor - _offset.y : 0;
+    step = cut ? up : damp(step, up, STEP_K, dt);
+    _offset.y += step;
+    const free = clear(x, y + EYE_HEIGHT, z);
+    share = cut ? free : damp(share, free, free < share ? IN_K : OUT_K, dt);
+    // Whatever the easing says, never as far as the wall itself.
+    share = Math.min(share, free + (WALL_ROOM - 0.5) / _offset.length());
+    _offset.multiplyScalar(share);
   } else {
     // Fixed to the airframe: dragging to look turns the camera in place, the
     // way a head in a seat or a camera bolted to a nose does.
@@ -200,6 +242,44 @@ export function placeCamera(rig: Group | null, alpha: number, id: CameraId, dire
   return 0;
 }
 
+/** How much of the way out along `_offset` there is before a building, 0 to 1. */
+function clear(x: number, y: number, z: number): number {
+  const length = _offset.length();
+  for (let s = 1; s < length + WALL_ROOM; s++) {
+    const k = s / length;
+    if (roofAt(x + _offset.x * k, z + _offset.z * k) + UNDER_IT > y + _offset.y * k) return clamp((s - WALL_ROOM) / length, CLOSEST, 1);
+  }
+  return 1;
+}
+
+/** From one point to another, level. */
+function aimFrom(fx: number, fy: number, fz: number, tx: number, ty: number, tz: number): void {
+  const dx = tx - fx;
+  const dz = tz - fz;
+  _aim.set(Math.atan2(ty - fy, Math.sqrt(dx * dx + dz * dz)), Math.atan2(-dx, -dz), 0);
+  seat.position.set(fx, fy, fz);
+  seat.quaternion.setFromEuler(_aim);
+}
+
+function ofPlace(pad: Pad): number {
+  const sin = Math.sin(pad.heading);
+  const cos = Math.cos(pad.heading);
+  aimFrom(
+    pad.x + sin * PLACE.ahead - cos * PLACE.right, pad.elevation + PLACE.up, pad.z + cos * PLACE.ahead + sin * PLACE.right,
+    pad.x + sin * LOOKS_AT.ahead - cos * LOOKS_AT.right, pad.elevation + LOOKS_AT.up, pad.z + cos * LOOKS_AT.ahead + sin * LOOKS_AT.right,
+  );
+  // The same with the page open and shut, so that nothing jumps when it closes.
+  const beside = lens.aspect > 1 ? lens.aspect * (1 - SHEET) : lens.aspect;
+  return Math.max(PLACE_FOV, 2 * Math.atan(PLACE_HALF / beside));
+}
+
+function fromAlongside(x: number, y: number, z: number, heading: number, dt: number): number {
+  sway += ALONGSIDE.rate * dt;
+  const from = heading + Math.PI - ALONGSIDE.from + ALONGSIDE.sway * Math.sin(sway);
+  aimFrom(x + Math.sin(from) * ALONGSIDE.away, y + ALONGSIDE.up, z + Math.cos(from) * ALONGSIDE.away, x, y, z);
+  return ALONGSIDE_FOV;
+}
+
 /** Turned to between the aircraft and the pad, and open as wide as it takes for both. */
 function fromStand(x: number, y: number, z: number, pad: Pad): number {
   const ax = x - stand.x;
@@ -211,10 +291,12 @@ function fromStand(x: number, y: number, z: number, pad: Pad): number {
   const a = Math.sqrt(ax * ax + ay * ay + az * az);
   const b = Math.sqrt(bx * bx + by * by + bz * bz);
   const apart = Math.acos(clamp((ax * bx + ay * by + az * bz) / (a * b), -1, 1));
-  // The aircraft is the nearer to the middle of the two: it is the one that moves.
-  const dx = (ax / a) * 0.58 + (bx / b) * 0.42;
-  const dy = (ay / a) * 0.58 + (by / b) * 0.42;
-  const dz = (az / a) * 0.58 + (bz / b) * 0.42;
+  // The aircraft is the nearer to the middle of the two: it is the one that moves. When there is
+  // no having both in the picture, as when it leaves right overhead, it is the aircraft that is.
+  const toPad = Math.min(0.42, OFF_CENTRE / apart);
+  const dx = (ax / a) * (1 - toPad) + (bx / b) * toPad;
+  const dy = (ay / a) * (1 - toPad) + (by / b) * toPad;
+  const dz = (az / a) * (1 - toPad) + (bz / b) * toPad;
   _aim.set(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)), Math.atan2(-dx, -dz), 0);
   seat.position.set(stand.x, stand.y, stand.z);
   seat.quaternion.setFromEuler(_aim);

@@ -12,7 +12,7 @@ cd flight-portfolio
 npm i three @react-three/fiber @react-three/drei @react-three/postprocessing
 
 # state, motion, audio
-npm i zustand gsap howler
+npm i zustand howler
 
 # dev
 npm i -D @types/three r3f-perf vite-plugin-glsl
@@ -25,9 +25,8 @@ npm i -D @types/three r3f-perf vite-plugin-glsl
 | `@react-three/fiber` | React renderer for Three. Keeps scene graph declarative. |
 | `@react-three/postprocessing` | Bloom / LUT / vignette / noise, all half-res capable |
 | `zustand` | Discrete state outside React's render cycle. No context re-render storms. |
-| `gsap` | Camera timelines for the move to the main display and back |
 | `howler` | Audio with explicit decode control and `rate()` for engine pitch |
-| `r3f-perf` | Live draw calls / triangles / GPU memory. Keep visible all through dev. |
+| `r3f-perf` | Live draw calls / triangles / GPU memory. In dev only, at `/?perf`; off otherwise. |
 
 **Do not install a physics engine.** No cannon, no rapier. The flight model is
 seven constants and some damping. A physics engine costs frames and control.
@@ -249,11 +248,17 @@ the same four inputs, so the flight model cannot tell them apart.
 ## Camera
 
 `scene/cameras.ts` places it and `scene/CameraRig.tsx` runs the frame. Whoever picks a view keeps it.
-BEST VIEW, which is how everybody starts, changes by itself (`direct`): by hand it is behind the
+Everybody starts in the seat. BEST VIEW, for whoever picks it, changes by itself (`direct`): by hand it is behind the
 aircraft, coming round after it in a turn, climbing and tilting down as the pad comes near so that the H
 is in the picture the whole way. On autopilot it is cut like a film: the take-off from a stand beside the
-pad, from outside, from the seat, and the landing from beside the pad it is landing on. After a landing it
-goes back to the seat, in front of the board. With reduced motion there are no cuts.
+pad, from outside, from the seat, and the landing from beside the pad it is landing on. After a landing
+by hand it goes back to the seat, in front of the board; after one by the autopilot it stands behind the
+aircraft with the terminal beyond it. With reduced motion there are no cuts.
+
+**Words over the picture.** The start screen and the pages cover part of the window. The camera does not turn
+away to make room, which would lean every tower: the lens is shifted, by writing the two off-centre terms
+of the projection matrix each frame. Anything that projects or picks goes through that matrix, so clicks
+and the names over the roofs stay right.
 
 From the seat a pad on the approach is hidden by the panel, whatever is done to the pad: the hood is three
 degrees below the horizon. So on the last 150 m the pilot sits up 30 cm to see over it, to within about
@@ -316,20 +321,19 @@ There is no fail state. `R` starts a new landing at any time.
 
 ---
 
-## Pages on the main display
+## Pages, and the screens in the panel
 
-The display is a face in the instrument panel, textured from a canvas (`scene/Displays.tsx`),
-so it moves with the aircraft on the same frame and sits behind a real bezel.
+A page is DOM: selectable, accessible, crisp. It is a sheet 62% of the window wide (`SHEET` in
+`scene/cameras.ts`, `62vw` in `ui/page.css`), and the picture is moved over to what is left. On a window
+taller than wide it is the whole window, and then **nothing is drawn behind it**: the last frame is still
+right, and a phone has better things to do.
 
-The page itself is DOM: selectable, accessible, crisp. It is mounted only once the camera has
-stopped square on to the display, and is sized by the same `FILL_HEIGHT` and `FILL_WIDTH` the
-camera uses, so it covers the screen exactly.
+Titles are `ui/Flaps.tsx`: plain letters in a row of cells, turned by an interval for under a second. A
+screen reader gets the words from the `aria-label` of whatever holds it.
 
-Do not go back to drei's `<Html transform>`. The browser composites it separately from the
-canvas, so it trails the aircraft by a frame and ignores depth.
-
-**Nothing is drawn behind an open page.** The aircraft waits, so the last frame is still right, and
-the browser keeps showing it. Scrolling text went from 38 fps to 144 on the owner's laptop.
+A screen in the panel is a face of the model, textured from a canvas (`scene/Displays.tsx`), so it moves
+with the aircraft on the same frame and sits behind a real bezel. Do not put DOM on one with drei's
+`<Html transform>`: the browser composites that separately, so it trails by a frame and ignores depth.
 
 **Throttle instrument texture updates to 10Hz, not 60Hz.** Nobody notices; you get
 frames back.
@@ -346,24 +350,33 @@ The most important 20 seconds in the project. Shader compilation happens on **fi
 render**, not on load — which is why sites stutter 4 seconds in. Kill it here.
 
 ```ts
-// 1. aircraft first — it is the only thing on screen at boot
-// 2. generate the pad and the city; download audio
-// 3. ENTER THE COCKPIT → user gesture unlocks audio
-// 4. precompile EVERY shader
+// 1. the loader: in index.html, moved by transforms alone, so it turns while the page is busy
+// 2. generate the pad and the city; download audio, decoded to memory (html5: false)
+// 3. precompile EVERY shader
 await renderer.compileAsync(scene, camera);
-
-// belt and braces: render one 1×1 frame with everything visible
-const size = renderer.getSize(new THREE.Vector2());
-scene.traverse(o => (o.visible = true));
-renderer.setSize(1, 1); renderer.render(scene, camera);
-renderer.setSize(size.x, size.y);
-
-// 5. warm pools — instantiate every particle, instanced mesh, pooled object
-// 6. Howler decode all audio (html5: false → decodes to memory)
-// 7. avionics self-test completes → the button is live
+// 4. belt and braces: render one frame with everything visible, into a 1×1 target
+// 5. the rehearsal, below
+// 6. every BOOT_STAGE ready, and twelve frames in a row on time → the loader fades
 ```
 
-Each stage advances the sequence. It reads as a pre-flight check, not a loading bar.
+**The rehearsal** (`rehearse` in `scene/WarmUp.tsx`). Compiling is not enough. The first time a page, the
+controls or a cockpit screen is shown, the browser has type to measure and pictures to hand over: 56 to 77 ms
+in one frame. So behind the loader the state is put through all of it: the seat with its nine screens, the
+settings, flying by hand, the four pages. Then it is put back as it was. It sets the state directly and does
+not `open` anything, so nothing is marked as read, and `#root` is inert meanwhile, so that nothing takes the
+focus or is read out. A machine that has not got through it in 5 seconds is let off the rest.
+
+---
+
+## An even pace
+
+A frame that takes 12 ms on a 144 Hz display was up for one refresh, or two, or three, in no order. Half to
+two thirds of all frames came after a different time than the one before, and that is seen as judder however
+high the average is. So the display's refresh is measured behind the loader, then what a frame costs in the
+heaviest view (`fit` in `scene/QualityProbe.tsx`: drawn to the end, by reading one pixel back), and
+`paceFor` in `sim/quality.ts` picks how many refreshes each one is up for: as few as fit, and never so many
+that it is slower than an ordinary display. If none fit, the resolution goes down a tier and it is measured
+again. `runFrames` in `scene/frameClock.ts` keeps to it, in place of R3F's own loop (`frameloop="never"`).
 
 ---
 
@@ -402,8 +415,9 @@ Each stage advances the sequence. It reads as a pre-flight check, not a loading 
 call, 2026-12-25).
 No SSAO, no SSR, no depth of field. Those four do 90% of the perceived quality.
 
-**Adaptive quality:** measure mean frame time over the first 3s of flight, silently
-select high / med / low. Manual override in SETTINGS.
+**Adaptive quality:** high / med / low is chosen behind the loader, see "An even pace", because a change
+costs one frame of 35 ms. In flight it only goes down, and only when a tenth of the frames have been late for
+two seconds running: a machine that has become slower since. Manual override in SETTINGS.
 
 ---
 
@@ -440,7 +454,7 @@ is that gesture. Problem solved by design.
 | Concern | Tool |
 |---|---|
 | Flight model correctness | `vitest` on pure `sim/` functions |
-| Frame budget | `r3f-perf` overlay, kept on all through development |
+| Frame budget | `r3f-perf` overlay at `/?perf` in development, and the budget checks in `npm run test:e2e` |
 | GC spikes | Chrome DevTools → Performance → Memory track |
 | Draw call inspection | Spector.js |
 | Real-device check | The worst laptop and mid-range Android available |

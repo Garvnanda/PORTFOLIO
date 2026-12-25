@@ -6,7 +6,11 @@
  * even when every frame is on time. `document.timeline` holds the frame's own timestamp,
  * which lands exactly on the display's refresh.
  */
-export const frameClock = { delta: 0 };
+export const frameClock = {
+  delta: 0, // s
+  /** s, the least there has to be between two frames: see `paceFor`, in `sim/quality.ts`. */
+  gap: 0,
+};
 
 let last = -1;
 
@@ -20,4 +24,16 @@ export function tickFrameClock(fallback: number): void {
   // The first frame has nothing to measure from.
   frameClock.delta = last < 0 ? 0 : Math.max(0, (now - last) / 1000);
   last = now;
+}
+
+/** In place of R3F's own loop, which draws at every refresh it can. @returns what stops it. */
+export function runFrames(draw: (seconds: number) => void): () => void {
+  let drawn = -Infinity; // ms
+  let id = requestAnimationFrame(function next(now) {
+    id = requestAnimationFrame(next);
+    if (now - drawn < frameClock.gap * 1000) return;
+    drawn = now;
+    draw(now / 1000);
+  });
+  return () => cancelAnimationFrame(id);
 }

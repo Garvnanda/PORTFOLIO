@@ -3,15 +3,161 @@
 Derived from `IMPLEMENTATION.md`. Update after every meaningful change.
 A phase is done only when its exit criterion passes.
 
-**Current phase:** Phases 3 to 7 are built. The project is waiting on the owner for five
-things, and on nothing else:
+**Current phase:** Phases 3 to 7 are built, and the content of Phase 8 is in. The project is waiting on the
+owner for five things, and on nothing else:
 
-1. **Write the content** — Phase 8. `content/portfolio.ts` first, then `content/radio.ts` and the
-   title in `index.html`. Until then every board and page shows stand-ins ("PROJECT 1").
+1. **Read what it says**, and add what the resume does not have: a picture for each project, links for
+   DevLens, BundleFlow and the live demos, and the tower's lines in `content/radio.ts`.
 2. **Fly it by hand.** The feel has never been signed off by a person (Phase 1's exit).
 3. **Listen to it.** The audio plays without errors, but nobody has heard it.
-4. **Deploy** — `vercel login`, then `vercel --prod`. The CLI's stored token is invalid.
+4. **Deploy** — `vercel login`, then `vercel --prod`. Checked and ready on 2026-12-26; the CLI is logged out.
 5. **The stranger test**, once there is a URL.
+
+---
+
+## 2026-12-26: ready for Vercel
+
+**The meter is off.** The `r3f-perf` overlay is shown in development at `/?perf` only, at the owner's request.
+It was never in the production build.
+
+**Checked** by a clean install from the lockfile, `vercel build`, and Chrome on what that made, served by the
+routes Vercel wrote: desktop, phone, the plain page, and a 10 Mbit line (loader at once, start screen after
+5.5 s, 3.7 MB). No error, no failed request, no request to another host, no placeholder.
+
+**Found and fixed**
+- The build would have failed on Vercel. `scripts/check-boundaries.mjs` cut the first character off its path,
+  which is right on Windows and turns an absolute path into a relative one on Linux. It also failed in any
+  folder with a space in its name.
+- `/portfolio/`, with a slash at the end, was a 404. It goes to `/portfolio` (`trailingSlash` in `vercel.json`).
+- Vercel compiles `api/` by the root `tsconfig.json`, which did not know Node's types: five errors in its log.
+- Node is pinned to 24, the version it is tested on.
+- A rule for `Cache-Control` that never matched `/` is gone. Vercel's own default does the same.
+
+**Left:** `npm audit` has five findings in development tools (Vite's server, Vitest) and none in what ships.
+`npm audit fix` updates them.
+
+---
+
+## 2026-12-25: a loader, and nothing late after it
+
+The owner: "if you want a loader, add that, but don't add the start jitter of even 0.1s".
+
+**The loader** is a helipad with blades turning over it, in `index.html`, so it is there before the site is.
+Behind it everything is loaded, and then gone through once: the seat, the settings, flying, all four pages
+(`rehearse` in `scene/WarmUp.tsx`). The black cover and "One moment, the city is still loading" are gone.
+2.5 seconds to the start screen on the owner's machine, from a local server.
+
+**An even pace.** The larger part of what looked like jitter was not slow frames but uneven ones: on a 144 Hz
+display a frame was up for one, two or three refreshes, in no order. The site now measures the display and
+itself behind the loader, and shows every frame for the same number of refreshes. See `TECHNICAL.md`.
+
+Integrated graphics, 1904 x 905, 144 Hz, by when frames were really drawn:
+
+| | Before | After |
+|---|---|---|
+| Longest frame, start screen | 56 ms | 21 ms |
+| FLY YOURSELF | 77 ms | 28 ms |
+| First page | 56 ms | 21 ms |
+| PROJECTS, first time | 70 ms | 21 ms |
+| Frames unlike the one before, start screen | 69% | 5% |
+| The same, flying | 49% | 6% |
+
+**Found on the way**
+- 70 ms on entering the cockpit was the browser drawing the old favicon, a stock one with 15 blur filters. It is
+  a helipad now, in four shapes.
+- Opening a page in the middle of a lift-off spoiled the next one: the aircraft hung 10 cm over the deck. An
+  older fault, that the rehearsal brought up every time. `settle` in `CameraRig.tsx` ends it.
+
+New browser test: `loader`. It fails if any frame after the loader takes 0.1 s.
+
+---
+
+## 2026-12-25: walls, smoothness and two start screens
+
+The owner: "i can bump my helicopter into the building", "some glitches and some smoothness issues", two
+start screens, and the seat as the camera to begin with.
+
+**Buildings.** They were met by a point under the mast, so 12 m of rotor went into every wall, and then the
+speed went to nothing in one step. Now `keepOff` in `sim/assist.ts` lets the aircraft go slower and slower
+towards a wall and never nearer than about 8 m, keeps what speed it has along it, and holds it above roofs, the
+river and the edge of a deck. The only roof to land on is the one with a deck. In rough flying through the real
+city part of the rotor was in a building 10% of the time, and is now never.
+
+**The camera behind** went into buildings and jumped by as much as 11 m where a roof began. It comes in when
+there is a wall behind it, and eases. Both are tested in `scene/flyingInTown.test.ts`.
+
+**Judder.** Flying took 13.7 ms a frame on integrated graphics at 1904 x 905, so on a 144 Hz screen frames came
+after two refreshes or three, in turn. The step down in resolution waited for a page to be opened, which
+nobody flying does. Now it is taken in the air, for one frame of 35 ms: 62 fps became 86.
+
+**Start.** FLY or PORTFOLIO, then FLY YOURSELF or AUTOMATED with the sky under them. Everybody starts in the
+1ST PERSON VIEW; BEST VIEW is still in the list.
+
+---
+
+## 2026-12-25: the owner's content
+
+Filled in from `resume.pdf` at the owner's request: name, role, seven projects, five awards, two jobs, a
+degree and two certificates, 40 skills in four groups, three ways to get in touch, the CV itself, and the
+title and description of the page. The line about aviation and travel is from `IDEA.md`. Nothing else is
+known, and nothing else is said.
+
+**New for it**
+- `AWARDS`: a list of hackathons on the ABOUT page, and a yellow line at the project that won it.
+- `results` of a project: the few numbers worth reading first, set large. 0.998 AUROC, 22 of 22.
+- A board gives as many entries a second row as there is room for, and of dates that do not fit beside a
+  name it keeps the last year.
+- LIVE is the sky over New Delhi, and no visitor is asked for a position any more.
+- The role is left out of the bar where it does not fit. On a phone it pushed the bar onto a third line.
+
+**Found on the way:** a sound that failed to load before the start screen was listening, behind an ad blocker
+for one, kept the site on its start screen for good. It came up once in a full run of the browser tests.
+Now it is listened for from the start, with a test (`src/audio/sound.test.ts`).
+
+**Kept quiet, as the owner asked:** the phone number is folded away under the other ways to get in touch, one
+click from being read, and is on no board, cockpit screen or search. "5x hackathon winner" is a small line
+over the list of hackathons and nowhere else: it was the first thing the start screen said.
+
+---
+
+## 2026-12-25: a portfolio from the first second
+
+The owner: "still not impressed, make it better as per your perspective". What was wrong with it, looked
+at as a stranger who has been sent a link: the start screen hid the city behind black; every flight ended
+in small text on a screen inside a metal frame; about 25 small buttons were in sight at all times; and the
+plain page looked like another site. `IDEA.md`, `PRD.md`, `ARCHITECTURE.md`, `TECHNICAL.md` and `README.md`
+are changed to match.
+
+**The start screen** is the city at dusk, live, with the helicopter going round over it and the owner's name
+in front. The list of self-tests is gone. On a phone the picture is above the words.
+
+**Pages** are a sheet down the right of the window, with the place they belong to beside it: the terminal
+with its board, and the aircraft on its pad. They used to lie on the cockpit's main display, where two
+thirds of the window were bezel. Projects are a list like a departure board and then one large section
+each; jobs are stops on a line; contacts are large enough to hit.
+
+**One yellow button** leads through all of it. AUTO DRIVE opens the first page at once, the foot of each
+page flies to the next, and the page there opens by itself a moment after landing.
+
+**Split-flap titles** (`ui/Flaps.tsx`), like the boards on the terminals, for the name, the pages and the
+projects. Nothing else on a page moves.
+
+**Fewer controls.** Sky and camera are two words, each with its choices behind it. The credit for the
+aircraft is at the foot of SETTINGS.
+
+**The plain page** has the same yellow, black and white, and is dark for whoever's computer is.
+
+**Also**
+- Taking off right overhead, the aircraft left the picture at the top. The camera beside the pad follows it, and the
+  cut to the next one comes sooner.
+- A page opened and closed again between two frames left the aircraft at the place before. A test found it.
+- `PageCamera.tsx` and the `gsap` package are gone. The lens is shifted, not turned, to make room for words.
+
+**Checked:** 384 unit tests; all 54 browser tests; build and boundary check. A few changes were made after the
+full browser run, and the tests they touch were run again. On the owner's laptop, at 1920 by 1000: 81
+fps on the start screen, 77 beside a page, 74 while scrolling it. The lap behind the name is at most 44
+draw calls and 122,665 triangles; the most anywhere is still 147,598 in flight, which is close to the
+ceiling of 150,000.
 
 ---
 

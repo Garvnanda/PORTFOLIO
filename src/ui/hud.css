@@ -4,7 +4,7 @@
   inset: 0;
   pointer-events: none;
   color: #cfe6df;
-  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-family: var(--sign);
   letter-spacing: 0.03em;
   text-shadow: 0 1px 3px rgb(0 0 0 / 60%);
 }
@@ -110,7 +110,7 @@
   border-radius: 5px;
   background: rgb(255 255 255 / 8%);
   color: #dbe6e6;
-  font: 600 9px/1 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font: 600 9px/1 var(--sign);
   letter-spacing: 0.04em;
   text-shadow: none;
   cursor: pointer;
@@ -217,7 +217,7 @@
   border: 0;
   background: none;
   color: #ffc81e;
-  font: 400 13px/1.35 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font: 400 13px/1.35 var(--sign);
   letter-spacing: 0;
   text-align: left;
   cursor: pointer;
@@ -294,7 +294,7 @@
   padding: 11px 18px;
   background: rgb(6 10 13 / 72%);
   color: #eef6f6;
-  font: 400 16px/1.45 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font: 400 16px/1.45 var(--sign);
   letter-spacing: 0;
 }
 
@@ -313,7 +313,7 @@
 .hud__bound span {
   display: block;
   color: #cfe6df;
-  font: 400 14px/1.4 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font: 400 14px/1.4 var(--sign);
   letter-spacing: 0;
 }
 
@@ -377,11 +377,7 @@
     max-width: 90vw;
   }
   .hud__foot {
-    bottom: 114px;
-  }
-  /* A narrow window on a desk has one more row there: who flies. */
-  body:has(.views__who) .hud__foot {
-    bottom: 142px;
+    bottom: 66px;
   }
   /* Only the last line put up: there is a city behind it. */
   .hud__board {

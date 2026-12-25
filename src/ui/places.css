@@ -17,7 +17,7 @@
   border: 0;
   background: none;
   color: #fff;
-  font: 400 13px/1.25 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font: 400 13px/1.25 var(--sign);
   text-align: center;
   /* Outlined, as names on a map are: what is behind them changes all the way. */
   -webkit-text-stroke: 3px rgb(10 12 14 / 80%);

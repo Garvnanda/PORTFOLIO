@@ -1,0 +1,33 @@
+/* `--size` is what the letters would like to be. The parent has to be a size container. */
+.flaps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.16em 0.42em;
+  font: 700 min(var(--size, 1em), calc(100cqw / (var(--longest) * 0.875))) / 1 var(--sign);
+  letter-spacing: 0;
+}
+.flaps b {
+  display: flex;
+  gap: 0.055em;
+}
+.flaps i {
+  position: relative;
+  display: grid;
+  /* An M is as wide as its flap, and has to overhang both sides of it alike. */
+  place-content: center;
+  width: 0.82em;
+  height: 1.2em;
+  border-radius: 0.06em;
+  background: linear-gradient(#2b2e32, #1f2226 49%, #15171a 51%, #1b1e21);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 5%);
+  color: #f6f3ea;
+  font-style: normal;
+}
+/* The hinge runs across in front of the letter. */
+.flaps i::after {
+  position: absolute;
+  inset: calc(50% - 0.5px) 0 auto;
+  height: max(1px, 0.02em);
+  background: #050607;
+  content: '';
+}

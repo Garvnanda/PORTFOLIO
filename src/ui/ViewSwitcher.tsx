@@ -6,13 +6,13 @@ import { VIEWS, VIEW_ORDER } from '../scene/views';
 import './viewSwitcher.css';
 
 /**
- * Who is flying, the sky over the city, and the camera. Three views, named the way the owner
- * names them, and BEST VIEW, which is whichever shows most of what is happening; three hours of
- * the day; three kinds of weather; and LIVE, which is all of it as it is outside right now.
+ * Who is flying, the sky over the city, and the camera, a word each until somebody wants to
+ * change it. Three views, named the way the owner names them, the first of which is where
+ * everybody starts, and BEST VIEW, which is whichever shows most of what is happening; three hours of the day; three kinds of weather;
+ * and LIVE, which is all of it as it is outside right now.
  *
- * Buttons rather than a key: `IDEA.md` budgets five keys and they are all
- * spoken for, and a view switch is the one control a visitor is most likely to
- * want before they have read anything.
+ * Buttons rather than a key: `IDEA.md` budgets five keys and they are all spoken for. The
+ * lists are the browser's own popovers, which close on a click elsewhere and on Escape.
  *
  * The buttons keep focus after a mouse click, which would normally mean SPACE
  * re-triggers the last one pressed instead of the context action — `sim/input.ts`
@@ -26,7 +26,7 @@ export function ViewSwitcher() {
 
   const { time, weather, live } = useSettings();
 
-  // The reading view and the start-up are different rooms, same as the HUD.
+  // The page and the start screen are different rooms, same as the HUD.
   if (phase === 'page' || phase === 'boot') return null;
 
   return (
@@ -41,22 +41,17 @@ export function ViewSwitcher() {
           </button>
         </div>
       )}
-      <div className="views__sky" role="group" aria-label="Sky">
-        {TIMES.map((t) => (
-          <button key={t} type="button" aria-pressed={t === time} onClick={() => useSettings.setState({ time: t, live: false })}>
-            {t}
-          </button>
-        ))}
-        {WEATHERS.map((w) => (
-          <button key={w} type="button" aria-pressed={w === weather} onClick={() => useSettings.setState({ weather: w, live: false })}>
-            {w}
-          </button>
-        ))}
-        <button type="button" className="views__live" aria-pressed={live} title="The sky as it is outside right now" onClick={() => void goLive(!live)}>
-          live
-        </button>
+      <button type="button" className="views__open" popoverTarget="sky">
+        sky <strong>{live ? 'live' : `${time}, ${weather}`}</strong>
+      </button>
+      <button type="button" className="views__open" popoverTarget="camera">
+        camera <strong>{chosen === null ? 'best view' : VIEWS[chosen].label}</strong>
+      </button>
+
+      <div id="sky" popover="auto" className="views__list views__sky" role="group" aria-label="Sky">
+        <SkyChoices />
       </div>
-      <nav className="views__cameras" aria-label="Camera view">
+      <nav id="camera" popover="auto" className="views__list views__cameras" aria-label="Camera view">
         <button type="button" onClick={() => choose(null)} aria-pressed={chosen === null}>
           best view
         </button>
@@ -67,5 +62,29 @@ export function ViewSwitcher() {
         ))}
       </nav>
     </div>
+  );
+}
+
+/** The hour, the weather, and LIVE. Also on the start screen, where the first of them is picked. */
+export function SkyChoices() {
+  const { time, weather, live } = useSettings();
+  return (
+    <>
+      {TIMES.map((t) => (
+        <button key={t} type="button" aria-pressed={t === time} onClick={() => useSettings.setState({ time: t, live: false })}>
+          {t}
+        </button>
+      ))}
+      <hr />
+      {WEATHERS.map((w) => (
+        <button key={w} type="button" aria-pressed={w === weather} onClick={() => useSettings.setState({ weather: w, live: false })}>
+          {w}
+        </button>
+      ))}
+      <hr />
+      <button type="button" className="views__live" aria-pressed={live} title="The sky as it is outside right now" onClick={() => void goLive(!live)}>
+        live
+      </button>
+    </>
   );
 }

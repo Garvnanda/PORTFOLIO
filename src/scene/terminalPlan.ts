@@ -30,9 +30,10 @@ export interface Row {
 type Open = Row['open'];
 
 const cut = (value: string, room: number): string => (value.length <= room ? value : `${value.slice(0, Math.max(room - 2, 0)).trimEnd()}..`);
-/** One thing at each end of the row. The right end is short and stays whole. */
+/** One thing at each end of the row. The right end stays whole, but of dates that leave no room for the left one, only the last year. */
 function ends(left: string, right: string, open: Open, amberLeft = 0): Row {
-  const end = cut(right.toUpperCase(), COLUMNS - 8);
+  const tight = left.length + 1 + right.length > COLUMNS;
+  const end = cut(((tight && right.match(/\d{4}/g)?.at(-1)) || right).toUpperCase(), COLUMNS - 8);
   const start = cut(left.toUpperCase(), COLUMNS - (end ? end.length + 1 : 0));
   return { text: start.padEnd(COLUMNS - end.length) + end, amber: amberLeft ? [0, amberLeft] : [COLUMNS - end.length, COLUMNS], open };
 }
@@ -53,7 +54,7 @@ function about(): Row[] {
   const open: Open = { section: 'about', item: 0 };
   const line = (text: string, amber: boolean): Row => ({ text, amber: amber ? [0, COLUMNS] : [0, 0], open });
   const [{ name, note }] = ENTRIES.about;
-  const rows = [...wrap(name, 2).map((t) => line(t, false)), ...wrap(note, 1).map((t) => line(t, true))];
+  const rows = [...wrap(name, 2).map((t) => line(t, false)), ...wrap(note, 2).map((t) => line(t, true))];
   const skills = SKILLS.flatMap((g) => g.skills).map((s) => written(s)).filter(Boolean).join(' ');
   const left = ROWS - rows.length - 1;
   rows.push(...wrap(written(PROFILE.summary, 'One or two sentences on what you do go here'), left).map((t) => line(t, false)));
@@ -61,10 +62,11 @@ function about(): Row[] {
   return [...rows, { ...ends('Skills', '', { section: 'skills', item: 0 }), text: cut(`SKILLS ${skills || 'ALL OF THEM'}`.toUpperCase(), COLUMNS), amber: [7, COLUMNS] }];
 }
 
-/** Two rows each while there is room for it. What does not fit is still on the page, and the last row says how much that is. */
+/** A row each, and a second for as many as there is room for. What does not fit is still on the page, and the last row says how much that is. */
 function list(rows: readonly Row[], notes: readonly string[], what: string, section: SectionId): Row[] {
-  if (rows.length * 2 <= ROWS) return rows.flatMap((r, i): Row[] => [r, { text: cut(`  ${notes[i].toUpperCase()}`, COLUMNS), amber: [0, COLUMNS], open: r.open }]);
-  return rows.length <= ROWS ? [...rows] : [...rows.slice(0, ROWS - 1), ends(`And ${rows.length - ROWS + 1} more ${what}`, '', { section, item: ROWS - 1 })];
+  const spare = ROWS - rows.length;
+  if (spare >= 0) return rows.flatMap((r, i): Row[] => (i < spare ? [r, { text: cut(`  ${notes[i].toUpperCase()}`, COLUMNS), amber: [0, COLUMNS], open: r.open }] : [r]));
+  return [...rows.slice(0, ROWS - 1), ends(`And ${rows.length - ROWS + 1} more ${what}`, '', { section, item: ROWS - 1 })];
 }
 
 const BLANK: Row = { text: '', amber: [0, 0], open: null };

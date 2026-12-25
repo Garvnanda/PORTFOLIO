@@ -1,35 +1,23 @@
-/* Bottom right, above the licence credit: who flies, the sky and the cameras, a line each.
-   Words, with the chosen one underlined, because boxes in a stack were a control panel
-   in front of a control panel. */
+/* Bottom right, one line: who flies, the sky and the camera. The choices behind the last two
+   come up out of it. */
 .views {
   position: fixed;
   right: 18px;
-  bottom: 42px;
-  display: grid;
-  justify-items: end;
+  bottom: 18px;
+  display: flex;
+  align-items: stretch;
   gap: 2px;
-  padding: 6px 8px;
-  background: rgb(8 10 12 / 58%);
-  color: #c9cac6;
-  font: 600 12px/1 'Helvetica Neue', Helvetica, Arial, sans-serif;
-  letter-spacing: 0.03em;
+  color: #d5d4cd;
+  font: 600 13px/1 var(--sign);
+  letter-spacing: 0.02em;
 }
-.views__who,
-.views__sky,
-.views__cameras {
+.views__who {
   display: flex;
 }
-/* Between the hours, the weather and what is outside. */
-.views__sky button:nth-child(4),
-.views__sky button:nth-child(7) {
-  margin-left: 15px;
-}
-
 .views button {
-  padding: 10px 8px 6px;
+  padding: 13px 14px;
   border: 0;
-  border-bottom: 2px solid transparent;
-  background: none;
+  background: rgb(10 12 14 / 78%);
   color: inherit;
   font: inherit;
   letter-spacing: inherit;
@@ -38,11 +26,46 @@
   cursor: pointer;
 }
 .views button:hover {
+  color: #ffc81e;
+}
+.views__who button[aria-pressed='true'] {
+  background: #ffc81e;
+  color: #14120c;
+}
+.views__open {
+  margin-left: 6px;
+  color: #a3a29b;
+}
+.views__open strong {
+  margin-left: 0.5em;
+  color: #f6f3ea;
+  font-weight: 600;
+}
+
+.views__list {
+  inset: auto 18px 66px auto;
+  margin: 0;
+  padding: 6px;
+  border: 0;
+  background: #0f1113;
+  color: #d5d4cd;
+}
+.views__list:popover-open {
+  display: grid;
+}
+.views__list button {
+  background: none;
+  text-align: left;
+}
+.views__list button[aria-pressed='true'] {
+  box-shadow: inset 3px 0 #ffc81e;
   color: #fff;
 }
-.views button[aria-pressed='true'] {
-  border-color: #ffc81e;
-  color: #fff;
+.views__list hr {
+  width: 100%;
+  margin: 4px 0;
+  border: 0;
+  border-top: 1px solid #34383b;
 }
 
 /* Mouse clicks leave focus on the button; only show a ring for keyboard use. */
@@ -51,26 +74,25 @@
   outline-offset: -2px;
 }
 
-/* Across the bottom: stacked, they stood in front of the keys a thumb is there to press. */
 @media (max-width: 700px) {
   .views {
     right: 0;
-    bottom: 28px;
+    bottom: 0;
     left: 0;
-    justify-items: stretch;
-    padding: 2px 6px;
-    font-size: 10.5px;
-    letter-spacing: 0;
-  }
-  .views__who,
-  .views__sky,
-  .views__cameras {
-    justify-content: space-between;
-  }
-  .views__sky button:nth-child(n) {
-    margin: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    background: rgb(10 12 14 / 78%);
+    font-size: 11.5px;
   }
   .views button {
-    padding: 13px 4px 9px;
+    padding: 16px 11px;
+    background: none;
+  }
+  .views__open {
+    flex: 1;
+    margin: 0;
+  }
+  .views__list {
+    inset: auto 0 54px;
+    width: auto;
   }
 }

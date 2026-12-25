@@ -13,6 +13,7 @@ const gone: string[] = [];
 vi.mock('../sim/input', () => ({ press: (code: string) => gone.push(code) }));
 vi.mock('../sim/look', () => ({ lookAhead: () => gone.push('ahead'), resetLook: () => {} }));
 vi.stubGlobal('location', { assign: (to: string) => gone.push(to), search: '' });
+vi.stubGlobal('window', { open: (to: string) => gone.push(to) });
 vi.stubGlobal('document', { fullscreenElement: null, documentElement: { requestFullscreen: () => (gone.push('full'), undefined) } });
 
 const { CONTROLS, CDU_PAGES } = await import('../content/cockpit');
@@ -21,7 +22,7 @@ const { switches } = await import('../scene/switches');
 const { useGame } = await import('./useGame');
 const { useSettings } = await import('./useSettings');
 const { cduLines, flyTo, goLive, goTo, markOf, nameOf, operate, readPane, reading, standing, understand, useCockpit } = await import('./useCockpit');
-const { PROJECTS, SECTIONS } = await import('../content/portfolio');
+const { AWARDS, PROJECTS, SECTIONS, SKILLS } = await import('../content/portfolio');
 const { CAREER, KEPT_AT } = await import('./library');
 const { PADS } = await import('../sim/pad');
 
@@ -100,7 +101,7 @@ describe('the cockpit', () => {
     expect(useCockpit.getState().page).toBe('find');
     useCockpit.setState({ scratch: 'email' });
     operate(280);
-    expect(cduLines('find').map((l) => l?.text)).toEqual(['EMAIL']);
+    expect(cduLines('find')[0]?.text).toBe('EMAIL'); // the way to write one, before any job that had to do with it
     operate(227); // the line it is on
     expect(useGame.getState()).toMatchObject({ phase: 'page', section: 'contact' });
   });
@@ -110,9 +111,9 @@ describe('the cockpit', () => {
       for (const { id, pad } of SECTIONS) {
         useGame.setState({ phase, view: 'third', overhead: true, onPad: false });
         useGame.getState().open(id);
-        expect(useGame.getState()).toMatchObject({ phase: 'page', section: id, item: 0, view: 'first', overhead: false, pad });
+        expect(useGame.getState()).toMatchObject({ phase: 'page', section: id, item: 0, view: 'stand', overhead: false, pad });
         useGame.getState().close();
-        expect(useGame.getState()).toMatchObject({ phase: 'landed', pad, onPad: true, stopRead: true, reading: false });
+        expect(useGame.getState()).toMatchObject({ phase: 'landed', pad, onPad: true, stopRead: true });
       }
     }
     useGame.setState({ phase: 'boot' });
@@ -203,6 +204,7 @@ describe('the cockpit', () => {
   it('follows the sky outside, by the clock alone if that is all there is, until one is picked by hand', async () => {
     // No geolocation and no network here: the least a visitor can have.
     vi.stubGlobal('navigator', {});
+    vi.stubGlobal('fetch', () => Promise.reject(new Error('no network')));
     await goLive(true);
     expect(useSettings.getState()).toMatchObject({ live: true, time: byClock(new Date()), weather: 'clear' });
     operate(93);
@@ -218,6 +220,14 @@ describe('the cockpit', () => {
       expect(lines.length, name).toBeLessThanOrEqual(12);
     }
   });
+});
+
+// One is found from the other by its name, so a name spelled two ways is a link that goes nowhere.
+it('every skill a project used is in the list, and every award is for a project that is', () => {
+  const skills = SKILLS.flatMap((g) => g.skills);
+  expect(new Set(skills).size).toBe(skills.length);
+  for (const p of PROJECTS) for (const skill of p.skills) expect(skills, p.name).toContain(skill);
+  for (const a of AWARDS) expect(PROJECTS.map((p) => p.name)).toContain(a.project);
 });
 
 describe('the sky outside', () => {

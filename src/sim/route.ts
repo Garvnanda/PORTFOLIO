@@ -348,6 +348,31 @@ export function stepRoute(f: Flight, dt: number): boolean {
   return true;
 }
 
+/**
+ * What there is to see behind the start screen: the aircraft going round over the middle of
+ * the city, for as long as somebody takes to read who this is. A test checks it against every
+ * roof on the way.
+ */
+export const LAP = { x: 0, z: 290, radius: 170, height: 57, speed: 25 } as const; // m, m/s
+let lap = -0.97; // rad round it, so that it begins with the sunset and the towers ahead
+export function circle(f: Flight, dt: number): void {
+  f.prevPos.x = f.pos.x;
+  f.prevPos.y = f.pos.y;
+  f.prevPos.z = f.pos.z;
+  f.prevPitch = f.pitch;
+  f.prevRoll = f.roll;
+  f.prevHeading = f.heading;
+  lap += (LAP.speed / LAP.radius) * dt;
+  f.pos.x = LAP.x + LAP.radius * Math.sin(lap);
+  f.pos.y = LAP.height;
+  f.pos.z = LAP.z + LAP.radius * Math.cos(lap);
+  f.heading = lap + Math.PI / 2;
+  f.pitch = -0.07;
+  f.roll = -Math.atan((LAP.speed * LAP.speed) / (LAP.radius * 9.81));
+  f.speed = LAP.speed;
+  f.onGround = false;
+}
+
 /** Which ring was flown through in the last step, or -1. */
 export function throughGate(f: Flight): number {
   const pad = route.course;

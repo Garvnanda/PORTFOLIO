@@ -1,7 +1,9 @@
-import { useFrame } from '@react-three/fiber';
-import { probeFrame, resetProbe, type Probe } from '../sim/quality';
+import { useEffect } from 'react';
+import { advance, useFrame } from '@react-three/fiber';
+import { mostRefreshes, paceFor, probeFrame, resetProbe, type Probe } from '../sim/quality';
 import { useGame, type Tier } from '../store/useGame';
-import { frameClock } from './frameClock';
+import { useSettings } from '../store/useSettings';
+import { frameClock, runFrames } from './frameClock';
 
 /**
  * Picks a quality tier, silently.
@@ -10,12 +12,10 @@ import { frameClock } from './frameClock';
  * a weak GPU, and the only one that can change without recompiling a shader — a "low"
  * that dropped the post stack would cause the very hitch it was trying to avoid.
  *
- * Changing it still costs one long frame while the buffers are rebuilt, so it only ever
- * happens while nobody can see it: under the start screen, or behind a page that has been
- * opened to read. What is learned in the air waits until then.
- *
- * Two bad windows running, not one: the seconds after start-up are when the browser is
- * busiest with everything else, and one of those cost a capable laptop its sharpness.
+ * Changing it costs one frame of about 35 ms while the buffers are rebuilt, so it is settled
+ * behind the loader: `fit` has a few frames drawn to the end, and steps down until one fits.
+ * What `QualityProbe` does after that is for a machine that has become slower since, on a flat
+ * battery for one. That hitch is the better bargain than every other frame late.
  *
  * It only ever steps down. A resolution that hunts back and forth is worse than either
  * end of it.
@@ -36,21 +36,54 @@ const STRIKES = 2;
 
 const probe: Probe = { frames: 0, late: 0, elapsed: 0 };
 let settle = SETTLE;
-let settled = false;
-let struggling = false;
 let strikes = 0;
 
+// --- Behind the loader
+
+const LOOKS = 7; // frames
+/** The first ones still have the last size, or the last view, in them. */
+const SKIPPED = 2;
+
+const took = new Float32Array(LOOKS); // s
+const _pixel = new Uint8Array(4);
+let looks = LOOKS;
+let began = 0; // ms
+
+/**
+ * Called with the heaviest view there is on the screen.
+ * @param refresh s, of the display. @returns how many of them each frame is to be up for.
+ */
+export async function fit(refresh: number, frame: () => Promise<number>): Promise<number> {
+  for (;;) {
+    looks = 0;
+    while (looks < LOOKS) await frame();
+    const pace = paceFor(took.slice(SKIPPED).sort()[(LOOKS - SKIPPED) >> 1], refresh);
+    const { autoTier } = useGame.getState();
+    // What somebody has set by hand stays as they set it.
+    if (pace !== null || autoTier === 'low' || useSettings.getState().quality !== 'auto') return pace ?? mostRefreshes(refresh);
+    stepDown(autoTier);
+  }
+}
+
 export function QualityProbe() {
+  useEffect(() => runFrames(advance), []);
   useFrame(() => {
-    const { phase, ready, autoTier, reading } = useGame.getState();
+    began = performance.now();
+  }, -1);
+  // After the picture is drawn. Reading any of it back waits until it really is.
+  useFrame(({ gl }) => {
+    if (looks >= LOOKS) return;
+    const context = gl.getContext();
+    gl.setRenderTarget(null);
+    context.readPixels(0, 0, 1, 1, context.RGBA, context.UNSIGNED_BYTE, _pixel);
+    took[looks++] = (performance.now() - began) / 1000;
+  }, 2);
+  useFrame(() => {
+    const { phase, ready, autoTier } = useGame.getState();
     if (!ready.displays) return;
 
-    if (phase === 'page' && reading && struggling) {
-      struggling = false;
-      stepDown(autoTier);
-      return;
-    }
-    if (!(phase === 'boot' && !settled) && phase !== 'flying') {
+    // Not beside a page: what is drawn there is still, and scrolling is what it would be judging.
+    if (phase === 'page' || phase === 'boot') {
       resetProbe(probe);
       return;
     }
@@ -61,11 +94,10 @@ export function QualityProbe() {
 
     const smooth = probeFrame(probe, frameClock.delta);
     if (smooth === null) return;
-    if (phase === 'flying') {
-      // The last verdict wins: one busy second should not cost the whole session.
-      struggling = !smooth;
-    } else if (smooth || autoTier === 'low') settled = true;
-    else if (++strikes === STRIKES) stepDown(autoTier);
+    if (smooth || autoTier === 'low') {
+      // One busy second should not cost the whole session.
+      strikes = 0;
+    } else if (++strikes === STRIKES) stepDown(autoTier);
   });
   return null;
 }

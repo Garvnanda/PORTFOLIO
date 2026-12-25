@@ -34,7 +34,7 @@ export const TOWN = { x: 0, z: 288, radius: 620, ceiling: 300 } as const; // m
  * buildings are `scene/city.ts`, which calls `raise` for each as it puts it up: with no city
  * there are simply no roofs, which is how the tests of the flight model want it.
  */
-const CELL = 2; // m
+export const CELL = 2; // m
 const ACROSS = Math.ceil((TOWN.radius * 2) / CELL) + 40;
 const roofs = new Float32Array(ACROSS * ACROSS);
 const column = (x: number): number => Math.floor((x - TOWN.x) / CELL) + ACROSS / 2;

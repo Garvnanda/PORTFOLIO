@@ -19,12 +19,16 @@ with the same care as the sim.
 ## Functional requirements
 
 ### FR1 — Start screen
-- Says whose site this is: name, role, one or two sentences. Over the dark cockpit
-- Asks who flies, AUTO DRIVE or MANUAL. Either is the way in, and the gesture that lets sound play.
+- Says whose site this is: name, role, one or two sentences. Behind it is the city itself, live, with the
+  helicopter going round over it
+- Two screens. The first says who this is and asks FLY or PORTFOLIO, which is the plain page. The second has
+  FLY YOURSELF, AUTOMATED and the sky, and nothing else. Either of the two is the way in, and the gesture that lets sound play.
   A phone, which has nothing to fly with, has one START button. A link to the plain page is below
-- Loading and shader compilation happen behind it, shown as a short self-test
-- Says in one line each what the four places are and what flying is for
-- The visit starts standing on the first pad, with the first screens in view
+- A loader stands in front of it: a helipad with the blades going round over it, a bar, and the link to the
+  plain page. Everything is loaded, compiled and gone through once behind it, so that nothing stalls after it:
+  no frame of 0.1 s, on the first screen, on the way in, on the first page or at take-off
+- Says in one line what the city is
+- AUTO DRIVE starts with the first page open, beside the first pad. MANUAL starts in the seat on that pad
 
 ### FR2 — Flight
 - The aircraft is a helicopter; the landing sites are helipads
@@ -39,7 +43,7 @@ with the same care as the sim.
   puts up a line about it, which opens it
 - The cockpit's stick, collective and pedals follow the controls and can be dragged
 - Player controls cyclic (forward, back and turn) and collective only
-- Aircraft cannot crash or stall: by hand it brakes before a wall, climbs over a roof, stays over the
+- Aircraft cannot crash or stall: by hand it cannot touch a building with any part of it, brakes before a wall, climbs over a roof, stays over the
   city, and is drawn to the middle of a deck it is nearly down on
 - The pad it is bound for can be seen from anywhere in town, in any weather: a beam of light stands on it,
   its name shows how far it is, and at the side of the picture an arrow says which way it is. On the way
@@ -63,13 +67,17 @@ with the same care as the sim.
   for each thing there is to read
 - Everything opens from anywhere, at any time: a row of a board, a name over the city, the bar, the
   panel's screens, keys and lamps, the computer, or a landing
-- A section opens on the panel's main display. The camera eases to a straight-on view, and the
-  aircraft waits. Going back leaves the visitor on the pad where that section is kept
+- A section opens as a page down the right of the window. Beside it, live, is the place it is kept at: the
+  terminal, and the aircraft on its pad. Closing it leaves the visitor there
+- The foot of a page flies to the next one. Whoever the autopilot has flown somewhere has the page there
+  open by itself a moment after landing, so that one button leads through the whole portfolio
 - The panel shows real content before anything is opened: a project, a skill group, a job
 - A skill leads to the projects that used it. The computer searches everything written
 - Everything comes from one file, `content/portfolio.ts`
+- At rest the screen has on it the bar, what to do next, who flies, the sky and the camera. The choices of
+  sky and camera are a list behind each of those two words
 - The visitor chooses the sky: DAY, DUSK or NIGHT; CLEAR, HAZE or RAIN; or LIVE, which follows the
-  real time and weather where they are (or where the owner is, once `SKY_AT` is filled in). LIVE asks
+  real time and weather where they are (or, as it is set now, over the owner's city: `SKY_AT`). LIVE asks
   first, sends no more than a rough place (0.1°), and falls back to the clock
 
 ### FR5 — Plain page
@@ -104,14 +112,14 @@ build exists to serve.
 
 ## Content model
 
-Content is **placeholder until the build is complete.** The agent must never invent
-biography, project descriptions, dates, or personal facts. Structure is built now;
-data is poured in later by the owner.
+The content was filled in on 2026-12-25 from the owner's resume, at the owner's request. The agent must
+still never invent biography, project descriptions, dates, or personal facts: what the resume does not say
+is left out.
 
 Six lists, by subject, kept at four places in one city. Decided with the owner's changes of direction
 on 2026-12-25; it replaces the four chapters and the four cities.
 
-The aircraft is a third-party model under CC BY 4.0, so its credit line has to stay on the page.
+The aircraft is a third-party model under CC BY 4.0, so its credit line has to stay on the site. It is at the foot of SETTINGS.
 Everything else is our own.
 
 ## Success criteria
