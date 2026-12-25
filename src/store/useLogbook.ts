@@ -1,16 +1,19 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { CONTROLS } from '../content/cockpit';
 import { SECTIONS, type SectionId } from '../content/portfolio';
 import { PADS as PLACES } from '../sim/pad';
 import { safeStorage } from './persistence';
 
-/** What this browser remembers: what has been read, and landings flown by hand. */
+/** What this browser remembers: what has been read, landings flown by hand, and what in the cockpit has been tried. */
 export interface Logbook {
   flights: number;
   /** Best score per pad, null until it has been landed at. */
   best: (number | null)[];
   /** Which sections have been opened, in the order of SECTIONS. */
   read: boolean[];
+  /** Every control that has been worked at least once, by number, in the order they were found. */
+  tried: readonly number[];
 }
 
 const PADS = PLACES.length;
@@ -18,6 +21,7 @@ const empty = (): Logbook => ({
   flights: 0,
   best: Array.from({ length: PADS }, () => null),
   read: SECTIONS.map(() => false),
+  tried: [],
 });
 
 const isScore = (v: unknown): v is number =>
@@ -32,6 +36,7 @@ export function readLogbook(saved: unknown): Logbook {
     const best: unknown = Array.isArray(s.best) ? s.best[i] : null;
     if (isScore(best)) book.best[i] = best;
   }
+  if (Array.isArray(s.tried)) book.tried = [...new Set(s.tried as unknown[])].filter((id): id is number => typeof id === 'number' && id in CONTROLS);
   book.read = book.read.map((_, i) => Array.isArray(s.read) && s.read[i] === true);
   return book;
 }
@@ -50,12 +55,23 @@ export const useLogbook = create<Logbook>()(
     name: 'flight-logbook',
     storage: createJSONStorage(() => safeStorage),
     merge: (saved) => readLogbook(saved),
+    // There is a section more than there was, in the middle, and what has been read is kept by number.
+    version: 1,
+    migrate: (saved) => ({ ...readLogbook(saved), read: empty().read }),
   }),
 );
 
 export const logLanding = (pad: number, score: number): void => {
   useLogbook.setState((book) => withLanding(book, pad, score));
 };
+
+/** @returns how many there have been by now, or 0 if this one had been tried before. */
+export function markTried(id: number): number {
+  const { tried } = useLogbook.getState();
+  if (tried.includes(id)) return 0;
+  useLogbook.setState({ tried: [...tried, id] });
+  return tried.length + 1;
+}
 
 const placeOf = (id: SectionId): number => SECTIONS.findIndex((s) => s.id === id);
 export const hasRead = (book: Logbook, id: SectionId): boolean => book.read[placeOf(id)];

@@ -1,293 +1,225 @@
-/* Overlay only. Never intercepts a click — the canvas is underneath all of it. */
+/* Overlay only. Never intercepts a click: the canvas is underneath all of it. */
 .hud {
   position: fixed;
   inset: 0;
   pointer-events: none;
   color: var(--paper);
   font-family: var(--sign);
+  transition: opacity 500ms ease;
 }
 
-/* Fades with the camera tween, so the instruments leave as the panel arrives. */
+/* Fades with the camera, so the prompt leaves as the page arrives. */
 .hud--stowed {
   opacity: 0;
 }
 
-.hud {
-  transition: opacity 500ms ease;
-}
-
 .hud__strip {
   display: flex;
-  gap: 28px;
+  gap: 26px;
   width: max-content;
-  margin: 66px 18px 0;
-  padding: 9px 16px;
-  background: var(--side);
+  margin: 72px 22px 0;
 }
-
 .hud__item {
   min-width: 74px;
+  text-shadow: 0 1px 10px rgb(0 0 0 / 0.8);
 }
-
 .hud__item dt {
-  color: var(--soft);
-  font-size: 11px;
+  font-size: 12px;
 }
-
 .hud__item dd {
   margin: 0;
-  font-size: 22px;
+  font-size: 24px;
   /* Tabular figures stop the readout jittering as digits change width. */
   font-variant-numeric: tabular-nums;
 }
 
+/* What the pilot says, where subtitles always are. */
 .hud__voice {
   position: absolute;
-  top: 68px;
+  bottom: 26px;
   left: 50%;
-  display: grid;
-  justify-items: center;
-  gap: 8px;
   width: max-content;
-  max-width: 44vw;
-  transform: translateX(-50%);
+  max-width: min(46ch, 44vw);
+  translate: -50% 0;
 }
-
-.hud__radio,
-.hud__caption {
+.hud__voice p {
   margin: 0;
-  padding: 8px 16px;
-  background: var(--side);
-  font-size: 14px;
+  font-size: 19px;
+  line-height: 1.75;
+  text-align: center;
+  text-wrap: balance;
 }
-.hud__radio {
-  background: var(--paper);
-  color: var(--ink);
-}
-.hud__radio strong {
-  margin-right: 10px;
-  font-size: 22px;
-}
-.hud__radio span {
-  display: block;
-  color: var(--soft);
-  font-size: 12px;
+/* As wide as each line is, and no wider. */
+.hud__voice span {
+  padding: 0.24em 0.7em 0.3em;
+  background: rgb(0 0 0 / 0.74);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
 }
 
+/* Bottom left: the middle is the pedestal, and every key on it is there to be pressed. */
 .hud__foot {
-  /* Bottom left: the middle is the pedestal, and every key on it is there to be pressed. */
   position: absolute;
-  bottom: 22px;
-  left: 18px;
+  bottom: 24px;
+  left: 22px;
   display: grid;
   justify-items: start;
   gap: 10px;
 }
-
-/* Laid out as they are under the hand. The one to press next is yellow, one that is down is paper. */
-.hud__keys {
-  display: grid;
-  grid-template-columns: repeat(3, 52px) 18px 52px;
-  gap: 5px;
-  width: max-content;
-  margin: 10px 18px 0;
-  padding: 12px;
-  background: var(--side);
-}
-.hud__keys button {
-  display: grid;
-  grid-column: 1;
-  gap: 3px;
-  justify-items: center;
-  padding: 7px 0 5px;
-  border: 0;
-  border-radius: 12px;
-  background: color-mix(in srgb, currentcolor 15%, transparent);
-  color: inherit;
-  font: 600 11px/1 var(--sign);
-  cursor: pointer;
-  pointer-events: auto;
-  touch-action: none;
-}
-.hud__keys button:nth-child(1),
-.hud__keys button:nth-child(4) {
-  grid-column: 2;
-}
-.hud__keys button:nth-child(5) {
-  grid-column: 3;
-}
-.hud__keys button:nth-child(2),
-.hud__keys button:nth-child(6) {
-  grid-column: 5;
-}
-.hud__keys button:nth-child(-n + 2) {
-  grid-row: 1;
-}
-.hud__keys button:nth-child(n + 3) {
-  grid-row: 2;
-}
-.hud .hud__keys kbd {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  font-size: 19px;
-  font-weight: 700;
-}
-.hud__keys button[data-next='true'] {
-  background: var(--sun);
-  color: var(--ink);
-}
-.hud__keys button[data-down='true'] {
-  background: var(--paper);
-  color: var(--ink);
-}
-
-/* A yellow card, like the key it is about. */
-.hud__coach {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  padding: 9px 18px 9px 10px;
-  background: var(--sun);
-  color: var(--ink);
-  font-size: 18px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-.hud .hud__coach kbd {
-  min-width: 14px;
-  padding: 6px 11px;
-  border-radius: 9px;
-  background: var(--ink);
-  color: var(--sun);
-  text-align: center;
-}
-
-/* What the rings have put up so far, in the lines of the board it is on its way to. */
-.hud__board {
-  position: absolute;
-  top: 68px;
-  right: 18px;
-  width: min(330px, 30vw);
-  padding: 12px 16px 8px;
-  background: var(--side);
-}
-.hud__board h2 {
-  display: flex;
-  justify-content: space-between;
-  margin: 0 0 6px;
-  font-size: 16px;
-  font-weight: 700;
-}
-.hud__board h2 span {
-  font-variant-numeric: tabular-nums;
-}
-.hud__board ol {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.hud__board li {
-  border-top: 1px solid var(--line);
-}
-.hud__board i {
-  display: block;
-  height: 30px;
-  opacity: 0.6;
-  background: radial-gradient(circle at 9px 50%, transparent 5px, currentcolor 6px 7px, transparent 8px);
-}
-.hud__board button {
-  display: block;
-  width: 100%;
-  padding: 8px 0 7px;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: 400 13px/1.35 var(--sign);
-  text-align: left;
-  cursor: pointer;
-  pointer-events: auto;
-}
-.hud__board strong,
-.hud__board button span {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.hud__board strong {
-  font-size: 16px;
-}
-.hud__board button span {
-  color: var(--soft);
-}
-.hud__board button:hover strong {
-  text-decoration: underline;
-}
-.hud__board button:focus-visible {
-  outline: 2px solid var(--paper);
-  outline-offset: 2px;
-}
-
-.hud kbd {
-  padding: 0.35em 0.75em;
-  border-radius: 99em;
-  font: inherit;
-}
-
 .hud__prompt {
   font-size: 17px;
   pointer-events: auto;
 }
-.hud__prompt kbd {
-  background: color-mix(in srgb, currentcolor 11%, transparent);
-  font-size: 0.78em;
-}
-.hud__to {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-/* There is a city behind these, and not a colour. */
+/* There is a city behind this, and not a colour. */
 .hud .pill--less {
   background: var(--side);
   color: var(--paper);
-  font-size: 14px;
+  font-size: 15px;
 }
 .hud .pill--less:hover {
   background: var(--paper);
   color: var(--ink);
 }
-.pill--less span {
-  color: var(--soft);
-}
-.hud__hint,
-.hud__bound {
-  max-width: min(27em, 88vw);
-  margin: 0;
-  padding: 12px 18px;
+
+/* What can be done now, on one card: where to on the ground, and the keys in the air. */
+.card-hud {
+  box-sizing: border-box;
+  width: 330px;
+  padding: 18px 20px 17px;
   background: var(--side);
-  font: 400 16px/1.45 var(--sign);
+  font-size: 15px;
+  line-height: 1.4;
+  pointer-events: auto;
 }
-.hud__bound strong {
-  font-weight: 700;
+.card-hud p {
+  margin: 0;
 }
-.hud__bound span {
-  display: block;
-  color: var(--soft);
+.card-hud button {
+  font-family: inherit;
+  cursor: pointer;
+}
+.card-hud :focus-visible {
+  outline: 2px solid var(--paper);
+  outline-offset: 2px;
+}
+.card-hud > p:last-child {
+  display: flex;
+  gap: 0.4em;
+  align-items: baseline;
+  margin-top: 12px;
+}
+.card-hud > p:last-child button {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+.card-hud .space {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  margin-top: 6px;
+  padding: 9px 12px;
+  border: 0;
+  background: color-mix(in srgb, currentcolor 9%, transparent);
+  color: inherit;
   font-size: 14px;
+  text-align: left;
+}
+.card-hud .space:hover {
+  background: color-mix(in srgb, currentcolor 20%, transparent);
+}
+.choices h2 {
+  margin: 0.02em 0 0.12em;
+  font-size: 38px;
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+}
+.choices h3 {
+  margin: 15px 0 7px;
+  font-size: 14px;
+  font-weight: 500;
+}
+/* The way to go is yellow, here as over the river. */
+.choices__first {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-top: 14px;
+  padding: 14px 16px;
+  border: 0;
+  background: var(--sun);
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: left;
+}
+.choices__first:hover {
+  background: var(--paper);
+}
+.choices__what::first-letter,
+.choices__first span::first-letter {
+  text-transform: uppercase;
+}
+.choices__first svg {
+  flex: none;
+  width: 24px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.2;
+}
+.choices__first kbd {
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: none;
+}
+.choices ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.choices li button {
+  padding: 0.5em 0.95em 0.55em;
+  border: 0;
+  border-radius: 99em;
+  background: color-mix(in srgb, currentcolor 14%, transparent);
+  color: inherit;
+  font-size: 15px;
+  font-weight: 600;
+}
+.choices li button:hover {
+  background: var(--paper);
+  color: var(--ink);
+}
+.choices em {
+  margin-left: 0.5em;
+  color: var(--soft);
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 400;
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .card-hud {
+    animation: hud-card 420ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
   .hud__prompt,
-  .hud__board button,
-  .hud__caption {
-    animation: hud-fade 240ms ease-out;
+  .hud__voice p {
+    animation: hud-fade 260ms ease-out;
   }
 }
-
 @keyframes hud-fade {
   from {
     opacity: 0;
@@ -295,54 +227,46 @@
   }
 }
 
-/* A phone on its side: there is room next to the view buttons, and none over them. */
-@media (min-width: 701px) and (max-width: 1100px) {
-  .hud__foot {
-    max-width: calc(100vw - 560px);
+@keyframes hud-card {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
   }
 }
 
-@media (max-height: 460px) {
-  /* It would be over the names it is about. */
-  .hud__hint {
-    display: none;
-  }
-}
-
-/* A phone held upright: the bar is two rows, so everything under it drops, and the prompt
-   clears the view buttons. */
-@media (max-width: 700px) {
-  .hud__strip {
-    /* Under the board, and under who is teaching. */
-    gap: 14px;
-    margin: 234px 12px 0;
-    padding: 8px 12px;
-  }
-  .hud__keys {
-    margin-inline: 12px;
-  }
-  .hud__item {
-    min-width: 58px;
-  }
-  .hud__item dd {
-    font-size: 17px;
-  }
+/* No room beside the prompt: what is said goes over it. */
+@media (max-width: 1000px) {
   .hud__voice {
-    top: 170px;
-    max-width: 90vw;
+    bottom: 92px;
+    max-width: 88vw;
+  }
+  .hud__voice p {
+    font-size: 16px;
+  }
+}
+@media (max-width: 700px) {
+  .hud__foot {
+    right: 16px;
+    bottom: calc(18px + env(safe-area-inset-bottom));
+    left: 16px;
+    justify-items: stretch;
+  }
+  .card-hud {
+    width: 100%;
+  }
+  .hud__strip {
+    margin: 112px 16px 0;
+  }
+}
+@media (max-height: 460px) {
+  .hud__voice {
+    bottom: 14px;
+    max-width: 46vw;
+  }
+  .hud__voice p {
+    font-size: 14px;
   }
   .hud__foot {
-    bottom: 66px;
-  }
-  /* Only the last line put up: there is a city behind it. */
-  .hud__board {
-    top: 112px;
-    right: 12px;
-    left: 12px;
-    width: auto;
-  }
-  .hud__board li:has(i),
-  .hud__board li:has(+ li button) {
-    display: none;
+    bottom: 14px;
   }
 }

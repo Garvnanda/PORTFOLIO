@@ -15,6 +15,81 @@ owner for five things, and on nothing else:
 
 ---
 
+## 2026-12-26: a cockpit that can be read, controls that are taught, and achievements in front
+
+"Very good, I loved it", and then what was still wrong. Each of them, and what became of it:
+
+- **"I'm still unable to understand the helicopter's control."** The first flight by hand is a lesson now: the pilot names a
+  key or two, and does not go on before they have been used. The six keys stand at the bottom left, as they lie on the
+  keyboard, with what each does. They light up as they are used, can be held with the mouse, and Hide puts them away.
+  The lesson comes once per browser. It is over early for whoever gets to a pad without it.
+- **"The buttons still feel like a model, I want them to feel like metal, with shadows."** Knobs are knurled and spun, keys
+  milled with a bright edge, levers chromed, the plates brushed. All of it is worked out in the shader from the size of
+  each piece. Each throws a shadow that gets smaller as it is pressed. Long knobs, which hid their own names, are shorter,
+  and keys that lay flat stand up. No draw call more, no light more.
+- **"The screen in the cockpit is not visible from normal distance."** Nine small screens became
+  three large ones, a strip over them and the computer on the pedestal, in a panel laid out afresh, and the seat is 14 cm
+  nearer. A screen was some 105 px wide in a window of 1536 × 730 and is some 210 now, with half as much on it. Leaning in
+  still works, and nothing needs it.
+- **"After landing everything stays the same."** Every landing ends with a card: where this is, *Press Space to explore this
+  helipad*, and the other places to go straight to. What has been explored says so. The page does not open by itself any
+  more, with the pilot flying either.
+- **"Too much numbers and data in my projects."** The figures beside each project are gone. The ones that matter are in its
+  text.
+- **"My achievements are missing in the whole thing."** They have a helipad (the second island), a board with its
+  headline in yellow, a page, a name in the bar, five keys and the middle screen of the cockpit, a line on the start screen,
+  and they come first on the plain page. There may be only four pads, so **contact moved in with Experience**. It keeps its own
+  page and its name in the bar.
+- **"I just don't want my projects to be there"**, on the band of the start screen. It carries the five awards now, on yellow
+  and white, with a group of skills between every two.
+
+What somebody had read before this is forgotten once, because the sections are numbered differently.
+
+Also: a second click on a screen leans back out from wherever the head was when it leaned in. The name of a place no longer
+shows round the edges of the one being flown to. The loader goes through all five pages, not four.
+
+Measured (Intel UHD, 1904 × 905): 140,498 triangles and 50 draw calls at the worst of 32 places, 72 frames a second in
+flight, no light more than before. The three pictures of "where do you want to sit?" were taken again.
+
+---
+
+## 2026-12-26: a story, a pilot, and hands off the controls
+
+What the owner asked for after living with the palette for a day, and what became of each:
+
+- **"This deep colours, like blue and red, are not looking good."** Day is slate and dusk is clay. Night was graphite and
+  stays. The two loud coats of paint on the helicopter went with them.
+- **"By default select the night mode."** It starts at night, also for whoever was here when it was dusk, and the arrows
+  on the first screen change it.
+- **"The rings part is controlling my helicopter."** It was: `helm` held the line and the height to the next ring. Rings,
+  instructor and that help are gone (`sim/coach.ts`, `scene/Gates.tsx`). By hand, nothing moves but what is moved. The
+  protection against buildings stays. There is a third answer to "who flies": you fly, and explore.
+- **"Arrow based directions, visible and not blocking the view."** Eight yellow arrows run ahead to the next pad, over the
+  roofs, below the line of sight. One draw call.
+- **"A story thing", "which mode you like, with images".** Between the first screen and the seat are three sheets: the
+  story and what there is to do, where to watch from with a picture of each, and who flies.
+- **"If possible add a person or driver."** A pilot sits in the right-hand seat, holds the stick, looks into a turn and at
+  whoever is spoken to. It is one of the two figures of the model the aircraft came from, in a suit of our own:
+  nothing was downloaded. The pilot tells the story in subtitles.
+- **"People should get to know about my each button, but it shouldn't be boring."** Every one of the 196 says what it is for
+  in a sentence. What has been tried stays lit and is counted. Show me the cockpit goes round the eight best, each ringed,
+  each worked and not explained. When it is quiet the pilot remembers something odd about a switch.
+- **"Remove unnecessary things from the screen."** Gone from it: the six key buttons, the lit key, the radio card, the
+  sidebar of lines, who flies, sky, camera, settings and plain page. All that can be chosen is behind Menu. In the air
+  there is no button at all. Numbers are off.
+- The boards stopped in the middle of a word ("BUILD M.."). They stop at the end of a clause now.
+- The landing lamp burnt out the paint of the deck it stood on.
+
+**Numbers.** Worst view of the flight: 141,729 triangles of the 150,000, 54 draw calls at most. The pilot is 6,519 of them.
+On the Intel laptop 72 fps on the start screen, the sheets and in the air, 65 to 70 while a page opens. The longest frame
+after the loader was 42 ms, once in three runs, at take-off; the others were 35 ms or less.
+
+**Checked** with 388 unit tests, the 59 browser tests (three failed in the full run, for reasons in the tests
+themselves, and passed after those were put right), the production build, and pictures of the new screens at three hours, on
+a desktop and a phone both ways up. Not yet seen by the owner, and nobody has flown it by hand.
+
+---
+
 ## 2026-12-26: one palette for everything
 
 The owner liked the new start screen, and asked for the whole project in its colours.

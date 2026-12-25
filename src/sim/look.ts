@@ -48,7 +48,7 @@ export const drag = { gain: 1, busy: false, held: false };
 
 /** Tighter limits for a head in a seat, which cannot turn as far as a chase camera orbits. */
 const SEAT_YAW_LIMIT = 70 * (Math.PI / 180); // rad
-const SEAT_PITCH_LIMIT = 48 * (Math.PI / 180); // rad
+const SEAT_PITCH_LIMIT = 60 * (Math.PI / 180); // rad, down to the back of the pedestal
 
 /** How long the view stays where it was dragged before easing back to the nose. */
 const RECENTRE_AFTER = 2; // s
@@ -146,10 +146,13 @@ export function stepLean(dt: number): void {
 /** The same, but turning the head there rather than arriving. */
 export const lookAhead = (): void => leanTo(0, 0, 1);
 
+/** rad, less than from one key to the next. */
+const SAME = 0.006;
 /** Eases the head round to a point and in toward it. A second time, back out again. */
 export function leanTo(yaw: number, pitch: number, zoom: number): void {
-  // Not by zoom: the lens widens with speed, so the same screen asks for a new one every time.
-  const there = lean.on && lean.zoom < 1 && lean.yaw === yaw && lean.pitch === pitch;
+  // Not by zoom: the lens widens with speed, so the same screen asks for a new one every time. And
+  // not to the last digit: somebody still sitting back a little sees it from slightly elsewhere.
+  const there = lean.on && lean.zoom < 1 && Math.abs(lean.yaw - yaw) < SAME && Math.abs(lean.pitch - pitch) < SAME;
   lean.on = true;
   lean.yaw = there ? 0 : yaw;
   lean.pitch = there ? 0 : pitch;

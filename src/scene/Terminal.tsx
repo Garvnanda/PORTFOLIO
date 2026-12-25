@@ -48,13 +48,14 @@ function signs(): CanvasTexture {
   return texture;
 }
 
-/** One texel a flap: which sign, and whether it is the lesser half of its row. */
+/** One texel a flap: which sign, whether it is the lesser half of its row, and whether it is in yellow. */
 function text(): DataTexture {
   const data = new Uint8Array(COLUMNS * ROWS * PADS.length * 4);
-  BOARDS.flat().forEach(({ text, less }, row) => {
+  BOARDS.flat().forEach(({ text, less, gold }, row) => {
     for (let i = 0; i < COLUMNS; i++) {
       data[(row * COLUMNS + i) * 4] = SIGNS.indexOf(text[i] ?? ' ');
       data[(row * COLUMNS + i) * 4 + 1] = i >= less[0] && i < less[1] ? 255 : 0;
+      data[(row * COLUMNS + i) * 4 + 2] = gold ? 255 : 0;
     }
   });
   const texture = new DataTexture(data, COLUMNS, ROWS * PADS.length);
@@ -147,7 +148,7 @@ const flaps = (pad: number) => new ShaderMaterial({
       float tone = 0.75 + 0.5 * hash(cell + vec2(pad * 3.0, at.y > 0.5 ? 11.0 : 47.0));
       vec3 paint = side * tone * (0.65 + 0.6 * half1);
       vec3 white = mix(vec3(0.90, 0.88, 0.82), mix(side, vec3(0.90, 0.88, 0.82), 0.55), want.g);
-      paint = mix(paint, white, letter);
+      paint = mix(paint, mix(white, vec3(1.0, 0.578, 0.013), want.b), letter);
       vec2 rim = min(at, 1.0 - at) - vec2(0.045, 0.03);
       vec2 on = clamp(rim / px + 0.5, 0.0, 1.0);
       float slit = clamp((abs(at.y - 0.5) - 0.010) / px.y + 0.5, 0.0, 1.0);

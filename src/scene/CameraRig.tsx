@@ -12,14 +12,14 @@ import { contextAction, type Phase } from '../sim/context';
 import { grade, type Grade } from '../sim/grading';
 import { clearInput, consumePress, initInput, readInput } from '../sim/input';
 import { drag, initLook, lens, look, stepLean, stepSeatLook } from '../sim/look';
-import { poseInStudio } from './stage';
+import { poseInStudio, stage } from './stage';
 import { switches } from './switches';
 import { APPROACH_DISTANCE, nearestPad, PADS, padUnder } from '../sim/pad';
-import { clearCourse, engage, planRoute, route, stepRoute, throughGate } from '../sim/route';
+import { clearCourse, engage, planRoute, route, stepRoute } from '../sim/route';
 import { flight, park, startApproach } from '../sim/state';
-import { playCallout, playRing, playTouchdown } from '../audio/sound';
+import { playCallout, playTouchdown } from '../audio/sound';
 import { RADIO } from '../content/radio';
-import { KEPT_AT, sectionAt } from '../store/library';
+import { sectionAt } from '../store/library';
 import { destination, flyTo, transmit, useCockpit } from '../store/useCockpit';
 import { RAILS, reducedMotion } from '../device';
 import { logLanding } from '../store/useLogbook';
@@ -47,10 +47,6 @@ const SHORT_FINAL = 160; // m
  */
 const ASIDE_K = 5.5; // 1/s
 let across = 0;
-
-/** Landed by the autopilot, this long to look at the place before what is kept there opens. */
-const LOOK_FIRST = 1.5; // s
-let opensIn = 0;
 
 /** What the autopilot sets it down at, for the sound of it. */
 const ARRIVAL = 60; // fpm
@@ -92,13 +88,11 @@ const GUIDE_K = 3; // 1/s
 /** The last few metres, done for somebody who is flying by hand and asked. */
 let helping = false;
 let wasByHand = false;
-/** Rings flown through since the last frame. */
-let passed = 0;
 
 /** Module scope, not per frame: a closure here would allocate 60 times a second. */
 const stepByHand = (dt: number): void => {
   const pad = PADS[useGame.getState().pad];
-  if (useGame.getState().phase === 'flying') helm(flight, pad, dt);
+  if (useGame.getState().phase === 'flying') helm(flight);
   stepFlight(flight, dt);
   assist(flight, pad, dt);
   checkGround(flight);
@@ -107,7 +101,6 @@ const stepByHand = (dt: number): void => {
     landing = grade(flight, PADS[Math.max(padUnder(flight.pos.x, flight.pos.z), 0)]);
   }
   callout = checkCallout(flight, pad) ?? callout;
-  if (throughGate(flight) >= 0) passed++;
 };
 
 /** The last step of a flight can be the first of two in a frame. */
@@ -115,7 +108,6 @@ let arrived = false;
 const stepAlong = (dt: number): void => {
   if (route.to === null) return;
   const there = stepRoute(flight, dt);
-  if (throughGate(flight) >= 0) passed++;
   if (!there) return;
   flight.justTouched = false;
   arrived = true;
@@ -140,17 +132,14 @@ function settle(pad: number): void {
 }
 
 /**
- * The way there, with a ring on it for each thing that is kept there and has not been shown
- * yet. Worked out on setting off, on a change of mind, and when the autopilot is given an
- * aircraft that somebody has flown somewhere else.
+ * Worked out on setting off, on a change of mind, and when the autopilot is given an aircraft
+ * that somebody has flown somewhere else.
  */
 function setOff(auto: boolean): void {
   const game = useGame.getState();
-  const left = KEPT_AT[game.pad].length - game.caught;
   if (flight.onGround) standBy(nearestPad(flight.pos.x, flight.pos.z), false);
   else stand.pad = null;
-  planRoute(flight, PADS[game.pad], Math.max(left, 0), !auto);
-  game.setRings(game.caught + route.count);
+  planRoute(flight, PADS[game.pad]);
   liftOff(!auto && flight.onGround);
   if (auto) engage();
 }
@@ -234,7 +223,7 @@ export function CameraRig({ children }: { children?: ReactNode }) {
         useCockpit.setState(AUTO_ON);
         if (phase === 'landed') flyTo(game.pad);
       } else if (action === 'LAND') {
-        planRoute(flight, PADS[game.pad], 0);
+        planRoute(flight, PADS[game.pad]);
         engage();
         helping = true;
       }
@@ -272,18 +261,11 @@ export function CameraRig({ children }: { children?: ReactNode }) {
     if (!VIEWS[view].orbit) stepSeatLook(delta, !RAILS);
     const insists = phase === 'boot' ? poseInStudio(rig.current, camera.aspect) : placeCamera(rig.current, alpha, view, phase, game.chosen === null, passing);
 
-    if (passed > 0) {
-      passed--;
-      playRing(game.caught);
-      game.catchRing();
-    }
-
     if (arrived) {
       arrived = helping = false;
       playTouchdown(ARRIVAL);
       game.land(game.pad);
       transmit(RADIO[game.pad].briefing);
-      if (auto) opensIn = LOOK_FIRST;
     } else if (landing) {
       if (import.meta.env.DEV) recordTouchdown();
       playTouchdown(landing.fpm);
@@ -293,7 +275,6 @@ export function CameraRig({ children }: { children?: ReactNode }) {
       game.land(at);
       if (at >= 0) {
         game.setGrade(landing);
-        game.setRadio(landing.verdict);
         logLanding(at, landing.score);
         reportLanding(at, landing, performance.now() - approachStarted);
       }
@@ -301,12 +282,6 @@ export function CameraRig({ children }: { children?: ReactNode }) {
     } else if (phase === 'landed' && !flight.onGround) {
       // Lifted off under their own steam, for the next place if they have been at one.
       game.depart(game.onPad ? destination() : game.pad);
-    }
-
-    // Flown here to read, and here it is. Not if they have already gone on to something else.
-    if (opensIn > 0) {
-      opensIn = phase === 'flying' && !arrived && !flight.onGround ? 0 : opensIn - passing;
-      if (opensIn <= 0 && phase === 'landed' && game.onPad) game.open(sectionAt(game.pad).id);
     }
 
     if (callout) {
@@ -337,7 +312,7 @@ export function CameraRig({ children }: { children?: ReactNode }) {
     camera.quaternion.copy(seat.quaternion);
     camera.fov = seat.fov;
     camera.updateProjectionMatrix();
-    const beside = phase === 'page' && camera.aspect > 1 ? -SHEET : 0;
+    const beside = (phase === 'page' || (phase === 'boot' && stage.aside)) && camera.aspect > 1 ? -SHEET : 0;
     across = reducedMotion() ? beside : damp(across, beside, ASIDE_K, delta);
     camera.projectionMatrix.elements[8] = -across;
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();

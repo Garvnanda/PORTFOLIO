@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { setLine } from '../letters';
 import { PAPER } from '../palette';
 import { ENTRIES } from '../store/library';
-import { TIMES, useSettings } from '../store/useSettings';
+import { useSettings } from '../store/useSettings';
 import { useGame } from '../store/useGame';
 import { frameClock } from './frameClock';
 import { air, ribbon, stepRibbon } from './ribbon';
@@ -14,7 +14,7 @@ import { AWAY, halfAcross, raise, stage, stepStudio } from './stage';
 import { THEMES } from './themes';
 import { switches } from './switches';
 
-/** The start screen's backdrop and its word: see `stage.ts` for what they do. */
+/** The start screen's backdrop and the name on it: see `stage.ts` for what they do. */
 
 // --- The backdrop
 
@@ -103,8 +103,8 @@ function word(lines: readonly string[]): Word {
   return { geometry: mergeGeometries(parts), w: widest, h };
 }
 const NAME = ENTRIES.about[0].name.toUpperCase();
-/** The name on one line and on two, and the hours. */
-const WORDS = [word([NAME]), word(NAME.split(' ')), ...TIMES.map((t) => word([t.toUpperCase()]))];
+/** The name on one line, and on two for a window taller than wide. */
+const WORDS = [word([NAME]), word(NAME.split(' '))];
 
 const shown = { value: 0 };
 const gone = { value: -1 };
@@ -141,8 +141,8 @@ const INK = new ShaderMaterial({
 const BEHIND_IT = 1.2;
 /** Of the window, at most: across, and up and down. */
 const FILLS = { wide: 0.885, tall: 0.9, high: 0.44 } as const;
-/** How far over the middle, in halves of the window's height: the name clear of the cabin, the hours right behind it. */
-const OVER = { name: 0.4, hour: 0.1 } as const;
+/** How far over the middle, in halves of the window's height, to be clear of the cabin. */
+const OVER = 0.4;
 
 export function Studio() {
   const back = useRef<Mesh>(null);
@@ -159,18 +159,18 @@ export function Studio() {
     if (back.current) back.current.visible = inside;
     if (front.current) front.current.visible = stage.over;
     const across = size.width / size.height;
-    const up = stage.word === 0 ? (across > 1 ? 0 : 1) : stage.word + 1;
+    const up = across > 1 ? 0 : 1;
     for (let i = 0; i < WORDS.length; i++) {
       const mesh = words.current[i];
       if (!mesh) continue;
-      mesh.visible = inside && i === up;
+      mesh.visible = inside && i === up && stage.gone < 0.6;
       if (!mesh.visible) continue;
       const far = AWAY + BEHIND_IT;
       const half = (halfAcross(across) * far) / AWAY;
       const { w, h } = WORDS[i];
       const scale = Math.min((half * 2 * (across > 1 ? FILLS.wide : FILLS.tall)) / w, ((half * 2) / across) * FILLS.high / h);
       mesh.scale.setScalar(scale);
-      mesh.position.set(-0.18 * stage.pointerX, (half / across) * (stage.word ? OVER.hour : OVER.name) + 0.06 * stage.pointerY, -far);
+      mesh.position.set(-0.18 * stage.pointerX, (half / across) * OVER + 0.06 * stage.pointerY, -far);
     }
     ribbon.visible = inside && ribbon.visible;
     if (!inside && !stage.over) return;

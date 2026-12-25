@@ -1,7 +1,7 @@
 import { BufferGeometry, ExtrudeGeometry, Float32BufferAttribute, Vector3, type Color } from 'three';
-import { CONTACT, EDUCATION, EXPERIENCE, PROFILE, PROJECTS, SKILLS, type SectionId } from '../content/portfolio';
+import { AWARDS, AWARDS_LINE, EDUCATION, EXPERIENCE, PROFILE, PROJECTS, SKILLS, type SectionId } from '../content/portfolio';
 import { setLine } from '../letters';
-import { ENTRIES, sectionAt, written } from '../store/library';
+import { awardRow, ENTRIES, sectionAt, written } from '../store/library';
 import { HALL } from './city';
 import { outlines } from './lettering';
 import { hex, MeshBuilder } from './meshKit';
@@ -26,6 +26,8 @@ export interface Row {
   /** From this column on, and up to that one, paler: what goes with the rest of the row. */
   readonly less: readonly [number, number];
   readonly open: { readonly section: SectionId; readonly item: number } | null;
+  /** In yellow: there is one such row in the city. */
+  readonly gold?: boolean;
 }
 type Open = Row['open'];
 
@@ -38,7 +40,7 @@ function ends(left: string, right: string, open: Open, lessLeft = 0): Row {
   return { text: start.padEnd(COLUMNS - end.length) + end, less: lessLeft ? [0, lessLeft] : [COLUMNS - end.length, COLUMNS], open };
 }
 
-/** Broken between words into at most so many rows. */
+/** Broken between words into at most so many rows. Of what is too long, as many clauses as fit: a board does not stop in the middle of a word. */
 export function wrap(value: string, most: number): string[] {
   const lines: string[] = [];
   for (const word of value.toUpperCase().split(/\s+/).filter(Boolean)) {
@@ -46,6 +48,8 @@ export function wrap(value: string, most: number): string[] {
     if (last !== undefined && last.length + 1 + word.length <= COLUMNS) lines[lines.length - 1] = `${last} ${word}`;
     else lines.push(cut(word, COLUMNS));
   }
+  const shorter = lines.length > most && value.match(/^(.+)(?:[,;:.] | and ).+$/is)?.[1];
+  if (shorter) return wrap(shorter, most);
   if (lines.length > most) lines[most - 1] = cut(`${lines[most - 1]} ${lines[most]}`, COLUMNS);
   return lines.slice(0, most);
 }
@@ -55,7 +59,9 @@ function about(): Row[] {
   const line = (text: string, paler: boolean): Row => ({ text, less: paler ? [0, COLUMNS] : [0, 0], open });
   const [{ name, note }] = ENTRIES.about;
   const rows = [...wrap(name, 2).map((t) => line(t, false)), ...wrap(note, 2).map((t) => line(t, true))];
-  const skills = SKILLS.flatMap((g) => g.skills).map((s) => written(s)).filter(Boolean).join(' ');
+  // Whole ones only, and of the first group, which is the one it is about.
+  const skills = (SKILLS[0]?.skills ?? []).map((s) => written(s)).filter(Boolean)
+    .reduce((all, s) => (all.length + 1 + s.length > COLUMNS - 7 ? all : `${all} ${s}`.trim()), '');
   const left = ROWS - rows.length - 1;
   rows.push(...wrap(written(PROFILE.summary, 'One or two sentences on what you do go here'), left).map((t) => line(t, false)));
   while (rows.length < ROWS - 1) rows.push(line('', false));
@@ -73,6 +79,11 @@ const BLANK: Row = { text: '', less: [0, 0], open: null };
 export const BOARDS: readonly (readonly Row[])[] = [
   about(),
   list(PROJECTS.map((p, item) => ends(`${item + 1} ${ENTRIES.projects[item].name}`, written(p.year), { section: 'projects', item })), PROJECTS.map((p) => written(p.summary, 'One line on what it is')), 'projects', 'projects'),
+  [
+    { ...BLANK, text: AWARDS_LINE.toUpperCase(), open: { section: 'awards', item: 0 }, gold: true } as const,
+    // The page has all of them, the board the first five.
+    ...AWARDS.slice(0, ROWS - 1).map((_, item) => ends(...awardRow(item, COLUMNS), { section: 'awards', item })),
+  ],
   list(
     [
       ...EXPERIENCE.map((p, item) => ends(ENTRIES.experience[item].name, written(p.when), { section: 'experience', item })),
@@ -80,7 +91,6 @@ export const BOARDS: readonly (readonly Row[])[] = [
     ],
     [...EXPERIENCE, ...EDUCATION].map((p) => written(p.where, 'Where it was')), 'here', 'experience',
   ),
-  list(CONTACT.map((c, item) => ends(c.label, '', { section: 'contact', item })), CONTACT.map((c) => written(c.value, 'Yours goes here')), 'ways', 'contact'),
 ].map((rows) => Array.from({ length: ROWS }, (_, i) => rows[i] ?? BLANK));
 
 // --- What it is built of ---------------------------------------------------

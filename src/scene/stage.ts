@@ -2,7 +2,7 @@ import { Euler, Vector3, type Camera, type Group } from 'three';
 import { reducedMotion } from '../device';
 import { HOURS } from '../palette';
 import { damp } from '../sim/flightModel';
-import { TIMES, useSettings, type Time } from '../store/useSettings';
+import { useSettings, type Time } from '../store/useSettings';
 import { useCockpit } from '../store/useCockpit';
 import { lacquer, PAINTS } from './aircraft';
 import { seat } from './cameras';
@@ -11,7 +11,8 @@ import { SEAT } from './views';
 
 /**
  * What goes on on the start screen, which is a studio and not the city: a coloured backdrop,
- * one word, and the aircraft in front of it. Drawn by `Studio.tsx`. The three hours of the day
+ * the owner's name, and the aircraft in front of it. While there is something to read, the name
+ * is gone and the aircraft has moved over. Drawn by `Studio.tsx`. The three hours of the day
  * are three colours and three coats of paint, and whichever is up is what the city will have.
  *
  * One clock for each thing that moves, counted in seconds from when it was set going.
@@ -25,9 +26,9 @@ const SHUT = -0.5;
 
 export const stage = {
   hour: useSettings.getState().time,
-  /** The word that is up, or on its way: 0 is the name, and then the hours. */
-  word: 0,
-  /** s since it began to come in, and since it began to go, or -1. */
+  /** There is a sheet to read over the right of it. */
+  aside: false,
+  /** s since the name began to come in, and since it began to go, or -1. */
   shown: 0,
   gone: -1,
   /** Where the sides are, and what is in front of the aircraft: nothing, or the sides. */
@@ -39,7 +40,6 @@ export const stage = {
   pointerY: 0,
 };
 
-let nextWord = 0;
 /** s since the aircraft began to come in, and since it began to go, or -1. */
 let came = 0;
 let went = -1;
@@ -78,18 +78,19 @@ export function raise(): void {
   if (reducedMotion()) came = stage.shown = opening = 60;
 }
 
-export function say(word: number): void {
-  if (word === nextWord) return;
-  unroll(word === 0);
-  nextWord = word;
-  if (stage.gone < 0) stage.gone = 0;
+/** Room for something to read, or the name back. */
+export function makeRoom(aside: boolean): void {
+  if (aside === stage.aside) return;
+  stage.aside = aside;
+  unroll(!aside);
+  if (aside) stage.gone = 0;
+  else [stage.shown, stage.gone] = [reducedMotion() ? 60 : 0, -1];
 }
 
 /** Off with the one that is up, and in with the same in another coat of paint. */
 export function turnTo(hour: Time, way: 1 | -1): void {
   if (hour === stage.hour) return;
   stage.hour = hour;
-  if (stage.word > 0) say(1 + TIMES.indexOf(hour));
   side = way;
   rush();
   then = () => {
@@ -105,7 +106,6 @@ export function leave(go: () => void): void {
   if (reducedMotion()) return go();
   if (went < 0) went = 0;
   if (stage.gone < 0) stage.gone = 0;
-  nextWord = -1;
   unroll(false);
   shutting = 0;
   after = go;
@@ -120,11 +120,8 @@ export function stepStudio(dt: number): void {
   stage.pointerX = calm ? 0 : damp(stage.pointerX, wantX, 5, dt);
   stage.pointerY = calm ? 0 : damp(stage.pointerY, wantY, 5, dt);
   stage.shown += dt;
-  if (stage.gone >= 0 && (stage.gone += dt) > (calm ? 0 : 0.5) && nextWord >= 0) {
-    stage.word = nextWord;
-    stage.shown = calm ? 60 : 0;
-    stage.gone = -1;
-  }
+  if (stage.gone >= 0) stage.gone += calm ? 60 : dt;
+  back = damp(back, stage.aside ? 1 : 0, calm ? 1000 : 3.2, dt);
   came += dt;
   if (went >= 0 && (went += dt) > (calm ? 0 : LEAVING)) {
     then?.();
@@ -160,6 +157,11 @@ export function stepStudio(dt: number): void {
 
 // --- The aircraft
 
+/** 0 to 1, how far it has stood back to make room. */
+let back = 0;
+/** And how much smaller it is then: there is a third of the window for it. */
+const SMALLER = 1.75;
+
 /** What it turns about, from the pilot's eye. */
 const MIDDLE = new Vector3(0, 2.25 - SEAT.y, 1.7 - SEAT.z);
 export const AWAY = 24; // m
@@ -174,6 +176,8 @@ export const halfAcross = (aspect: number): number => (aspect > 1 ? Math.max(9.4
 /** Puts the aircraft where it is by now, and the camera in front of it. @returns rad, the lens. */
 export function poseInStudio(rig: Group | null, aspect: number): number {
   const wide = halfAcross(aspect);
+  // A sheet over a window taller than wide is all of it.
+  const shrunk = 1 + (aspect > 1 ? (SMALLER - 1) * back : 0);
   seat.position.set(0, 0, 0);
   seat.quaternion.identity();
   if (rig) {
@@ -195,5 +199,5 @@ export function poseInStudio(rig: Group | null, aspect: number): number {
       -AWAY + 5 * off - 8 * out - _at.z,
     );
   }
-  return 2 * Math.atan(wide / aspect / AWAY);
+  return 2 * Math.atan((wide * shrunk) / aspect / AWAY);
 }

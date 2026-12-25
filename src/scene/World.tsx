@@ -1,5 +1,5 @@
 import { BlobShadow } from './BlobShadow';
-import { Gates } from './Gates';
+import { Arrows } from './Arrows';
 import { Ground } from './Ground';
 import { Helipad } from './Helipad';
 import { Lighting } from './Lighting';
@@ -23,7 +23,7 @@ export function World() {
       <BlobShadow />
       <Helipad />
       <Streets />
-      <Gates />
+      <Arrows />
       <Rain />
       </group>
     </>

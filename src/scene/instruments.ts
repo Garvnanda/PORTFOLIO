@@ -1,5 +1,5 @@
 import { CDU_PAGES, type Choice } from '../content/cockpit';
-import { CONTACT, PROFILE, PROJECTS, SECTIONS, SKILLS } from '../content/portfolio';
+import { AWARDS, AWARDS_LINE, CONTACT, PROJECTS, SECTIONS, SKILLS } from '../content/portfolio';
 import { cardOf, HOURS, INK, PAPER, SLATE, SUN } from '../palette';
 import { windAt } from '../sim/conditions';
 import { groundDrift } from '../sim/flightModel';
@@ -7,7 +7,7 @@ import { DECK_RADIUS, distanceTo, PADS, type Pad } from '../sim/pad';
 import { groundHeight, ISLAND, ISLANDS, RIVER_HALF } from '../sim/site';
 import { flight } from '../sim/state';
 import type { GlobalLogbook } from '../store/globalLogbook';
-import { CAREER, ENTRIES, labelOf, sectionAt, skillName, written } from '../store/library';
+import { awardRow, CAREER, ENTRIES, labelOf, sectionAt, skillName, written } from '../store/library';
 import { cduLines, chosen, useCockpit } from '../store/useCockpit';
 import { useGame } from '../store/useGame';
 import { useLogbook } from '../store/useLogbook';
@@ -19,12 +19,16 @@ import { switches } from './switches';
  * What is on every screen in the cockpit. Each function paints one canvas; when, and where
  * it goes, is `Displays.tsx`. Ten times a second at most, so nothing here is frame-loop code.
  */
-export const W = 512; // px, every screen but two
+export const W = 512; // px, the computer's
 export const H = 358; // px
+/**
+ * The three large ones. From the seat they are some 230 pixels wide in a window of a laptop, so nothing
+ * on them that is there to be read may be smaller than 40.
+ */
 export const MAIN_W = 768; // px
 export const MAIN_H = 544; // px
-export const WARN_W = 1024; // px
-export const WARN_H = 152; // px
+export const STRIP_W = 2048; // px
+export const STRIP_H = 110; // px
 
 export const MS_TO_KT = 1.94384;
 const M_TO_FT = 3.28084;
@@ -97,9 +101,6 @@ function pill(ctx: Ctx, label: string, right: number, y: number, size: number, f
 const speed = (): string => Math.abs(flight.speed * TO_UNIT[choice('speedUnit') as keyof typeof TO_UNIT]).toFixed(0);
 const height = (m: number): string => (choice('heightUnit') === 'FT' ? m * M_TO_FT : m).toFixed(0);
 const clockFace = (): string => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: choice('clock') === '12 HOUR' });
-/** deg, clockwise. The sim's own heading grows to the left. */
-const bearingOf = (rad: number): number => ((-rad * DEG) % 360 + 360) % 360;
-const compass = (): number => bearingOf(flight.heading);
 /** The one it is at, or on its way to. */
 const bound = (): Pad => PADS[useGame.getState().pad];
 const rangeToPad = (): number => distanceTo(bound(), flight.pos.x, flight.pos.z);
@@ -110,139 +111,70 @@ function toAircraft(x: number, z: number): [number, number] {
   return [dx * sin + dz * cos, -dx * cos + dz * sin];
 }
 
-export function drawFlight(ctx: Ctx): void {
-  const [cx, cy] = [W / 2, H / 2];
-  const perDeg = 7.2; // px
-  ctx.save();
-  ctx.translate(cx, cy);
-  // Positive roll is right side down, so the world outside turns the other way.
-  ctx.rotate(-flight.roll);
-  ctx.translate(0, flight.pitch * DEG * perDeg);
-  const sky = ctx.createLinearGradient(0, -260, 0, 0);
-  sky.addColorStop(0, HOURS.day.side);
-  sky.addColorStop(1, HOURS.day.middle);
-  ctx.fillStyle = sky;
-  ctx.fillRect(-W, -H * 2, W * 2, H * 2);
-  const land = ctx.createLinearGradient(0, 0, 0, 260);
-  land.addColorStop(0, '#4a4742');
-  land.addColorStop(1, '#17171a');
-  ctx.fillStyle = land;
-  ctx.fillRect(-W, 0, W * 2, H * 2);
-  ctx.fillStyle = PAPER;
-  ctx.fillRect(-W, -1.5, W * 2, 3);
-  for (let d = -30; d <= 30; d += 5) {
-    if (d === 0) continue;
-    const half = d % 10 ? 26 : 52;
-    ctx.fillRect(-half, -d * perDeg - 1, half * 2, 2);
-    if (d % 10 === 0) text(ctx, String(Math.abs(d)), half + 8, -d * perDeg, 15, PAPER);
-  }
-  ctx.restore();
-
-  // Bank scale.
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.strokeStyle = PAPER;
-  ctx.lineWidth = 2;
-  for (const a of [-45, -30, -20, -10, 0, 10, 20, 30, 45]) {
-    const s = Math.sin(a / DEG);
-    const c = -Math.cos(a / DEG);
-    const long = a % 30 === 0 ? 16 : 9;
-    ctx.beginPath();
-    ctx.moveTo(s * 140, c * 140);
-    ctx.lineTo(s * (140 + long), c * (140 + long));
-    ctx.stroke();
-  }
-  ctx.rotate(-flight.roll);
-  ctx.fillStyle = SUN;
-  ctx.beginPath();
-  ctx.moveTo(0, -138);
-  ctx.lineTo(9, -122);
-  ctx.lineTo(-9, -122);
-  ctx.fill();
-  ctx.restore();
-
-  ctx.fillStyle = SUN;
-  ctx.fillRect(cx - 78, cy - 3, 48, 6);
-  ctx.fillRect(cx + 30, cy - 3, 48, 6);
-  ctx.fillRect(cx - 4, cy - 4, 8, 8);
-
-  // Tapes: numbers slide past a fixed window.
-  const tape = (x: number, wide: number, value: number, step: number, px: number, side: 1 | -1) => {
-    ctx.fillStyle = 'rgb(2 6 8 / 72%)';
-    ctx.fillRect(x, 0, wide, H);
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(x, 0, wide, H);
-    ctx.clip();
-    const first = Math.floor((value - 200 / px) / step) * step;
-    for (let v = first; v < value + 200 / px; v += step) {
-      const y = cy + (value - v) * px;
-      ctx.fillStyle = GREY;
-      ctx.fillRect(side > 0 ? x + wide - 12 : x, y - 1, 12, 2);
-      if (v >= 0) text(ctx, String(v), side > 0 ? x + wide - 18 : x + 18, y, 19, GREY, side > 0 ? 'right' : 'left');
-    }
-    ctx.restore();
-    ctx.fillStyle = '#000';
-    ctx.fillRect(x, cy - 20, wide, 40);
-    ctx.strokeStyle = PAPER;
-    ctx.strokeRect(x + 1, cy - 20, wide - 2, 40);
-  };
-  const [speedUnit, heightUnit] = [choice('speedUnit'), choice('heightUnit')];
-  tape(0, 84, Math.max(Number(speed()), 0), 10, 4, 1);
-  text(ctx, speed(), 74, cy + 1, 30, PAPER, 'right');
-  tape(W - 96, 96, Number(height(flight.pos.y)), heightUnit === 'FT' ? 50 : 20, heightUnit === 'FT' ? 0.9 : 2.2, -1);
-  text(ctx, height(flight.pos.y), W - 10, cy + 1, 28, PAPER, 'right');
-  text(ctx, speedUnit, 42, 16, 16, mint(), 'center');
-  text(ctx, heightUnit, W - 48, 16, 16, mint(), 'center');
-
-  // Climb, as a bar beside the height.
-  const climb = Math.max(-1, Math.min(1, (flight.vs * MS_TO_FPM) / 1200));
-  ctx.fillStyle = Math.abs(climb) > 0.75 && climb < 0 ? SUN : PAPER;
-  ctx.fillRect(W - 106, cy, 7, -climb * 130);
-
-  ctx.fillStyle = 'rgb(2 6 8 / 72%)';
-  ctx.fillRect(cx - 40, H - 32, 80, 32);
-  text(ctx, compass().toFixed(0).padStart(3, '0'), cx, H - 15, 24, PAPER, 'center');
-}
-
 /** Rotor speed as a percentage of what it flies at. */
 const rotorPercent = (): number => flight.rotor * 100;
 
-/** One group of skills. The keys under it are the groups. */
-export function drawSkills(ctx: Ctx): void {
-  wipe(ctx, W, H, field());
-  const { group } = useCockpit.getState();
-  const before = SKILLS.slice(0, group).reduce((sum, g) => sum + g.skills.length, 0);
-  heading(ctx, 'SKILLS', `${group + 1}/${SKILLS.length}`);
-  text(ctx, ENTRIES.skills[group].name.toUpperCase(), 18, 96, 40, PAPER, 'left', W - 36);
-  SKILLS[group].skills.slice(0, 5).forEach((_, i) => {
-    ctx.fillStyle = mint();
-    ctx.fillRect(18, 143 + i * 42, 10, 10);
-    text(ctx, skillName(before + i).toUpperCase(), 42, 149 + i * 42, 32, mint(), 'left', W - 60);
-  });
-}
+const LEFT = 36; // px
+const ROOM = MAIN_W - LEFT * 2; // px
 
-/** One project, short. Its key again, or a click, goes in to read the rest. */
-export function drawProject(ctx: Ctx): void {
-  const { project } = useCockpit.getState();
-  const [paper, ink] = cardOf(project, PROJECTS.length);
-  wipe(ctx, W, H, paper === PAPER ? SHEET : paper);
-  const entry = ENTRIES.projects[project];
-  heading(ctx, 'PROJECT', `${written(PROJECTS[project].year)}  ${project + 1}/${PROJECTS.length}`.trim(), ink);
-  const y = paragraph(ctx, entry.name.toUpperCase(), 18, 100, 46, ink, W - 36, 2);
-  paragraph(ctx, entry.note, 18, y + 14, 28, ink, W - 36, 3);
-  pill(ctx, 'READ', W - 18, H - 32, 22, ink, paper);
+/** The head of a large screen: what it is about, how many there are, and a line under both. */
+function head(ctx: Ctx, title: string, right: string, ink: string): void {
+  text(ctx, title, LEFT, 46, 44, ink);
+  text(ctx, right, MAIN_W - LEFT, 46, 40, ink, 'right');
+  ctx.globalAlpha = 0.3;
+  ctx.fillRect(LEFT, 82, ROOM, 3);
+  ctx.globalAlpha = 1;
 }
+const read = (ctx: Ctx, face = PAPER, ink = INK): void => pill(ctx, 'READ', MAIN_W - LEFT, MAIN_H - 50, 38, face, ink);
 
-/** Jobs and studies, one at a time. */
-export function drawCareer(ctx: Ctx): void {
-  wipe(ctx, W, H, field());
-  const { career } = useCockpit.getState();
-  const entry = CAREER[career];
-  heading(ctx, labelOf(entry.section), `${career + 1}/${CAREER.length}`);
-  const y = paragraph(ctx, entry.name.toUpperCase(), 18, 100, 46, PAPER, W - 36, 2);
-  paragraph(ctx, entry.note, 18, y + 14, 28, mint(), W - 36, 2);
-  pill(ctx, 'READ', W - 18, H - 32, 22);
+/** The one in the middle: an award, a project, a job or a group of skills, whichever was asked for last. */
+export function drawCard(ctx: Ctx): void {
+  const { card, award, project, career, group } = useCockpit.getState();
+  if (card === 'award') {
+    wipe(ctx, MAIN_W, MAIN_H, '#e0ae14');
+    if (award < 0) {
+      text(ctx, AWARDS_LINE.toUpperCase(), LEFT, 54, 60, INK, 'left', ROOM);
+      ctx.fillRect(LEFT, 98, ROOM, 5);
+      AWARDS.slice(0, 5).forEach((_, i) => {
+        const [event, what] = awardRow(i, 26);
+        text(ctx, event.toUpperCase(), LEFT, 148 + i * 74, 45, INK, 'left', ROOM - 260);
+        text(ctx, what.toUpperCase(), MAIN_W - LEFT, 148 + i * 74, 45, INK, 'right', 250);
+      });
+      return;
+    }
+    const { what, event, by, project: won } = AWARDS[award];
+    head(ctx, 'ACHIEVEMENT', `${award + 1}/${AWARDS.length}`, INK);
+    text(ctx, what.toUpperCase(), LEFT, 154, 96, INK, 'left', ROOM);
+    const y = paragraph(ctx, event, LEFT, 246, 58, INK, ROOM, 2);
+    paragraph(ctx, by, LEFT, y + 6, 42, INK, ROOM, 1);
+    text(ctx, `WITH ${won.toUpperCase()}`, LEFT, MAIN_H - 50, 42, INK, 'left', ROOM - 200);
+    read(ctx, INK, PAPER);
+  } else if (card === 'project') {
+    const [paper, ink] = cardOf(project, PROJECTS.length);
+    wipe(ctx, MAIN_W, MAIN_H, paper === PAPER ? SHEET : paper);
+    const { name, note } = ENTRIES.projects[project];
+    head(ctx, 'PROJECT', `${project + 1}/${PROJECTS.length}`, ink);
+    text(ctx, name, LEFT, 158, 108, ink, 'left', ROOM, SIGN);
+    paragraph(ctx, note, LEFT, 256, 56, ink, ROOM, 3);
+    read(ctx, ink, paper);
+  } else if (card === 'career') {
+    wipe(ctx, MAIN_W, MAIN_H, field());
+    const { section, name, note } = CAREER[career];
+    head(ctx, labelOf(section), `${career + 1}/${CAREER.length}`, PAPER);
+    const y = paragraph(ctx, name, LEFT, 146, 68, PAPER, ROOM, 2);
+    paragraph(ctx, note, LEFT, y + 14, 46, mint(), ROOM, 3);
+    read(ctx);
+  } else {
+    wipe(ctx, MAIN_W, MAIN_H, field());
+    const before = SKILLS.slice(0, group).reduce((sum, g) => sum + g.skills.length, 0);
+    head(ctx, 'SKILLS', `${group + 1}/${SKILLS.length}`, PAPER);
+    text(ctx, ENTRIES.skills[group].name, LEFT, 136, 60, PAPER, 'left', ROOM);
+    SKILLS[group].skills.slice(0, 5).forEach((_, i) => {
+      ctx.fillStyle = SUN;
+      ctx.fillRect(LEFT, 197 + i * 66, 16, 16);
+      text(ctx, skillName(before + i), LEFT + 40, 206 + i * 66, 48, mint(), 'left', ROOM - 40);
+    });
+  }
 }
 
 /** Map scales, metres from the aircraft to the top edge. */
@@ -251,7 +183,13 @@ const RANGES = [100, 300, 800] as const;
 const HOVER_WITHIN = 60; // m
 
 /** The map on the way there, the deck from above once it is close. A range picked by hand keeps the map. */
-export const drawNav = (ctx: Ctx): void => (rangeToPad() < HOVER_WITHIN && choice('range') === 'AUTO' ? drawHover(ctx) : drawMap(ctx));
+export function drawNav(ctx: Ctx): void {
+  // Both were drawn for a small screen, and are only made larger.
+  ctx.setTransform(MAIN_W / W, 0, 0, MAIN_H / H, 0, 0);
+  if (rangeToPad() < HOVER_WITHIN && choice('range') === 'AUTO') drawHover(ctx);
+  else drawMap(ctx);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
 
 function drawMap(ctx: Ctx): void {
   wipe(ctx);
@@ -276,7 +214,7 @@ function drawMap(ctx: Ctx): void {
   const near = (v: number) => flight.pos.z + v;
   ctx.fillStyle = '#17181b';
   ctx.fillRect(flight.pos.x - far, near(-far), far * 2, far * 2);
-  ctx.fillStyle = '#123f94';
+  ctx.fillStyle = HOURS.day.side;
   ctx.fillRect(-RIVER_HALF, near(-far), RIVER_HALF * 2, far * 2);
   ctx.strokeStyle = '#3c3f45';
   for (const side of [-1, 1]) {
@@ -323,14 +261,14 @@ function drawMap(ctx: Ctx): void {
     const [x, y] = at(p);
     ctx.fillStyle = ctx.strokeStyle = p === bound() ? SUN : PAPER;
     ctx.beginPath();
-    ctx.arc(x, y, Math.max(DECK_RADIUS * k, 8), 0, Math.PI * 2);
+    ctx.arc(x, y, Math.max(DECK_RADIUS * k, 11), 0, Math.PI * 2);
     ctx.fill();
-    if (p !== bound() || distance > 20) text(ctx, sectionAt(i).label, Math.min(Math.max(x, 60), W - 60), y - 22, 21, PAPER, 'center');
+    if (p !== bound() || distance > 20) text(ctx, sectionAt(i).label, Math.min(Math.max(x, 104), W - 104), y - 30, 30, p === bound() ? SUN : PAPER, 'center', 200);
   });
   const [px, py] = at(bound());
   ctx.strokeStyle = distance <= DECK_RADIUS ? PAPER : SUN;
-  ctx.lineWidth = 4;
-  ctx.setLineDash([12, 8]);
+  ctx.lineWidth = 6;
+  ctx.setLineDash([14, 9]);
   ctx.beginPath();
   ctx.moveTo(cx, cy);
   ctx.lineTo(px, py);
@@ -349,72 +287,24 @@ function drawMap(ctx: Ctx): void {
   ctx.rotate(turn - flight.heading);
   ctx.fillStyle = PAPER;
   ctx.beginPath();
-  ctx.moveTo(0, -17);
-  ctx.lineTo(11, 13);
-  ctx.lineTo(0, 6);
-  ctx.lineTo(-11, 13);
+  ctx.moveTo(0, -26);
+  ctx.lineTo(17, 20);
+  ctx.lineTo(0, 10);
+  ctx.lineTo(-17, 20);
   ctx.fill();
   ctx.restore();
-  text(ctx, `${range} M`, 14, 24, 24, mint());
-  text(ctx, set ? '' : 'AUTO', 14, 52, 18, GREY);
-  text(ctx, `${sectionAt(useGame.getState().pad).label}  ${distance.toFixed(0)} M`, W - 14, 24, 24, SUN, 'right');
-}
-
-export function drawCompass(ctx: Ctx): void {
-  wipe(ctx);
-  const [cx, cy, r] = [W / 2, H / 2 + 12, 148];
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.rotate(flight.heading);
-  ctx.strokeStyle = PAPER;
-  for (let a = 0; a < 360; a += 5) {
-    ctx.save();
-    ctx.rotate(a / DEG);
-    ctx.lineWidth = a % 30 ? 1.5 : 3;
-    ctx.beginPath();
-    ctx.moveTo(0, -r);
-    ctx.lineTo(0, -r + (a % 10 ? 8 : 15));
-    ctx.stroke();
-    if (a % 30 === 0) text(ctx, ['N', '3', '6', 'E', '12', '15', 'S', '21', '24', 'W', '30', '33'][a / 30], 0, -r + 32, 24, a % 90 ? PAPER : SUN, 'center');
-    ctx.restore();
-  }
-  ctx.restore();
-  // The needle finds the pad, wherever it is.
-  const [ahead, right] = toAircraft(bound().x, bound().z);
-  const bearing = Math.atan2(right, ahead);
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.rotate(bearing);
-  ctx.strokeStyle = ctx.fillStyle = SUN;
-  ctx.lineWidth = 6;
-  ctx.beginPath();
-  ctx.moveTo(0, 86);
-  ctx.lineTo(0, -80);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(0, -104);
-  ctx.lineTo(13, -74);
-  ctx.lineTo(-13, -74);
-  ctx.fill();
-  ctx.restore();
-  ctx.fillStyle = PAPER;
-  ctx.fillRect(cx - 3, cy - 20, 6, 44);
-  ctx.fillRect(cx - 20, cy - 4, 40, 6);
-  ctx.fillRect(cx - 9, cy + 18, 18, 5);
-  text(ctx, compass().toFixed(0).padStart(3, '0'), 14, 28, 34, PAPER);
-  text(ctx, 'HEADING', 14, 58, 17, GREY);
-  text(ctx, bearingOf(flight.heading - bearing).toFixed(0).padStart(3, '0'), W - 14, 28, 34, SUN, 'right');
-  text(ctx, 'TO PAD', W - 14, 58, 17, GREY, 'right');
-  text(ctx, speed(), 14, H - 46, 34, mint());
-  text(ctx, choice('speedUnit'), 14, H - 16, 17, GREY);
-  text(ctx, rangeToPad().toFixed(0), W - 14, H - 46, 34, mint(), 'right');
-  text(ctx, 'M AWAY', W - 14, H - 16, 17, GREY, 'right');
+  text(ctx, `${Math.round(distance / 10) * 10} M`, W - 16, 30, 42, SUN, 'right');
+  text(ctx, 'TO GO', W - 16, 66, 26, GREY, 'right');
+  text(ctx, speed(), 16, H - 62, 42, mint());
+  text(ctx, choice('speedUnit'), 16, H - 24, 26, GREY);
+  text(ctx, height(flight.pos.y), W - 16, H - 62, 42, mint(), 'right');
+  text(ctx, `${choice('heightUnit')} UP`, W - 16, H - 24, 26, GREY, 'right');
 }
 
 /** The deck from straight above with the aircraft fixed in the middle: how you put it down. */
 function drawHover(ctx: Ctx): void {
   wipe(ctx);
-  const [cx, cy] = [W / 2 - 60, H / 2];
+  const [cx, cy] = [W / 2 - 74, H / 2];
   const distance = rangeToPad();
   const reach = distance > 60 ? 120 : distance > 22 ? 50 : 20; // m to the edge
   const k = (H / 2 - 10) / reach;
@@ -462,13 +352,13 @@ function drawHover(ctx: Ctx): void {
   ctx.strokeRect(cx - 12, cy, 24, 0);
   ctx.strokeRect(cx, cy - 12, 0, 24);
   const above = Math.max(0, flight.pos.y - groundHeight(flight.pos.x, flight.pos.z));
-  text(ctx, height(above), W - 14, 56, 60, above < 4 ? SUN : PAPER, 'right');
-  text(ctx, `${choice('heightUnit')} UP`, W - 14, 98, 20, GREY, 'right');
-  text(ctx, groundDrift(flight).toFixed(1), W - 14, 170, 46, groundDrift(flight) > 1 ? SUN : PAPER, 'right');
-  text(ctx, 'M/S DRIFT', W - 14, 204, 20, GREY, 'right');
+  text(ctx, height(above), W - 14, 44, 64, above < 4 ? SUN : PAPER, 'right');
+  text(ctx, `${choice('heightUnit')} UP`, W - 14, 90, 28, GREY, 'right');
+  text(ctx, groundDrift(flight).toFixed(1), W - 14, 164, 54, groundDrift(flight) > 1 ? SUN : PAPER, 'right');
+  text(ctx, 'M/S ASIDE', W - 14, 204, 26, GREY, 'right', 150);
   const fpm = -flight.vs * MS_TO_FPM;
-  text(ctx, Math.max(fpm, 0).toFixed(0), W - 14, 276, 46, fpm > 450 ? RED : fpm > 250 ? SUN : PAPER, 'right');
-  text(ctx, 'FPM DOWN', W - 14, 310, 20, GREY, 'right');
+  text(ctx, Math.max(fpm, 0).toFixed(0), W - 14, 278, 54, fpm > 450 ? RED : fpm > 250 ? SUN : PAPER, 'right');
+  text(ctx, 'FT/MIN DOWN', W - 14, 318, 26, GREY, 'right', 150);
 }
 
 export function drawComputer(ctx: Ctx): void {
@@ -520,23 +410,26 @@ function warnings(): [string, string, boolean][] {
  * lamp for each section, lit once it has been read, and clicking one opens it.
  */
 export function drawWarnings(ctx: Ctx): void {
-  wipe(ctx, WARN_W, WARN_H);
-  const { read } = useLogbook.getState();
+  wipe(ctx, STRIP_W, STRIP_H);
+  const { read: opened } = useLogbook.getState();
   const { section } = useGame.getState();
-  const [w, h] = [WARN_W / 6, WARN_H / 2];
-  const lamp = (i: number, row: number, name: string, face: string, ink: string) => {
+  const h = STRIP_H / 2;
+  const lamp = (i: number, of: number, row: number, name: string, face: string, ink: string) => {
+    const w = STRIP_W / of;
     ctx.fillStyle = face;
-    ctx.fillRect(i * w + 4, row * h + 4, w - 8, h - 8);
-    text(ctx, name, (i + 0.5) * w, (row + 0.5) * h + 1, 27, ink, 'center', w - 18);
+    ctx.fillRect(i * w + 4, row * h + 3, w - 8, h - 6);
+    text(ctx, name, (i + 0.5) * w, (row + 0.5) * h + 2, 38, ink, 'center', w - 20);
+    return w;
   };
   SECTIONS.forEach((s, i) => {
-    lamp(i, 0, s.label, read[i] ? SHEET : SLATE, read[i] ? INK : PAPER);
+    const w = lamp(i, SECTIONS.length, 0, s.label, opened[i] ? SHEET : SLATE, opened[i] ? INK : PAPER);
     if (s.id !== section) return;
     ctx.strokeStyle = SUN;
     ctx.lineWidth = 5;
-    ctx.strokeRect(i * w + 5, 5, w - 10, h - 10);
+    ctx.strokeRect(i * w + 6, 5, w - 12, h - 10);
   });
-  warnings().forEach(([name, color, on], i) => lamp(i, 1, name, on ? color : '#141518', on ? INK : '#55575c'));
+  const lamps = warnings();
+  lamps.forEach(([name, color, on], i) => lamp(i, lamps.length, 1, name, on ? color : '#141518', on ? INK : '#55575c'));
 }
 
 /**
@@ -545,37 +438,38 @@ export function drawWarnings(ctx: Ctx): void {
  */
 export function drawMain(ctx: Ctx, world: GlobalLogbook | null): void {
   const { phase, pad, onPad, lastGrade, section, item } = useGame.getState();
-  const [left, room] = [36, MAIN_W - 72];
   wipe(ctx, MAIN_W, MAIN_H, field());
   if (phase === 'boot') return;
   const list = ENTRIES[section];
-  text(ctx, labelOf(section), left, 48, 46, PAPER);
-  text(ctx, list.length > 1 && section !== 'contact' ? `${item + 1}/${list.length}` : clockFace(), MAIN_W - left, 48, 34, SOFT, 'right');
-  ctx.fillStyle = RULE;
-  ctx.fillRect(left, 86, room, 3);
+  head(ctx, labelOf(section), list.length > 1 && section !== 'contact' ? `${item + 1}/${list.length}` : clockFace(), PAPER);
 
   if (section === 'contact') {
-    CONTACT.slice(0, 5).forEach((c, i) => {
-      text(ctx, c.label, left, 140 + i * 70, 30, SOFT);
-      text(ctx, written(c.value, '-'), left + 210, 140 + i * 70, 38, PAPER, 'left', room - 210);
+    CONTACT.slice(0, 4).forEach((c, i) => {
+      text(ctx, c.label, LEFT, 118 + i * 104, 36, SOFT);
+      text(ctx, written(c.value, '-'), LEFT, 164 + i * 104, 48, PAPER, 'left', ROOM);
     });
+  } else if (section === 'awards') {
+    const { what, event, by } = AWARDS[item];
+    text(ctx, what.toUpperCase(), LEFT, 146, 88, SUN, 'left', ROOM);
+    const y = paragraph(ctx, event, LEFT, 234, 60, PAPER, ROOM, 2);
+    paragraph(ctx, by, LEFT, y + 8, 44, mint(), ROOM, 1);
   } else {
     const { name, note } = list[item];
-    let y = paragraph(ctx, name.toUpperCase(), left, 146, 72, PAPER, room, 2) + 6;
-    y = paragraph(ctx, note, left, y, 38, mint(), room, section === 'about' ? 1 : 4) + 10;
-    if (section === 'about') paragraph(ctx, written(PROFILE.summary), left, y, 32, SOFT, room, 4);
+    const y = paragraph(ctx, name.toUpperCase(), LEFT, 142, 80, PAPER, ROOM, 2) + 8;
+    paragraph(ctx, note, LEFT, y, 52, mint(), ROOM, 4 - Math.round((y - 142) / 102));
+    if (section === 'about') text(ctx, AWARDS_LINE.toUpperCase(), LEFT, 398, 54, SUN, 'left', ROOM);
   }
 
   // Along the bottom: where the aircraft is, and that there is more behind the glass.
   ctx.fillStyle = 'rgb(0 0 0 / 28%)';
-  ctx.fillRect(0, MAIN_H - 66, MAIN_W, 66);
+  ctx.fillRect(0, MAIN_H - 100, MAIN_W, 100);
   const best = useLogbook.getState().best[pad];
   const where =
-    phase === 'flying' || !onPad ? `${useCockpit.getState().auto ? 'FLYING TO ' : ''}${sectionAt(pad).label}, ${Math.round(rangeToPad() / 10) * 10} M`
-    : lastGrade ? `LANDING ${lastGrade.score}, BEST ${best ?? lastGrade.score}${world ? `, ALL PILOTS ${world.best}` : ''}`
-    : `STANDING AT ${sectionAt(pad).label}`;
-  text(ctx, where, left, MAIN_H - 32, 28, SOFT, 'left', 500);
-  pill(ctx, 'READ', MAIN_W - left, MAIN_H - 33, 24);
+    phase === 'flying' || !onPad ? `${sectionAt(pad).label} ${Math.round(rangeToPad() / 10) * 10} M`
+    : lastGrade ? `LANDING ${lastGrade.score}, BEST ${best ?? lastGrade.score}${world ? `, ALL ${world.best}` : ''}`
+    : `AT ${sectionAt(pad).label}`;
+  text(ctx, where, LEFT, MAIN_H - 48, 42, SOFT, 'left', 500);
+  read(ctx);
 }
 
 /** Five round faces side by side, drawn once: what moves is the needle, and a shader draws that. */
@@ -583,8 +477,9 @@ export const GAUGE = 256; // px
 export const GAUGES: readonly { name: string; unit: string; marks: readonly string[]; read: () => number }[] = [
   { name: 'SPEED', unit: 'KT', marks: ['0', '20', '40', '60', '80', '100', '120'], read: () => Math.abs(flight.speed * MS_TO_KT) / 120 },
   { name: 'HEIGHT', unit: 'FT x100', marks: ['0', '2', '4', '6', '8', '10'], read: () => (flight.pos.y * M_TO_FT) / 1000 },
+  // The third is a ball and not a needle: `Displays.tsx` turns it.
+  { name: '', unit: '', marks: [], read: () => 0 },
   { name: 'CLIMB', unit: 'FPM x100', marks: ['-12', '-8', '-4', '0', '4', '8', '12'], read: () => 0.5 + (flight.vs * MS_TO_FPM) / 2400 },
-  { name: 'ROTOR', unit: '%', marks: ['0', '20', '40', '60', '80', '100'], read: () => rotorPercent() / 100 },
   { name: 'WIND', unit: 'KT', marks: ['R', '4', '2', '0', '2', '4', 'L'], read: () => 0.5 - (windAt(flight.pos.y) * MS_TO_KT) / 12 },
 ];
 export const SWEEP = 270 / DEG; // rad, centred on straight up
@@ -598,7 +493,7 @@ export function drawGauges(ctx: Ctx): void {
     face.addColorStop(1, '#070708');
     ctx.fillStyle = face;
     ctx.fillRect(-GAUGE / 2, -GAUGE / 2, GAUGE, GAUGE);
-    const minor = (marks.length - 1) * 4;
+    const minor = marks.length ? (marks.length - 1) * 4 : -1;
     for (let m = 0; m <= minor; m++) {
       const a = (m / minor - 0.5) * SWEEP;
       const major = m % 4 === 0;

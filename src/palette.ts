@@ -4,14 +4,15 @@ import type { Time } from './store/useSettings';
  * All the colours the site has. The hour of the day is a pair of them, and everything that is
  * not the city itself is painted in the pair that is up: the start screen, the loader, the
  * pages, the buttons, the screens in the cockpit, the boards on the terminals and the decks.
+ * They are the colours of metals, and quiet: steel by day, copper at dusk, graphite at night.
  * What is written on them is paper or ink, and yellow is one card in three and the way to go.
  *
  * `index.html` says the same in CSS, where it can be read before any of this has arrived. A
  * test holds the two together.
  */
 export const HOURS: Readonly<Record<Time, { readonly side: string; readonly middle: string; readonly paint: string }>> = {
-  day: { side: '#0d47b0', middle: '#2f86f2', paint: 'MIDNIGHT' },
-  dusk: { side: '#a81a12', middle: '#ee4a30', paint: 'OXIDE' },
+  day: { side: '#36444e', middle: '#73889a', paint: 'SILVER' },
+  dusk: { side: '#33282a', middle: '#8d6558', paint: 'COPPER' },
   night: { side: '#121417', middle: '#41464e', paint: 'GUNMETAL' },
 };
 export const PAPER = '#f4f1ea';

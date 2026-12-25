@@ -1,15 +1,17 @@
 import { clamp, damp, lerp } from './flightModel';
 import { DECK, DECK_RADIUS, distanceTo, nearestPad, type Pad } from './pad';
-import { aim, takeAim, turn } from './route';
+import { turn } from './route';
 import { CELL, groundHeight, isWater, roofAt, TOWN } from './site';
 import type { Flight } from './state';
 
 /**
  * What keeps somebody who flies by hand out of trouble. There is no way to crash, so there
- * has to be something in the way of trying to. Nothing here can be felt until it is needed.
+ * has to be something in the way of trying to.
  *
- * `helm` works before the step, on the controls: it does what somebody has their hands off, and
- * nothing that they are doing themselves. `assist` works after it, on the aircraft.
+ * That is all it does. It never steers, and never goes anywhere by itself: with hands off, the
+ * aircraft hovers where it is. The one exception is putting it down. Over a deck, with the lever
+ * held down, it is helped to the middle and round to face the board, because nobody can see
+ * what is straight underneath them.
  */
 const LOOK = 3; // s ahead
 const CLEAR = 9; // m over a roof, and over the ground after a take-off
@@ -44,82 +46,39 @@ const OWN_ROOF = 60; // m from the middle of the deck
 /** How hard the edge of town and the top of the sky push back, for every metre past them. */
 const EDGE_K = 0.8; // 1/s
 
-/** Over a deck, this near and this low, the aircraft is drawn to the middle of it. */
+/** Over a deck, this near and this low, it can be put down on the middle of it. */
 const NEAR = 30; // m
 const LOW = 40; // m
 const PULL = 0.35; // m/s for every metre off the middle
 const PULL_MOST = 2.4; // m/s
 const STILL = 9; // m/s, and only when it has slowed down for it
 
-/** Coming up to the pad it is bound for, low enough to mean it, it goes no faster than it can stop. */
-const NEARING = 170; // m
-const SLOWEST = 3.5; // m/s, over the pad
-const BACK = 100; // m
-const SLOWING = 0.26; // m/s more for every metre there is left
-const EASE_OFF = 13; // m/s^2
-
-const SQUARE_UP = 9; // m
-const WAIT = 12; // m above the deck
 const FACING = 0.8; // rad/s
 
-/** Held on the line to the next ring while nobody is steering. */
-const STEER = 0.5; // rad/s, at the most
-const STEER_FROM = 0.9; // rad off the nose. Further round than that it is not where they are going.
-/** And at its height, once nobody has touched the lever for a while. */
-const HANDS_OFF = 1.6; // s
-const LEVEL = 60; // m. Further off than that, somebody wants to be where they are.
-/** Lifting off for whoever asked to be: to just under the first ring, or until they take the lever. */
-const UNDER = 4; // m
-
-let idle = 0; // s since the lever was moved
+/** The take-off, for whoever asked for one: this high, and then it is theirs. */
+const UP_TO = 14; // m
 let lifting = false;
 /** Where this last put the lever. A slow frame runs more than one step, and the second finds it there. */
 let put = 0;
-/** The take-off, done for them. `R`, the autopilot and any use of the lever put an end to it. */
+/** `R`, the autopilot and any use of the lever put an end to it. */
 export function liftOff(yes: boolean): void {
   lifting = yes;
-  idle = yes ? HANDS_OFF : 0;
+  put = 0;
 }
 
 /** Runs inside the fixed step, before `stepFlight`, for hand flying only. */
-export function helm(f: Flight, pad: Pad, dt: number): void {
-  const lever = f.inThrottle !== 0 && f.inThrottle !== put;
-  idle = lever ? 0 : idle + dt;
-  if (lever) lifting = false;
-  else f.inThrottle = 0;
-  takeAim(pad);
-  work(f, pad, dt);
-  put = lever ? 0 : f.inThrottle;
-}
-
-function work(f: Flight, pad: Pad, dt: number): void {
-  if (lifting) {
-    if (f.pos.y > aim.y - UNDER && f.pos.y - groundHeight(f.pos.x, f.pos.z) > CLEAR) lifting = false;
-    f.inThrottle = lifting ? 1 : 0;
-    return;
+export function helm(f: Flight): void {
+  if (!lifting) return;
+  if (f.inThrottle !== 0 && f.inThrottle !== put) lifting = false;
+  else {
+    lifting = f.pos.y - groundHeight(f.pos.x, f.pos.z) < UP_TO;
+    f.inThrottle = put = lifting ? 1 : 0;
   }
-  if (f.onGround) return;
-  const steering = f.inRoll !== 0 || f.inYaw !== 0;
-  const over = f.pos.y - pad.elevation;
-  if (f.speed < 6) {
-    const distance = distanceTo(pad, f.pos.x, f.pos.z);
-    // Over the deck, round to face what is written there. It is what they came to read.
-    if (!steering && distance < SQUARE_UP && over < LOW) f.heading += clamp(turn(f.heading, pad.heading) * 1.4, -FACING, FACING) * dt;
-    // And down to where the last of it is a short way, if they have come in high.
-    if (idle > HANDS_OFF && over > WAIT && distance < NEAR) f.inThrottle = -Math.min((over - WAIT) * 0.11, 0.6);
-    return;
-  }
-  const off = turn(f.heading, Math.atan2(aim.x - f.pos.x, aim.z - f.pos.z));
-  if (!steering && Math.abs(off) < STEER_FROM) f.heading += clamp(off * 1.2, -STEER, STEER) * dt;
-  const up = aim.y - f.pos.y;
-  // The lever moves by itself, and can be seen to.
-  if (idle > HANDS_OFF && Math.abs(up) < LEVEL && Math.abs(off) < 1.2) f.inThrottle = clamp(up * 0.11, -0.55, 0.8);
 }
 
 /** Runs inside the fixed step, after `stepFlight`, for hand flying only. */
 export function assist(f: Flight, pad: Pad, dt: number): void {
-  const distance = distanceTo(pad, f.pos.x, f.pos.z);
-  f.distToPad = distance;
+  f.distToPad = distanceTo(pad, f.pos.x, f.pos.z);
   if (f.onGround) {
     keepOff(f, nearestPad(f.pos.x, f.pos.z), dt);
     return;
@@ -160,18 +119,15 @@ export function assist(f: Flight, pad: Pad, dt: number): void {
   }
   if (f.pos.y > TOWN.ceiling) f.pos.y -= (f.pos.y - TOWN.ceiling) * EDGE_K * dt;
 
-  const height = f.pos.y - pad.elevation;
-  // Or it is behind them and they are turning back to it, which at full speed is a circle round
-  // it that never gets there.
-  const ahead = (sin * (pad.x - f.pos.x) + cos * (pad.z - f.pos.z)) / Math.max(distance, 1);
-  if (distance < NEARING && height < LOW * 1.7 && f.speed > 0 && (ahead > 0.5 || (f.inRoll !== 0 && distance < BACK))) {
-    f.speed += clamp(SLOWEST + distance * SLOWING - f.speed, -EASE_OFF * dt, 0);
-  }
-  if (distance < NEAR && distance > 0.2 && height < LOW && vx * vx + vz * vz < STILL * STILL) {
-    const pull = (Math.min(distance * PULL, PULL_MOST) / distance) * dt;
-    f.pos.x += (pad.x - f.pos.x) * pull;
-    f.pos.z += (pad.z - f.pos.z) * pull;
-  }
+  // Coming down on a deck, whichever of the four it is.
+  if (f.inThrottle >= 0) return;
+  const off = distanceTo(from, f.pos.x, f.pos.z);
+  if (off > NEAR || f.pos.y - from.elevation > LOW || vx * vx + vz * vz > STILL * STILL) return;
+  f.heading += clamp(turn(f.heading, from.heading) * 1.4, -FACING, FACING) * dt;
+  if (off < 0.2) return;
+  const pull = (Math.min(off * PULL, PULL_MOST) / off) * dt;
+  f.pos.x += (from.x - f.pos.x) * pull;
+  f.pos.z += (from.z - f.pos.z) * pull;
 }
 
 /** m there has to be between the skids and a roof, for that roof not to be a wall. */

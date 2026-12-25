@@ -42,7 +42,7 @@ test('whatever anybody does with the stick, no part of the aircraft meets a buil
       f.inThrottle = lever;
       const was: number = f.speed;
       const down: boolean = f.onGround;
-      helm(f, to, STEP);
+      helm(f);
       stepFlight(f, STEP);
       assist(f, to, STEP);
       checkGround(f);

@@ -1,6 +1,7 @@
-/* The site's own bar, along the top of everything but the start screen. */
+/* Along the top of everything but the start screen. There is a city under it, and it only
+   darkens the sky enough to be read. */
 :root {
-  --bar: 52px;
+  --bar: 56px;
 }
 .bar {
   position: fixed;
@@ -8,46 +9,48 @@
   z-index: 6;
   display: flex;
   align-items: center;
-  gap: 28px;
+  justify-content: space-between;
+  gap: 12px 28px;
   box-sizing: border-box;
   height: var(--bar);
-  padding: 0 18px;
-  background: var(--side);
+  padding: 0 10px 0 22px;
   color: var(--paper);
-  font: 600 14px/1 var(--sign);
+  font: 600 15px/1 var(--sign);
+  pointer-events: none;
 }
-.bar > :not(.panel) button,
+.bar::before {
+  position: absolute;
+  inset: 0 0 -34px;
+  z-index: -1;
+  background: linear-gradient(rgb(0 0 0 / 0.62), rgb(0 0 0 / 0.38) 45%, transparent);
+  content: '';
+}
+.bar[data-solid='true']::before {
+  bottom: 0;
+  background: var(--side);
+}
 .bar > button,
-.bar a {
+.bar nav button {
   border: 0;
   background: none;
   color: inherit;
   font: inherit;
-  text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
+  pointer-events: auto;
 }
-.bar :focus-visible {
+.bar > .menu {
+  pointer-events: auto;
+}
+.bar > button:focus-visible,
+.bar nav :focus-visible {
   outline: 2px solid var(--paper);
-  outline-offset: -4px;
+  outline-offset: -3px;
 }
-.bar__who {
-  display: grid;
-  gap: 5px;
-  padding: 0;
-  text-align: left;
-}
-.bar__who strong {
-  font-size: 15px;
+.bar .bar__who {
+  padding: 0.6em 0;
+  font-size: 17px;
   font-weight: 750;
-}
-.bar__who span {
-  color: var(--soft);
-  font-size: 12px;
-  font-weight: 400;
-}
-.bar nav {
-  margin-inline: auto;
 }
 .bar ul {
   display: flex;
@@ -55,67 +58,42 @@
   padding: 0;
   list-style: none;
 }
-.bar nav li {
-  display: grid;
-  place-items: center;
-  height: 52px;
-}
-.bar nav button {
-  height: 34px;
+.bar nav button,
+.bar .bar__menu {
+  height: 36px;
   padding: 0 16px;
   border-radius: 99em;
 }
 .bar nav button:hover,
-.bar__else > :hover {
-  background: color-mix(in srgb, currentcolor 15%, transparent);
+.bar .bar__menu:hover {
+  background: color-mix(in srgb, currentcolor 18%, transparent);
 }
-/* What is being read. */
-.bar .bar__at button {
+/* What is being read, and what is open. */
+.bar .bar__at button,
+.bar .bar__menu[aria-expanded='true'] {
   background: var(--paper);
   color: var(--ink);
 }
-.bar__else {
-  display: flex;
-}
-.bar__else > * {
-  display: grid;
-  place-items: center;
-  align-self: center;
-  height: 34px;
-  padding: 0 14px !important;
-  border-radius: 99em;
-}
 
-/* What they do is on the first page; the name has to fit. */
-@media (max-width: 960px) {
-  .bar__who span {
-    display: none;
-  }
-}
 /* Not enough across for all of it: the places go under the name. */
-@media (max-width: 780px) {
+@media (max-width: 700px) {
   :root {
-    --bar: 104px;
+    --bar: 98px;
   }
   .bar {
     flex-wrap: wrap;
-    gap: 0 12px;
-    padding: 0;
-  }
-  .bar__who {
-    height: 52px;
-    padding-left: 16px !important;
     align-content: center;
-  }
-  .bar__else {
-    margin-left: auto;
+    gap: 2px 12px;
+    padding: 0 6px 0 16px;
   }
   .bar nav {
     order: 3;
     width: 100%;
-    margin: 0;
+    margin-left: -12px;
     overflow-x: auto;
-    border-top: 1px solid var(--line);
     scrollbar-width: none;
+  }
+  .bar nav button {
+    padding: 0 12px;
   }
 }

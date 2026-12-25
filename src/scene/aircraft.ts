@@ -1,6 +1,6 @@
 import {
   BufferAttribute, Color, DataTexture, FloatType, FrontSide, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, NearestFilter,
-  RGBAFormat, ShaderMaterial, SRGBColorSpace, Vector3, type BufferGeometry, type Object3D, type Texture,
+  RGBAFormat, ShaderMaterial, SRGBColorSpace, Vector2, Vector3, type BufferGeometry, type Object3D, type Texture,
 } from 'three';
 import data from './aircraft.json';
 import { atmosphere } from './atmosphere';
@@ -9,7 +9,7 @@ import { switches } from './switches';
 
 /**
  * The aircraft: "EC 135" by GRIP420, CC-BY-4.0, reworked by `scripts/build-aircraft.mjs` and
- * `build-livery.py`, wearing paint of our own. See `content/credits.ts`.
+ * `build-livery.py`, wearing paint of our own, with one of its two pilots, in a suit of our own. See `content/credits.ts`.
  *
  * Aircraft space throughout: metres, skids at y = 0, mast on the y axis, nose toward -Z, +X
  * to the pilot's right.
@@ -26,6 +26,8 @@ export interface ControlShape {
   readonly pivot: Triple;
   readonly min: Triple;
   readonly max: Triple;
+  /** m, square to the panel: across, up and out. Of a lever, its collar's. */
+  readonly size: Triple;
 }
 export interface Pane {
   readonly id: number;
@@ -44,13 +46,11 @@ export interface Lever {
 export const LEVERS = data.levers as unknown as readonly Lever[];
 export const SHAPES = data.controls as unknown as readonly ControlShape[];
 export const PANES = data.screens as unknown as readonly Pane[];
-/** The one pages are read on. `ui/Page.tsx` lays them over it. */
-export const MAIN_SCREEN = PANES[0];
 export const ROTOR = data.rotor;
 export const FAN = data.fan;
 
 export const MODEL_URL = '/models/aircraft.glb';
-export const PARTS = ['outer', 'back', 'inner', 'seats', 'controls'] as const;
+export const PARTS = ['outer', 'back', 'inner', 'seats', 'controls', 'pilot'] as const;
 export type Part = (typeof PARTS)[number];
 /** Colour, mask and normals of each, in that order. */
 export const TEXTURE_URLS = PARTS.flatMap((p) => ['c', 'm', 'n'].map((k) => `/models/aircraft/${p}_${k}.webp`));
@@ -62,10 +62,15 @@ export const TEXTURE_URLS = PARTS.flatMap((p) => ['c', 'm', 'n'].map((k) => `/mo
  *   row 0  pivot xyz, angle turned (rad)
  *   row 1  axis turned about, distance pushed in (m)
  *   row 2  out of the panel, glow of being pointed at
- *   row 3  1 when on, flash of having just been pressed
+ *   row 3  1 when on, flash of having just been pressed, 1 once it has been tried, what it is made as
+ *   row 4  its middle xyz
+ *   row 5  half its width, height and depth, square to the panel
  */
-export const POSE_ROWS = 4;
-export const POSE_WIDTH = SHAPES.length + 1; // column 0 is the panel itself
+export const POSE_ROWS = 6;
+/** Column 0 is what never moves, and the last is the plates round the screens. */
+export const POSE_WIDTH = SHAPES.length + 2;
+/** What a part is made as, which is how the shader lights it. */
+export const MADE = { asPainted: 0, turned: 1, key: 2, lever: 3, plate: 4 } as const;
 export const pose = new Float32Array(POSE_WIDTH * POSE_ROWS * 4);
 export const poseMap = new DataTexture(pose, POSE_WIDTH, POSE_ROWS, RGBAFormat, FloatType);
 poseMap.minFilter = poseMap.magFilter = NearestFilter;
@@ -76,6 +81,10 @@ export const POSE_GLSL = /* glsl */ `
   uniform sampler2D poseMap;
   attribute float _part;
   varying vec3 vState; // pointed at, on, just pressed
+  varying vec4 vMade; // half its width, height and depth, and what it is made as
+  varying vec3 vOwn; // m from its middle: to the right, up the panel and out of it
+  varying vec3 vAxis;
+  varying vec3 vMiddle;
   vec3 turned(vec3 v, vec3 axis, float angle) {
     float c = cos(angle);
     return v * c + cross(axis, v) * sin(angle) + axis * dot(axis, v) * (1.0 - c);
@@ -87,6 +96,12 @@ export const POSE_GLSL = /* glsl */ `
     vec4 c = texelFetch(poseMap, ivec2(i, 2), 0);
     vec4 d = texelFetch(poseMap, ivec2(i, 3), 0);
     vState = i == 0 ? vec3(0.0) : vec3(c.w, d.xy);
+    vMade = vec4(texelFetch(poseMap, ivec2(i, 5), 0).xyz, d.w);
+    vMiddle = texelFetch(poseMap, ivec2(i, 4), 0).xyz;
+    vAxis = c.xyz;
+    vec3 up = normalize(cross(c.xyz, vec3(1.0, 0.0, 0.0)) + vec3(0.0, 1e-6, 0.0));
+    vOwn = vec3(p.x - vMiddle.x, dot(p - vMiddle, up), dot(p - vMiddle, c.xyz));
+    vMiddle -= c.xyz * b.w;
     if (i == 0) return p;
     n = turned(n, b.xyz, a.w);
     return a.xyz + turned(p - a.xyz, b.xyz, a.w) - c.xyz * b.w;
@@ -95,21 +110,47 @@ export const POSE_GLSL = /* glsl */ `
 
 /** How each lever is turned, about X and Z, with the glow of being pointed at in between. Written by `Levers.tsx`. */
 export const leverTurn = { value: LEVERS.map(() => new Vector3()) };
-const LEVER_GLSL = /* glsl */ `
+const TILTED_GLSL = /* glsl */ `
   uniform vec3 leverAt[${LEVERS.length}];
   uniform vec3 leverTurn[${LEVERS.length}];
-  attribute float _part;
-  varying vec3 vState;
   vec3 tilted(vec3 v, vec3 t) {
     v = vec3(v.x, v.y * cos(t.x) - v.z * sin(t.x), v.y * sin(t.x) + v.z * cos(t.x));
     return vec3(v.x * cos(t.z) - v.y * sin(t.z), v.x * sin(t.z) + v.y * cos(t.z), v.z);
   }
+`;
+const LEVER_GLSL = /* glsl */ `
+  attribute float _part;
+  varying vec3 vState;
+  ${TILTED_GLSL}
   vec3 posed(vec3 p, inout vec3 n) {
     int i = int(_part + 0.5) - 1;
     vec3 t = leverTurn[i];
     vState = vec3(t.y, 0.5, 0.0);
     n = tilted(n, t);
     return leverAt[i] + tilted(p - leverAt[i], t);
+  }
+`;
+
+/** Where the pilot looks, rad: to the left, and up. Written by `Levers.tsx`. */
+export const gaze = { value: new Vector2() };
+/** The stick and the collective of the seat on the right, in `LEVERS`. */
+const [STICK, COLLECTIVE] = (['cyclic', 'collective'] as const).map((kind) => LEVERS.findIndex((l) => l.kind === kind && l.pivot[0] > 0));
+/** The pilot has no bones. Hands go where the levers go and take their arms along, and the head turns on the neck. */
+const PILOT_GLSL = /* glsl */ `
+  uniform vec2 gaze;
+  ${TILTED_GLSL}
+  vec3 held(vec3 p, vec3 hand, vec3 pivot, vec3 t) {
+    return (pivot + tilted(p - pivot, t) - p) * (1.0 - smoothstep(0.09, 0.42, distance(p, hand)));
+  }
+  vec3 posed(vec3 p, inout vec3 n) {
+    // The left half of the texture is the suit's jacket and the skin. The legs stay where they are.
+    if (uv.x < 0.5) p += held(p, vec3(0.40, 1.70, -2.58), leverAt[${STICK}], leverTurn[${STICK}]) + held(p, vec3(0.10, 1.42, -2.25), leverAt[${COLLECTIVE}], leverTurn[${COLLECTIVE}]);
+    float k = smoothstep(1.90, 2.00, p.y);
+    vec2 g = gaze * k;
+    vec3 neck = vec3(0.43, 1.94, -1.97);
+    mat3 turn = mat3(cos(g.x), 0.0, -sin(g.x), 0.0, 1.0, 0.0, sin(g.x), 0.0, cos(g.x));
+    n = turn * tilted(n, vec3(g.y, 0.0, 0.0));
+    return neck + turn * tilted(p - neck, vec3(g.y, 0.0, 0.0));
   }
 `;
 
@@ -120,8 +161,8 @@ export const CABIN_LIGHTS: Readonly<Record<string, Color>> = {
   AMBER: new Color(1, 0.84, 0.64), RED: new Color(1.6, 0.1, 0.05), BLUE: new Color(0.22, 0.5, 1.7), GREEN: new Color(0.2, 1.3, 0.55), WHITE: new Color(1, 1, 1),
 };
 
-type Moving = 'none' | 'controls' | 'levers';
-const MOVES: Readonly<Record<Moving, string>> = { none: '', controls: POSE_GLSL, levers: LEVER_GLSL };
+type Moving = 'none' | 'controls' | 'levers' | 'pilot';
+const MOVES: Readonly<Record<Moving, string>> = { none: '', controls: POSE_GLSL, levers: LEVER_GLSL, pilot: PILOT_GLSL };
 
 /**
  * The cabin: lining, seats and controls, which between them are half the screen from the seat.
@@ -150,7 +191,66 @@ const CABIN_VERTEX = (moving: Moving) => /* glsl */ `
     gl_Position = projectionMatrix * viewMatrix * world;
   }
 `;
-const CABIN_FRAGMENT = (moving: Moving) => /* glsl */ `
+/**
+ * What the knobs, keys and levers are made of. The model has one small picture for two hundred of
+ * them, and in it they are all the same grey card. So they are made here, each from its own
+ * measurements: knobs knurled at the side and spun on top, keys milled with a worn edge, levers
+ * chromed, and the plates they sit in brushed from side to side. What is painted on them stays.
+ */
+const MACHINED = /* glsl */ `
+    float steel = 0.0;
+    if (vMade.w > 0.5) {
+      vec3 axis = normalize(vAxis);
+      vec3 right = vec3(1.0, 0.0, 0.0);
+      vec3 above = normalize(cross(axis, right));
+      vec3 flat_ = normalize(vOut);
+      float front = smoothstep(0.55, 0.85, dot(flat_, axis));
+      float ink = smoothstep(0.42, 0.62, min(paint.r, min(paint.g, paint.b)) / max(vShade, 0.3));
+      if (vMade.w < 1.5) {
+        vec3 from = vAt - vMiddle;
+        vec3 away = from - axis * dot(from, axis);
+        float r = length(away) / vMade.x;
+        away = normalize(away + vec3(1e-6, 0.0, 0.0));
+        grain = cross(axis, away);
+        float ridge = atan(vOwn.y, vOwn.x) * 36.0;
+        float seen = 1.0 - smoothstep(0.7, 2.4, fwidth(ridge));
+        float edge = smoothstep(0.80, 0.94, r) * front;
+        n = normalize(flat_ + grain * sin(ridge) * 0.7 * seen * (1.0 - front) + away * edge * 0.8);
+        brushed = front * (1.0 - edge) * 0.92;
+        steel = mix(0.30, 0.46, front) + edge * 0.30;
+        rough = mix(0.42, 0.30, front);
+      } else if (vMade.w < 2.5) {
+        vec2 q = abs(vOwn.xy) - vMade.xy + 0.0014;
+        float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.0014;
+        vec2 out_ = normalize(max(q, vec2(0.0)) + step(q.yx, q) * 1e-5) * sign(vOwn.xy);
+        float edge = smoothstep(-0.0013, -0.0002, d) * front;
+        // Dished a little, for the finger.
+        vec2 dish = vOwn.xy / vMade.xy * -0.16 * front;
+        n = normalize(flat_ + (right * out_.x + above * out_.y) * edge * 0.9 + right * dish.x + above * dish.y);
+        grain = right;
+        brushed = front * (1.0 - edge) * 0.35;
+        steel = mix(0.15, 0.082, front) + edge * 0.44;
+        steel *= 1.0 - 0.9 * smoothstep(0.0, 0.0006, d);
+        rough = mix(0.46, 0.30, edge);
+      } else if (vMade.w < 3.5) {
+        n = flat_;
+        steel = 0.72;
+        rough = 0.20;
+      } else {
+        n = flat_;
+        grain = right;
+        float line = vAt.y * 1400.0;
+        float seen = 1.0 - smoothstep(0.5, 1.6, fwidth(line));
+        steel = 0.150 * (1.0 + (noise(vec2(vAt.x * 7.0, line)) - 0.5) * 0.7 * seen + wear * 0.25);
+        brushed = 0.55 * front;
+        rough = 0.44;
+      }
+      if (ink > 0.5) { steel = 0.0; brushed = 0.0; }
+    }
+`;
+
+/** `lights`: whether it lights up under a hand. */
+const CABIN_FRAGMENT = (lights: boolean, moving: Moving) => /* glsl */ `
   uniform mat4 modelMatrix;
   uniform sampler2D map;
   uniform sampler2D mask;
@@ -171,8 +271,13 @@ const CABIN_FRAGMENT = (moving: Moving) => /* glsl */ `
   varying vec3 vWorld;
   varying vec2 vUv;
   varying float vShade;
-  ${moving === 'none' ? '' : 'varying vec3 vState;'}
+  ${lights ? 'varying vec3 vState;' : ''}
+  ${moving === 'controls' ? 'varying vec4 vMade; varying vec3 vOwn; varying vec3 vAxis; varying vec3 vMiddle;' : ''}
   ${NOISE}
+
+  /** Which way the tool went over it, and how much that shows: turned and brushed metal shines in streaks across it. */
+  vec3 grain = vec3(0.0);
+  float brushed = 0.0;
 
   vec3 bent(vec3 n) {
     vec3 a = dFdx(vAt);
@@ -192,7 +297,12 @@ const CABIN_FRAGMENT = (moving: Moving) => /* glsl */ `
     float d2 = dot(to, to);
     to *= inversesqrt(d2);
     float tight = mix(160.0, 6.0, rough);
-    float half1 = max(dot(n, normalize(to + eye)), 0.0);
+    vec3 between = normalize(to + eye);
+    float half1 = max(dot(n, between), 0.0);
+    if (brushed > 0.0) {
+      float along = dot(grain, between);
+      half1 = mix(half1, sqrt(max(1.0 - along * along, 0.0)) * smoothstep(0.0, 0.4, dot(n, to)), brushed);
+    }
     // A glint, in a wide soft sheen: brushed metal has both, and without the sheen it is black.
     float shine = pow(half1, tight) * (tight + 8.0) * 0.014 + half1 * half1 * half1 * 0.5;
     // Wrapped round the edge: these are strips and globes, not points.
@@ -207,6 +317,7 @@ const CABIN_FRAGMENT = (moving: Moving) => /* glsl */ `
     float rough = clamp(kind.g + wear * 0.2, 0.16, 1.0);
     float metal = kind.b;
     vec3 n = bent(normalize(vOut));
+${moving === 'controls' ? MACHINED : ''}
     vec3 up = mat3(modelMatrix) * n;
     vec3 look = normalize(vWorld - cameraPosition);
     vec3 eye = -(look * mat3(modelMatrix)); // back into aircraft space
@@ -215,6 +326,7 @@ const CABIN_FRAGMENT = (moving: Moving) => /* glsl */ `
     // The source paints its panels almost black, which leaves light nothing to land on.
     vec3 albedo = (paint * 1.25 + 0.045 * vShade) * (1.0 - metal);
     vec3 f0 = mix(vec3(0.045), paint * 1.2 + vec3(0.085, 0.092, 0.104), metal);
+${moving === 'controls' ? '    if (steel > 0.0) { albedo = vec3(0.05, 0.052, 0.056) * vShade; f0 = vec3(0.97, 0.99, 1.03) * steel; metal = 1.0; }' : ''}
 
     // Through the glass: the sky, the last of the sun, and the city from underneath.
     vec3 c = albedo * shade * (fill * (0.42 + 0.40 * up.y) + sun * sunLight * 0.3 * max(dot(up, sunDir), 0.0)
@@ -240,7 +352,7 @@ const CABIN_FRAGMENT = (moving: Moving) => /* glsl */ `
     if (desk > 0.0) c += desk * lamp(vec3(0.0, 1.98, -2.36) - vAt, n, eye, albedo, f0, max(rough, 0.4), 0.10) * vShade * (cabinLight * flood * 0.75 + vec3(0.08));
     vec3 panel = vec3(clamp(vAt.x, -0.3, 0.3), 1.93, -2.80) - vAt;
     if (vAt.z > -2.79) c += lamp(panel, n, eye, albedo, f0, rough, 0.06) * shade * vec3(0.40, 0.72, 0.80) * awake * 0.09;
-    ${moving === 'none' ? '' : `// What the hand is over lights up; what it has just pressed flashes; what is on stays lit.
+    ${!lights ? '' : `// What the hand is over lights up; what it has just pressed flashes; what is on stays lit.
     vec3 raw = paint / max(vShade, 0.3);
     float ink = smoothstep(0.30, 0.55, min(raw.r, min(raw.g, raw.b)));
     vec3 mint = vec3(0.30, 0.95, 0.75);
@@ -256,18 +368,18 @@ const cabin = (moving: Moving = 'none') =>
     vertexColors: true,
     uniforms: {
       noiseMap, poseMap: { value: poseMap }, map: { value: null }, mask: { value: null }, bumps: { value: null },
-      flood: switches.flood, cabinLight, awake, lamps: atmosphere.lamps, leverTurn, leverAt: { value: LEVERS.map((l) => new Vector3(...l.pivot)) },
+      flood: switches.flood, cabinLight, awake, lamps: atmosphere.lamps, gaze, leverTurn, leverAt: { value: LEVERS.map((l) => new Vector3(...l.pivot)) },
       horizon: atmosphere.horizon, zenith: atmosphere.zenith, sun: atmosphere.sun, sunDir: atmosphere.sunDir, sunLight: atmosphere.sunLight,
       halo: atmosphere.halo, fill: atmosphere.fill,
     },
     vertexShader: CABIN_VERTEX(moving),
-    fragmentShader: CABIN_FRAGMENT(moving),
+    fragmentShader: CABIN_FRAGMENT(moving === 'controls' || moving === 'levers', moving),
   });
 
 /** The upper half of the skin, by the knob in the cockpit. */
 export const lacquer = { value: new Color(0.34, 0.36, 0.385) };
 export const PAINTS: Readonly<Record<string, Color>> = {
-  GUNMETAL: new Color(0.34, 0.36, 0.385), MIDNIGHT: new Color(0.06, 0.13, 0.34), OXIDE: new Color(0.42, 0.055, 0.035), FOREST: new Color(0.06, 0.20, 0.13), SAND: new Color(0.62, 0.50, 0.33),
+  GUNMETAL: new Color(0.34, 0.36, 0.385), SILVER: new Color(0.60, 0.64, 0.68), COPPER: new Color(0.46, 0.21, 0.12), MIDNIGHT: new Color(0.06, 0.13, 0.34), OXIDE: new Color(0.42, 0.055, 0.035), FOREST: new Color(0.06, 0.20, 0.13), SAND: new Color(0.62, 0.50, 0.33),
 };
 
 /**
@@ -326,7 +438,7 @@ function skin(): MeshStandardMaterial {
   return material;
 }
 
-export const MATERIALS = { outer: skin(), back: skin(), inner: cabin(), seats: cabin(), controls: cabin('controls') } satisfies Record<Part, unknown>;
+export const MATERIALS = { outer: skin(), back: skin(), inner: cabin(), seats: cabin(), controls: cabin('controls'), pilot: cabin('pilot') } satisfies Record<Part, unknown>;
 /** Out of the seats' mesh, and so out of their textures. */
 export const LEVER_MATERIAL = cabin('levers');
 

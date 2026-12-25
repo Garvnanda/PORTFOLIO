@@ -79,6 +79,21 @@ export const grip = { pitch: 0, roll: 0, lift: 0, yaw: 0 };
 export function letGo(): void {
   grip.pitch = grip.roll = grip.lift = grip.yaw = 0;
 }
+
+/** The keys it is flown with, as they lie on a keyboard, and which lever each of them moves which way. */
+const MOVES = { Q: ['lift', -1], W: ['pitch', -1], E: ['lift', 1], A: ['roll', -1], S: ['pitch', 1], D: ['roll', 1] } as const;
+export type FlownWith = keyof typeof MOVES;
+/** Whether it is being asked for, by the key itself, the one on the screen or its lever. */
+export function isAsked(f: Flight, key: FlownWith): boolean {
+  const [lever, way] = MOVES[key];
+  return way * (lever === 'lift' ? f.inThrottle : lever === 'pitch' ? f.inPitch : f.inRoll) > 0;
+}
+/** The key on the screen, for whoever has their hand on the mouse. */
+export function holdKey(key: FlownWith, down: boolean): void {
+  const [lever, way] = MOVES[key];
+  grip[lever] = down ? way : 0;
+}
+
 const both = (key: number, lever: number): number => Math.max(-1, Math.min(1, key + lever));
 
 const bit = (a: string, b?: string): number => (held.has(a) || (b !== undefined && held.has(b)) ? 1 : 0);

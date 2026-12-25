@@ -102,11 +102,11 @@ export function playCallout(c: Callout): void {
   callouts[c].volume(switches.volCallouts.value);
   callouts[c].play();
 }
-/** A fifth, a third: each ring of a flight is the next note up, so it sounds like getting there. */
+/** Each control that is new is the next note up, so that finding them sounds like getting somewhere. */
 const SCALE = [1, 1.125, 1.25, 1.5, 1.6875, 2] as const;
-export function playRing(n: number): void {
-  hits.ring.volume(0.5 * switches.volCallouts.value);
-  hits.ring.rate(SCALE[Math.min(n, SCALE.length - 1)], hits.ring.play());
+export function playFound(n: number): void {
+  hits.ring.volume(0.35 * switches.volCallouts.value);
+  hits.ring.rate(SCALE[n % SCALE.length], hits.ring.play());
 }
 
 /** One click, played at the size of the thing that made it. */

@@ -21,14 +21,14 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
-.boot svg {
+.boot svg:not(.word) {
   display: block;
   width: 1.45em;
   fill: none;
   stroke: currentcolor;
   stroke-width: 2.2;
 }
-:where(.boot) button:not(.pill) {
+:where(.boot button:not(.pill)) {
   padding: 0;
   border: 0;
   background: none;
@@ -58,6 +58,18 @@
   max-width: 13em;
   font-size: 1.5em;
   line-height: 1.22;
+}
+/* What there is to be proud of, in the colour of its cards. */
+.boot__role a {
+  display: block;
+  margin-top: 0.3em;
+  color: var(--sun);
+  font-weight: 700;
+  text-decoration: none;
+}
+.boot__role a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 .boot__summary {
   max-width: 24em;
@@ -117,40 +129,124 @@
   text-transform: capitalize;
 }
 
-/* The weather, under the hour it goes with. */
-.boot__sky {
-  display: flex;
-  grid-column: 1 / -1;
-  gap: 1.15em;
-  align-items: center;
-  justify-content: center;
+/* --- The sheet that is read before setting off: a page, with nothing over it. */
+.boot .boot__sheet {
+  padding-top: 0;
+  /* All of it at once, on a low window as well. */
+  font-size: clamp(14px, min(0.62vw + 7.5px, 2.04vh), 22px);
 }
-.boot__sky hr {
-  width: 1px;
-  height: 1em;
-  margin: 0;
-  border: 0;
-  background: currentcolor;
-  opacity: 0.4;
+.boot__sheet .lead {
+  font-size: 1.42em;
 }
-.boot__sky button {
-  padding: 0.15em 0;
-  border-bottom: 2px solid transparent;
-  text-transform: capitalize;
-  opacity: 0.75;
+.boot__sheet .page__head {
+  margin-bottom: 1.5em;
 }
-.boot__sky button:hover,
-.boot__sky button[aria-pressed='true'] {
-  border-bottom-color: currentcolor;
-  opacity: 1;
+.boot__sheet .page__head h2 {
+  flex: 1;
+  font-size: 1em;
+  --size: clamp(28px, 3.7vw, 78px);
+}
+.boot__sheet .page__body {
+  padding-top: clamp(1.4em, 5.6vh, 4.4em);
+  padding-bottom: 1.6em;
+}
+.boot__why {
+  font-size: 1.12em;
+}
+.boot__todo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.1em 2.4em;
+  margin: 1.5em 0 1.3em !important;
+  counter-reset: todo;
+}
+.boot__todo li {
+  padding-top: 0.8em;
+  border-top: 1px solid var(--line);
+  counter-increment: todo;
+}
+.boot__todo h3::before {
+  margin-right: 0.5em;
+  color: var(--sun);
+  content: counter(todo);
+}
+.boot__todo p {
+  margin: 0.35em 0 0;
 }
 
-.boot__top,
-.boot button.boot__back {
+.boot__seats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1em;
+  margin: 0.4em 0 2em;
+}
+.boot__seats button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+}
+.page .boot__seats img {
+  aspect-ratio: 1.6;
+  height: auto;
+  margin: 0 0 0.8em;
+  opacity: 0.88;
+  outline: 0 solid var(--sun);
+  transition: opacity 200ms, outline-width 120ms;
+}
+.boot__seats button:hover img,
+.boot__seats [aria-checked='true'] img {
+  opacity: 1;
+}
+.page .boot__seats [aria-checked='true'] img {
+  outline-width: 4px;
+}
+.boot__seats strong {
+  font-size: 1.2em;
+}
+.boot__seats span {
+  color: var(--soft);
+  line-height: 1.4;
+}
+
+.boot__ways {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.7em;
+  margin-bottom: 2.2em;
+}
+.boot__ways button.card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5em;
+  align-items: flex-start;
+  min-height: 12.5em;
+  padding: 1.2em 1.3em 1.1em;
+  text-align: left;
+  transition: translate 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.boot__ways button.card:hover {
+  translate: 0 -0.3em;
+}
+.boot__ways strong {
+  font-size: 1.36em;
+  font-weight: 750;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+.boot__ways i {
+  margin-top: auto;
+}
+.page .boot__if {
+  margin-bottom: 0.8em;
+}
+.boot__at {
+  color: var(--soft);
+}
+
+.boot__top {
   position: absolute;
   top: clamp(20px, 4.4vh, 44px);
-}
-.boot__top {
   right: var(--edge);
   display: flex;
   gap: 2em;
@@ -163,13 +259,6 @@
   text-decoration: underline;
   text-underline-offset: 0.35em;
 }
-.boot button.boot__back {
-  left: var(--edge);
-  display: flex;
-  gap: 0.6em;
-  align-items: center;
-}
-
 /* What belongs to the city waits until there is some of it to be seen: see `scene/stage.ts`.
    Not `visibility`: a page takes the keyboard as it opens, and what is hidden cannot. */
 html[data-shut] #root > :not(.boot, :first-child) {
@@ -177,7 +266,7 @@ html[data-shut] #root > :not(.boot, :first-child) {
 }
 
 /* Every line comes up from behind an edge, like the letters. */
-.boot[data-ready='true'] :is(.boot__role, .boot__summary, .boot__enter, .boot__top, .boot__back, .boot__sky, .boot__turn) {
+.boot[data-ready='true'] :is(.boot__role, .boot__summary, .boot__enter, .boot__top, .boot__turn) {
   animation: arrive 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .boot[data-ready='true'] :is(.boot__enter, .boot__summary) {
@@ -216,10 +305,6 @@ html[data-shut] #root > :not(.boot, :first-child) {
   .boot__turn {
     bottom: max(20px, env(safe-area-inset-bottom));
   }
-  /* The weather takes a line more. */
-  .boot:has(.boot__sky) .boot__foot {
-    bottom: calc(max(20px, env(safe-area-inset-bottom)) + 7.6em);
-  }
 }
 /* A phone on its side: the picture, and what can be pressed. */
 @media (max-height: 460px) {
@@ -230,6 +315,40 @@ html[data-shut] #root > :not(.boot, :first-child) {
   .boot__turn {
     bottom: 14px;
   }
+}
+@media (max-width: 760px) {
+  .boot__todo,
+  .boot__seats,
+  .boot__ways {
+    grid-template-columns: 1fr;
+  }
+  .boot__ways button.card {
+    min-height: 0;
+  }
+  /* All three in sight at once: the picture beside what it says. */
+  .boot__seats button {
+    display: grid;
+    grid-template-columns: 46% 1fr;
+    column-gap: 1em;
+    align-content: center;
+  }
+  .page .boot__seats img {
+    grid-row: 1 / 3;
+    margin: 0;
+  }
+  .boot__seats strong {
+    align-self: end;
+  }
+}
+/* Here there is no bar to go back by. */
+.boot__sheet .page__foot {
+  flex-wrap: nowrap;
+}
+.boot__sheet .page__foot > .pill--less {
+  display: flex;
+}
+.boot__sheet .page__foot > :is(.boot__at, .page__on) {
+  width: auto;
 }
 @media (prefers-reduced-motion: reduce) {
   .boot,

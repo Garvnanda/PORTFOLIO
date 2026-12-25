@@ -79,12 +79,11 @@ useFrame(delta)
       │
       ├─ advance(delta, stepFlight)       → fixed 60Hz accumulator
       │     └─ per step:
-      │          by hand:   helm(flight, pad, dt)   → the controls nobody is touching
+      │          by hand:   helm(flight)            → lifting off, and square onto a deck
       │                     stepFlight(flight, dt)  → attitude, heading, speed, integrate
       │                     assist(flight, pad, dt) → walls, roofs, the last metres
       │          autopilot: stepRoute(flight, dt)   → the next point of one planned curve
       │          checkGround(flight)      → touchdown detection
-      │          throughGate(flight)      → a ring flown through
       │
       ├─ returns alpha                    → interpolate render position
       │
@@ -102,17 +101,17 @@ useFrame(delta)
 ## Phase state machine
 
 ```
- boot ──MANUAL──► landed ──FLY TO──► flying ──touchdown──► landed
+ boot ───────────► landed ──NEXT───► flying ──touchdown──► landed
                    │                   │
                    └────────┬──────────┘
                             ▼
-     AUTO DRIVE ────────► page ──close──► landed, at the place where that page is kept
+                          page ──close──► landed, at the place where that page is kept
 ```
 
 `landed` has a flag, `onPad`: down anywhere else, the only offer is to be flown to a pad. Who does the
 `flying` is chosen on the start screen and is `auto` in `store/useCockpit.ts`: it stays as it is from one
-flight to the next, AUTO DRIVE and MANUAL at the bottom right change it, and touching the controls takes
-them. Either way the phases, the prompt and the places are the same. In `boot` the city is not
+flight to the next, the menu changes it, and touching the controls takes them. With `arrows` off nobody says
+where to. Either way the phases, the prompt and the places are the same. In `boot` the city is not
 drawn: the aircraft hangs in a studio in front of its owner's name (`scene/stage.ts`). The simulation holds still in `page`, but the place beside
 it goes on being drawn, unless the page covers the whole screen (`scene/Effects.tsx`). After a landing by
 the autopilot `CameraRig` opens the page of that place. The plain page is a route of its own, reachable from every phase.
@@ -121,7 +120,7 @@ the autopilot `CameraRig` opens the page of that place. The plain page is a rout
 
 | Module | Owns | Must not |
 |---|---|---|
-| `sim/` | Flight maths, the route and its rings, help by hand, the instructor, grading, input, loop, where everything stands | Import React or Three |
+| `sim/` | Flight maths, the route, help by hand, grading, input, loop, where everything stands | Import React or Three |
 | `scene/` | All 3D objects, camera, post-processing | Call `setState`, allocate in loop |
 | `ui/` | DOM overlays, FMS content, skip page | Read `flight` on a per-frame basis |
 | `content/` | Typed placeholder data | Contain any logic |
@@ -141,10 +140,13 @@ The aircraft is a real model; the world it flies over is generated from code at 
 
 | File | Makes |
 |---|---|
-| `public/models/` | The EC135, made from the CC BY source by `scripts/build-aircraft.mjs` and `build-livery.py`. Credited in the settings (`content/credits.ts`) |
+| `public/models/` | The EC135, made from the CC BY source by `scripts/build-aircraft.mjs` and `build-livery.py`. The pilot is out of it too. Credited in the menu (`content/credits.ts`) |
 | `scene/aircraft.ts`, `aircraft.json` | Its materials, and the numbered list of its controls and screens |
 | `scene/Cockpit.tsx` | Finding, working and moving the controls; their lettering |
-| `scene/Levers.tsx` | The stick, collective and pedals: they follow the flight, and can be dragged |
+| `scene/Levers.tsx` | The stick, collective and pedals: they follow the flight, and can be dragged. The pilot's hands go with them, and the pilot looks about |
+| `scene/Arrows.tsx` | The way to the next pad for whoever flies by hand: eight arrows on the way, and a beam that stands on the pad |
+| `content/story.ts`, `ui/Narrator.tsx` | What the pilot says, and when |
+| `content/discover.ts`, `ui/Tour.tsx`, `ui/ControlTip.tsx` | What every control is for: in a tip, in the menu, and shown round |
 | `scene/cameras.ts`, `CameraRig.tsx` | Every shot, which of them is on, and the frame loop |
 | `scene/Displays.tsx`, `instruments.ts` | What the screens and round gauges show |
 | `sim/site.ts` | The shape of the town: banks, islands, ground height, and how high the roofs are |
@@ -179,10 +181,11 @@ them. Each stands on a different piece of the same city, which is what tells the
 |---|---|---|
 | 1 | The first island, with a footbridge | ABOUT, SKILLS |
 | 2 | A roof, 34 m up | PROJECTS |
-| 3 | The second island, 576 m up the river | EXPERIENCE, EDUCATION |
-| 4 | The park on the west bank | CONTACT |
+| 3 | The second island, 576 m up the river | ACHIEVEMENTS |
+| 4 | The park on the west bank | EXPERIENCE, EDUCATION, CONTACT |
 
-`SECTIONS` in `content/portfolio.ts` says which section is at which pad. Everything else follows from
+`SECTIONS` in `content/portfolio.ts` says which section is at which pad, and `PAGES` which of them have a page of
+their own: the first at each pad, and CONTACT. Everything else follows from
 those two lists: the terminals, their boards, the labels, the map, the computer, the order of the tour.
 
 **The terminals** are one building, four times, 34 m in front of whoever stands on the pad; `HALL` in
@@ -194,8 +197,8 @@ six rows of twenty-six; what does not fit is counted on the last row and is on t
 
 **The autopilot** (`sim/route.ts`) does not fly the flight model. It works out one smooth curve when it
 sets off, over the highest roof on the way, and the attitude and the levers are worked back from it.
-The twelve flights between them take 18 to 23 seconds. Whoever flies by hand has the same curve, as rings
-to fly through and a beam of light standing on the pad: `TECHNICAL.md`, "Getting there".
+The twelve flights between them take 18 to 23 seconds. Whoever flies by hand is shown
+the way by arrows, which steer nothing: `TECHNICAL.md`, "Getting there".
 
 **The sky** is two separate choices. `THEMES` holds light and colour for DAY, DUSK and NIGHT; `AIR` holds
 what CLEAR, HAZE and RAIN do to them. Uniforms ease from one to the next, so nothing is compiled or

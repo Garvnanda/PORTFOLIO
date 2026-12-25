@@ -119,6 +119,22 @@ canvas {
   color: var(--paper);
 }
 
+/* What a project has won, wherever that project is. */
+.won strong {
+  display: inline-block;
+  margin-right: 0.4em;
+  padding: 0.1em 0.55em 0.16em;
+  background: var(--ink);
+  color: var(--sun);
+}
+/* What has been won: the first of them on yellow, and the rest in turn. */
+.awards .card:first-child {
+  background: var(--sun);
+}
+.awards .card:nth-child(3) {
+  background: var(--paper);
+}
+
 /* A title: `ui/Word.tsx`. `--size` is how high its capitals would like to be, and it never goes out of its box. */
 .word {
   display: block;

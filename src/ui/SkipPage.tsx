@@ -1,9 +1,12 @@
 import { useEffect } from 'react';
-import { EDUCATION, EXPERIENCE, PROFILE, PROJECTS, SECTIONS, type SectionId } from '../content/portfolio';
+import { AWARDS_LINE, EDUCATION, EXPERIENCE, PROFILE, PROJECTS, type SectionId } from '../content/portfolio';
 import { ENTRIES, written } from '../store/library';
 import { Awards, ContactList, ProjectBody, SkillGroups, Timeline, TITLE, Words } from './parts';
 import { Word } from './Word';
 import './skip.css';
+
+/** In the order of the page. How to get in touch is at the top of it. */
+const LEGS: readonly SectionId[] = ['awards', 'about', 'projects', 'skills', 'experience', 'education'];
 
 /**
  * Everything the city holds, without the city: who, how to reach them, then the detail in
@@ -33,26 +36,32 @@ export default function SkipPage() {
           ))}
         </h1>
         <div className="plate__foot">
-          <p>{ENTRIES.about[0].note}</p>
+          <p>
+            {ENTRIES.about[0].note}
+            <br />
+            <a className="won-line" href="#awards">{AWARDS_LINE}</a>
+          </p>
           <nav aria-label="Contact" className="plate__contact">
             <ContactList />
           </nav>
         </div>
       </header>
       <nav aria-label="On this page" className="plate__index">
-        {SECTIONS.slice(0, -1).map((s) => (
-          <a key={s.id} className="pill pill--less" href={`#${s.id}`}>
-            {TITLE[s.id]}
+        {LEGS.map((id) => (
+          <a key={id} className="pill pill--less" href={`#${id}`}>
+            {TITLE[id]}
           </a>
         ))}
       </nav>
 
       <main>
+        <Leg id="awards">
+          <p className="lead lead--won">{AWARDS_LINE}</p>
+          <Awards />
+        </Leg>
         <Leg id="about">
           <p className="lead">{written(PROFILE.summary, 'One or two sentences on what you do go here.')}</p>
           <Words of={PROFILE.about} />
-          <h3 className="also">Hackathons</h3>
-          <Awards />
         </Leg>
         <Leg id="projects">
           {PROJECTS.map((p, i) => (

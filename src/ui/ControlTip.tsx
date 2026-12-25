@@ -1,17 +1,19 @@
 import { useEffect, useRef } from 'react';
-import { CAREER_SCREEN, CONTROLS, GLASS_LABELS, LEVER_HINTS, LEVER_LABELS } from '../content/cockpit';
+import { CONTROLS, GLASS_LABELS, GLASS_SAYS, LEVER_HINTS, LEVER_LABELS } from '../content/cockpit';
+import { SAYS } from '../content/discover';
 import { SECTIONS } from '../content/portfolio';
 import { RAILS } from '../device';
 import { LEVERS, PANES } from '../scene/aircraft';
-import { CAREER, ENTRIES, labelOf } from '../store/library';
-import { nameOf, reading, turns, useCockpit } from '../store/useCockpit';
+import { labelOf } from '../store/library';
+import { HOW_MANY } from '../store/pilot';
+import { nameOf, onCard, reading, turns, useCockpit } from '../store/useCockpit';
 import { useGame } from '../store/useGame';
 import { hasRead, useLogbook } from '../store/useLogbook';
 import { useSettings } from '../store/useSettings';
 import './controlTip.css';
 
 /**
- * The name of whatever the pointer is over in the cockpit, and how it is set.
+ * The name of whatever the pointer is over in the cockpit, how it is set, and what it is for.
  *
  * Follows the pointer by writing to the element, not through React: it re-renders only when
  * what it says changes.
@@ -30,7 +32,7 @@ export function ControlTip() {
       if (!t) return;
       // Kept on the screen: beside the pointer, on whichever side has the room.
       const x = e.clientX > innerWidth * 0.7 ? e.clientX - 16 - t.offsetWidth : e.clientX + 18;
-      const y = Math.min(Math.max(e.clientY - 46, 8), innerHeight - 60);
+      const y = Math.min(Math.max(e.clientY - 24 - t.offsetHeight / 2, 8), innerHeight - t.offsetHeight - 12);
       t.style.transform = `translate(${x}px, ${y}px)`;
     };
     addEventListener('pointermove', follow);
@@ -46,8 +48,10 @@ export function ControlTip() {
     <div ref={tip} className="control-tip" data-on={words !== null} role="status">
       {words && (
         <>
-          <strong>{words.name}</strong>
-          {words.state && <span>{words.state}</span>}
+          <p>
+            <strong>{words.name}</strong> {words.state && <span>{words.state}</span>}
+          </p>
+          {words.says && <p>{words.says}</p>}
           {words.hint && !RAILS && <em>{words.hint}</em>}
         </>
       )}
@@ -58,6 +62,7 @@ export function ControlTip() {
 interface Words {
   readonly name: string;
   readonly state: string;
+  readonly says: string;
   readonly hint: string;
 }
 
@@ -65,25 +70,26 @@ function control(id: number): Words {
   const { worked, answer } = useCockpit.getState();
   // What it had to say for itself, if it was this one that was just worked.
   const state = worked === id && answer ? answer : reading(id);
-  return { name: nameOf(id), state, hint: turns(CONTROLS[id]) ? 'DRAG OR CLICK TO TURN' : '' };
+  const { tried } = useLogbook.getState();
+  // The first few times it says how it is done, and after that how much there still is.
+  const hint = tried.includes(id) ? `${tried.length} of ${HOW_MANY} tried` : turns(CONTROLS[id]) ? 'Drag it, or click' : 'Click';
+  return { name: nameOf(id), state, says: SAYS[id], hint };
 }
 
 function glass(index: number): Words {
-  const { project, career, group } = useCockpit.getState();
-  const { section } = useGame.getState();
-  const name = index === 4 ? CAREER_SCREEN : GLASS_LABELS[PANES[index].id];
-  const shown = [labelOf(section), null, ENTRIES.skills[group].name, ENTRIES.projects[project].name, CAREER[career].name][index];
-  return shown ? { name, state: shown.toUpperCase(), hint: 'CLICK TO READ' } : { name, state: '', hint: 'CLICK TO LEAN IN, WHEEL TO ZOOM' };
+  const { id } = PANES[index];
+  const shown = index === 0 ? labelOf(useGame.getState().section) : index === 1 ? onCard().name.toUpperCase() : '';
+  return { name: GLASS_LABELS[id], state: shown, says: GLASS_SAYS[id] ?? '', hint: shown ? 'Click to read it' : 'Click to lean in' };
 }
 
 function lamp(index: number): Words {
   const { id, label } = SECTIONS[index];
-  return { name: label, state: hasRead(useLogbook.getState(), id) ? 'READ' : 'NOT READ YET', hint: 'CLICK TO READ' };
+  return { name: label, state: hasRead(useLogbook.getState(), id) ? 'READ' : 'NOT READ YET', says: '', hint: 'Click to read it' };
 }
 
 function lever(index: number): Words {
   const { kind } = LEVERS[index];
-  return { name: LEVER_LABELS[kind], state: LEVER_HINTS[kind], hint: '' };
+  return { name: LEVER_LABELS[kind], state: '', says: '', hint: LEVER_HINTS[kind] };
 }
 
 const KIND = { c: control, p: glass, s: lamp, l: lever } as const;

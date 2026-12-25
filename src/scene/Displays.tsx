@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { CanvasTexture, LinearMipmapLinearFilter, PlaneGeometry, ShaderMaterial, SRGBColorSpace } from 'three';
+import { CanvasTexture, LinearMipmapLinearFilter, PlaneGeometry, ShaderMaterial, SRGBColorSpace, Vector2 } from 'three';
+import { flight } from '../sim/state';
 import { fetchGlobalLogbook, type GlobalLogbook } from '../store/globalLogbook';
 import { useCockpit } from '../store/useCockpit';
 import { useGame } from '../store/useGame';
@@ -9,14 +10,13 @@ import { useSettings } from '../store/useSettings';
 import { awake, PANES, type Pane } from './aircraft';
 import { atmosphere } from './atmosphere';
 import {
-  drawCareer, drawCompass, drawComputer, drawFlight, drawGauges, drawMain, drawNav, drawProject, drawSkills, drawWarnings,
-  GAUGE, GAUGES, H, MAIN_H, MAIN_W, SWEEP, W, WARN_H, WARN_W,
+  drawCard, drawComputer, drawGauges, drawMain, drawNav, drawWarnings, GAUGE, GAUGES, H, MAIN_H, MAIN_W, STRIP_H, STRIP_W, SWEEP, W,
 } from './instruments';
 import { frameClock } from './frameClock';
 
 /**
- * The glass in the panel: nine screens and five round gauges, each lying in the frame the
- * aircraft's modeller made for it. They are part of the panel, not laid over it, so they
+ * The glass in the panel: three large screens, the strip over them, the computer's, and five round
+ * gauges, each lying in its hole in the plate. They are part of the panel, not laid over it, so they
  * move with the aircraft on the same frame.
  */
 const PROUD = 0.0006; // m off the glass behind it
@@ -94,20 +94,20 @@ interface Unit {
 const unit = (pane: number, draw: Unit['draw'], every: number, size: [number, number] = [W, H]): Unit => ({
   pane: PANES[pane], face: screen(...size), draw, every, wait: every,
 });
-/** In the order of `PANES`, whose fourth and fifth are the two halves of one frame. */
+const LARGE: [number, number] = [MAIN_W, MAIN_H];
+/** In the order of `PANES`. */
 const UNITS: readonly Unit[] = [
-  unit(0, (ctx) => drawMain(ctx, world), 0.5, [MAIN_W, MAIN_H]),
-  unit(1, drawFlight, 0.1),
-  unit(2, drawSkills, 60), // These three only change when somebody changes them: see `stale`.
-  unit(3, drawProject, 60),
-  unit(4, drawCareer, 60),
-  unit(5, drawCompass, 0.1),
-  unit(6, drawNav, 0.1),
-  unit(7, drawComputer, 0.25),
-  unit(8, drawWarnings, 0.2, [WARN_W, WARN_H]),
+  unit(0, (ctx) => drawMain(ctx, world), 0.5, LARGE),
+  unit(1, drawCard, 60, LARGE), // This one only changes when somebody changes it: see `stale`.
+  unit(2, drawNav, 0.1, LARGE),
+  unit(3, drawWarnings, 0.2, [STRIP_W, STRIP_H]),
+  unit(4, drawComputer, 0.25),
 ];
 
 const needles = { value: new Float32Array(GAUGES.length) };
+/** rad, how far over it is, and how far up it looks: for the ball in the middle. */
+const tilt = { value: new Vector2() };
+const BALL = 2;
 const DIALS = (() => {
   const canvas = document.createElement('canvas');
   canvas.width = GAUGE * GAUGES.length;
@@ -122,12 +122,13 @@ const DIALS = (() => {
 const GAUGE_FACES = GAUGES.map(
   (_, i) =>
     new ShaderMaterial({
-      uniforms: { dials: { value: DIALS }, needles, awake, zenith: atmosphere.zenith, which: { value: i } },
+      uniforms: { dials: { value: DIALS }, needles, tilt, awake, zenith: atmosphere.zenith, which: { value: i } },
       vertexShader: SCREEN.vertexShader,
       fragmentShader: /* glsl */ `
         uniform sampler2D dials;
         uniform float needles[${GAUGES.length}];
         uniform int which;
+        uniform vec2 tilt;
         ${SCREEN.glass}
         void main() {
           vec2 p = vUv * 2.0 - 1.0;
@@ -143,6 +144,20 @@ const GAUGE_FACES = GAUGES.map(
           c *= 1.0 - 0.7 * (1.0 - smoothstep(wide, wide + 0.05, abs(s.x))) * step(-0.2, s.y) * step(s.y, 0.80);
           c = mix(c, vec3(1.0, 0.578, 0.013), needle);
           c = mix(c, vec3(0.02), 1.0 - smoothstep(0.11, 0.13, r));
+          if (which == ${BALL}) {
+            // The world outside, as somebody would see it who had no window: it tips, and the little wings do not.
+            float s = sin(tilt.x);
+            float k = cos(tilt.x);
+            vec2 w = vec2(p.x * k + p.y * -s, p.x * s + p.y * k);
+            float up = w.y + tilt.y * 1.6;
+            float fine = fwidth(up) + 0.004;
+            c = mix(vec3(0.035, 0.030, 0.026), vec3(0.17, 0.25, 0.33), smoothstep(-fine, fine, up)) * (1.0 - 0.35 * r * r);
+            c = mix(c, vec3(0.90), 1.0 - smoothstep(0.012, 0.012 + fine, abs(up)));
+            float rung = abs(fract(up / 0.28 + 0.5) - 0.5) * 0.28;
+            c = mix(c, vec3(0.75), (1.0 - smoothstep(0.006, 0.006 + fine, rung)) * step(abs(w.x), 0.20) * step(0.1, abs(up)) * step(abs(up), 0.72));
+            float wings = step(0.24, abs(p.x)) * step(abs(p.x), 0.62) * step(abs(p.y), 0.028) + step(length(p), 0.05);
+            c = mix(c, vec3(1.0, 0.578, 0.013), min(wings, 1.0));
+          }
           c *= 1.0 - 0.8 * smoothstep(0.90, 0.985, r);
           gl_FragColor = vec4(behindGlass(c), 1.0);
           #include <colorspace_fragment>
@@ -155,13 +170,14 @@ let next = 0;
 /** They come up like tubes warming, not like a page loading. */
 const WAKE_K = 2.2; // 1/s
 
-/** At most one screen a frame, so nine of them never land on the same one. */
+/** At most one screen a frame, so that no two of them land on the same one. */
 function redraw(): void {
   const dt = frameClock.delta;
   // Dark until somebody has sat down.
   const wanted = useGame.getState().phase === 'boot' ? 0 : 1;
   awake.value += (wanted - awake.value) * Math.min(1, dt * WAKE_K);
   for (let i = 0; i < GAUGES.length; i++) needles.value[i] += (GAUGES[i].read() - needles.value[i]) * Math.min(1, dt * 8);
+  tilt.value.set(flight.roll, flight.pitch);
   if (wanted === 0) return;
 
   let due = -1;
@@ -205,18 +221,17 @@ export function Displays() {
 
   useFrame(redraw);
 
-  /** `over`: the warning strip has no frame to hide its edge behind, so it covers the old one's. */
-  const place = (p: Pane, over = 1) => ({
+  const place = (p: Pane) => ({
     geometry: SQUARE,
     position: [p.at[0], p.at[1] + p.normal[1] * PROUD, p.at[2] + p.normal[2] * PROUD] as [number, number, number],
     rotation: lean(p),
-    scale: [p.w * over, p.h * over, 1] as [number, number, number],
+    scale: [p.w, p.h, 1] as [number, number, number],
     renderOrder: -2,
   });
   return (
     <>
       {UNITS.map((u, i) => (
-        <mesh key={i} name={i === 0 ? 'display' : undefined} material={u.face.material} {...place(u.pane, i === 8 ? 1.05 : 1)} />
+        <mesh key={i} name={i === 0 ? 'display' : undefined} material={u.face.material} {...place(u.pane)} />
       ))}
       {GAUGE_FACES.map((m, i) => (
         <mesh key={i} material={m} {...place(PANES[UNITS.length + i])} />

@@ -19,19 +19,28 @@ of something that would really be there.
 |---|---|---|
 | About | An island in the river. Every visit starts here, standing on the pad | Who this is, and the skills |
 | Projects | A roof among the towers | One row for each project |
-| Experience | The next island up the river, past a footbridge | Jobs and studies |
-| Contact | A park on the west bank | Mail, links, the CV |
+| Achievements | The next island up the river, past a footbridge | The hackathons, and what was won |
+| Experience | A park on the west bank | Jobs and studies, and how to get in touch |
 
 So flying is how you turn the page, and landing is how you open it. That is the whole reason for
 both. Click a name and the helicopter takes you there in fifteen to twenty seconds; click it again, or
 the name in the bar, and you are there at once.
 
-The first thing the site asks is who flies (owner's call, 2026-12-25: "make it an option at the start").
-On AUTO DRIVE the visitor watches the city go by from the best camera there is, and reads. On MANUAL they
-fly, and are told which key is next until they no longer need it. Both end in front of the same board, and
-both have something to do on the way: a ring of light for each thing that is kept at the place ahead, and
-each one flown through says what one of them is. By the time the skids are down the visitor has seen what
-there is to read there.
+It is told as a story (owner's call, 2026-12-26: "i want this to be in a storytelling format"). A helicopter stands by
+the river with its engine running. There is a pilot in the right-hand seat, and the left one is yours. The city around
+it is somebody's portfolio, and the job is to get round all four places. Before setting off there are two questions:
+where to watch from, and who flies. The pilot can do all of it. Whoever flies has arrows to follow, or, if they would
+rather explore, nothing at all. Nothing ever takes the controls away.
+
+From then on it is the pilot who says what there is to be said, one or two sentences at a time: where this is, what is
+kept there, how that landing was. On the first flight by hand the pilot also teaches it, a key at a time, and waits for
+each. And when it is quiet the pilot remembers
+something odd about one of the switches.
+
+The cockpit is the other half (owner's call, the same day: "people should get to know about my each button, but it
+shouldn't be boring at all"). A lesson in 196 controls would be. So every one of them says what it is for when it is
+pointed at, in one dry sentence; the lettering of those that have been tried stays lit; there is a count; and the pilot
+will show anybody round the eight best ones, a minute in all, by having them worked and not described.
 
 It is a portfolio first and a flight second. None of it waits for a landing.
 
@@ -82,8 +91,10 @@ The owner recorded six sessions across Infinite Flight and RFS/Aerofly. What was
 what was dropped again when the city became one place:
 
 - ~~Green chevrons + magenta TARGET marker~~ showing the glideslope. Gone: they said where to fly and
-  nothing else. The rings that came after say what is there; that they also show the way is a bonus.
-- **Instruction popups from a captain figure** — the narrative slot, already proven.
+  nothing else. The rings that came after steered whoever flew through them, and went on 2026-12-26. Yellow arrows show the way now,
+  for whoever asks for them, and touch nothing.
+- **Instruction popups from a captain figure** — the narrative slot, already proven. Since 2026-12-26 it is the
+  pilot in the other seat, who has a face, and tells more than instructs.
 - **A rewind button** (`R`): a landing to try by hand, from the air near the place. No fail state on a
   portfolio, ever.
 - **Cockpit framing.** The pillars around a centred runway is a genuinely beautiful shot.
@@ -103,15 +114,20 @@ What to reject:
 |---|---|
 | Pilot POV as the core view | The camera lives in the seat. Forces every UI element to be an instrument. Chase and wing views were added later (see `PROGRESS.md`) and cost nothing extra now that the aircraft is our own model with an exterior. |
 | One city, four places to land | Changed by the owner on 2026-12-25. Four separate cities made the journey between them meaningless: there was nowhere to get to. In one city every place can be seen from the others, and going there is the point. |
-| Day, dusk, night; clear, haze, rain; or live | Added 2026-12-25. Whoever is reading picks the sky, or asks for the one outside their own window. It starts at dusk, because lamps, wet tarmac and a lit hall are what this looks best with. Realistic in all of them, not stylised. |
-| Who flies is asked at the start | Added 2026-12-25, in place of "it flies itself until asked", which nobody found out about. AUTO DRIVE is the first answer, because somebody who came to read should never have to learn to fly. It can be changed at any moment, from the overlay or by touching a key. Only a landing flown by hand is scored. |
+| Day, dusk, night; clear, haze, rain; or live | Added 2026-12-25. Whoever is reading picks the sky, or asks for the one outside their own window. It starts at night (owner's call, 2026-12-26; it was dusk before), and the choice is on the first screen. Realistic in all of them, not stylised. |
+| Who flies is asked at the start | Added 2026-12-25, in place of "it flies itself until asked", which nobody found out about. "The pilot flies" is the first answer, because somebody who came to read should never have to learn to fly. Then "arrows show the way", and "explore", which was asked for on 2026-12-26. It can be changed at any moment, from the menu or by touching a key. Only a landing flown by hand is scored. |
 | The pad has to be seen | Added 2026-12-25. Bright paint, a lit ring, a beam that stands on it, and a camera that looks at it on the way down. Realism gives way here: a real pad from 300 m is a grey line. |
-| Every control means something here | Added 2026-12-25. A key shows a project, a skill or a job; a knob turns through them; the rest change the flight, the sky, the picture or the voice that reads aloud. No row of dimmers. |
+| Every control means something here | Added 2026-12-25. A key shows an award, a project, a skill or a job; a knob turns through them; the rest change the flight, the sky, the picture or the voice that reads aloud. No row of dimmers. |
 | Arcade flight, invisible help | Full control, cannot crash: it brakes before a wall, climbs over a roof, and is drawn to the middle of a deck it is nearly over. Landing quality is the variable, not landing success. |
 | Landing is graded, never failed | A visitor who rage-quits leaves with a negative impression of the owner. |
-| One palette, the hour's | Changed 2026-12-26: "the whole project has different colours, and the intro has different". All of it now has the colours of the start screen: one flat colour that belongs to the hour (blue by day, red at dusk, graphite at night), off-white, black, and yellow. That goes for the bar, the pages, the settings, the plain page and the loader, and for what is in the city too: the helicopter, the pads, the boards and the screens in the panel. Yellow is one card in three, and the way to go next, and nothing else. What is pressed is round; what is read has corners. |
-| The start screen is a studio | Changed 2026-12-26, twice in a day. A name over a darkened picture was "AI slop"; lit letters on a bridge in the city were rejected too: "creative, not glowing, better animations". The owner sent three references, and this is a mix of them: flat colour, one word as wide as the window, and the real helicopter in front of it with its tail behind the letters. Everything in it has a job. The three colours are the three hours of the day, and the one that is up is the one the city will have. The cards going by are the projects, and open them. The two dark sides are the curtain that closes on the studio and opens on the city. |
+| One palette, the hour's | Changed 2026-12-26: "the whole project has different colours, and the intro has different". All of it now has the colours of the start screen: one flat colour that belongs to the hour (slate by day, clay at dusk, graphite at night; the first ones were a deep blue and a deep red, and "are not looking good"), off-white, black, and yellow. That goes for the bar, the pages, the menu, the plain page and the loader, and for what is in the city too: the helicopter, the pads, the boards and the screens in the panel. Yellow is one card in three, and the way to go next, and nothing else. What is pressed is round; what is read has corners. |
+| The start screen is a studio | Changed 2026-12-26, twice in a day. A name over a darkened picture was "AI slop"; lit letters on a bridge in the city were rejected too: "creative, not glowing, better animations". The owner sent three references, and this is a mix of them: flat colour, one word as wide as the window, and the real helicopter in front of it with its tail behind the letters. Everything in it has a job. The three colours are the three hours of the day, and the one that is up is the one the city will have. The cards going by are what was won and what with, and open them (they were the projects at first: "i just don't want my projects to be there"). The two dark sides are the curtain that closes on the studio and opens on the city. |
 | Titles are the letters of the start screen | Changed 2026-12-26. The title of every page and the name of every project is in the same extra-wide capitals as the name, and rises from behind its own line once. The letters on the roofs of the terminals are the same ones. The split-flap boards are what hangs on the terminals, and are nowhere else. |
+| Next to nothing on the screen | Added 2026-12-26: "the screen is too much covered with many elements". At rest there is the bar with four names and Menu, and what the pilot says. In the bottom left corner is what can be done just now, and nothing anywhere else. Numbers are off until somebody asks for them. |
+| On a pad it asks what next | Added 2026-12-26: "after landing everything stays same, you should show the option to explore". One card, one yellow button that Space presses too, and the other places as smaller ones. The page no longer opens by itself, so whoever lands has something to decide and not something that happens to them. |
+| The keys are on the screen while they are needed | Added 2026-12-26: "i'm still unable to understand the helicopter's control". Six keys, lying as they do on the keyboard. This takes back a part of "next to nothing on the screen", so they can be put away. |
+| Achievements have a pad of their own | Added 2026-12-26: "highlight at max". There may be only four pads, so how to get in touch moved in with Experience, and has a page and a name in the bar as before. |
+| The panel is read from the seat | Added 2026-12-26: "i've to zoom it, i don't want it". Three large screens with little on each, in place of nine small ones. |
 | A page stands beside its place | Added 2026-12-25, in place of pages on the cockpit's main display. Two thirds of the window were bezel. |
 | Five keys, one context action | W/S cyclic, A/D turn, E/Q (or Shift/Ctrl) collective, Space contextual, R a practice landing. Nothing else. |
 | Dry, professional ATC voice | Real radio phraseology. Restraint reads as authentic; jokes would cheapen it. |

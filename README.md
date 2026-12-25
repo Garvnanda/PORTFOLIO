@@ -1,7 +1,7 @@
 # PORTFOLIO
 
 A portfolio laid out as a city. A helicopter flies you between its four places: About, Projects,
-Experience and Contact.
+Achievements and Experience.
 
 Start at [`docs/START_HERE.md`](docs/START_HERE.md). Build rules are in
 [`CLAUDE.md`](CLAUDE.md); current state is in [`docs/PROGRESS.md`](docs/PROGRESS.md).
@@ -25,19 +25,28 @@ Click a row of the board outside, a screen, a key, a lamp or a name in the bar t
 there. Space does whatever the prompt says, Escape goes back, the arrow keys turn pages.
 
 A loader comes first, for two or three seconds, and does all of the heavy work.
-Then a studio: the owner's name across the window, the helicopter in front of it, and the projects going by
-behind it. Click one to read it. The round arrows, or the left and right keys, bring the helicopter back in another
-colour for another hour of the day, which is the hour the city will have. Fly goes on to who flies, Fly yourself or
-Automated, and the weather. Portfolio is the plain page. Auto drive and Manual at the bottom right change it at
-any time. On Auto drive the white button at the foot of each page flies to the next, and the page there
-opens by itself.
+Then a studio: the owner's name across the window, the helicopter in front of it, and the awards and skills
+going by behind it. Click one to read it. The round arrows, or the left and right keys, bring the helicopter back in another
+colour for another hour of the day, which is the hour the city will have. It starts at night. Portfolio is the plain page.
 
-Next to them, CAMERA has the three views, starting in the 1ST PERSON VIEW, and BEST VIEW, which picks for you, and SKY has DAY, DUSK, NIGHT;
-CLEAR, HAZE, RAIN; or LIVE for the real time and weather outside.
+Fly goes through three short sheets: the story, where to watch from (1st, 2nd or 3rd person, with a picture of each)
+and who flies:
 
-To fly by hand: MANUAL, or drag the stick, or R for a practice landing. W go, S brake and back, A/D turn,
-E/Q up and down (Shift/Ctrl also work). The key to press next is lit. Space gives it back to the autopilot,
-and over a pad it lands it for you.
+- **The pilot flies.** Sit back. You are flown from place to place, and only say which to explore. Take over at any time.
+- **You fly, arrows show the way.** Yellow arrows run ahead of you to the next pad. They only point.
+- **You fly, and explore.** No arrows, and nowhere you have to be.
+
+There is a pilot in the right-hand seat, who tells the rest of the story as you go. Everything that can be changed is
+behind Menu, at the top right: who flies, the view, the sky (DAY, DUSK, NIGHT; CLEAR, HAZE, RAIN; or LIVE for the real
+time and weather outside), sound, subtitles, flight numbers, picture quality, the keys, and a list of the whole cockpit.
+
+On every pad you are asked what next, on a card at the bottom left: Space explores it, and the other places are beside
+that. Once it has been explored, Space goes on to the next.
+
+To fly by hand: W go, S brake and back, A/D turn, E/Q up and down (Shift/Ctrl also work), or drag the stick. Let go and
+it hovers. The first time, the pilot teaches these one at a time. They stand at the bottom left while you fly, light up as
+they are used, can be held with the mouse, and go away with Hide. Space gives it back to the pilot, and over a pad has it
+set down for you. R is a landing to practise.
 
 ## Content
 
@@ -46,8 +55,8 @@ and the boards on the terminals, the cockpit, the pages, the search and the plai
 can be any length. Images and a CV go in `public/`. What is still `PLACEHOLDER` shows as a neutral
 stand-in ("PROJECT 1"), never as the word.
 
-The facts in it are from the resume. `AWARDS` go with a project by its name, and show both there and on the
-ABOUT page. `public/resume.pdf` is the CV behind OPEN THE CV: replace that file when the resume changes.
+The facts in it are from the resume. `AWARDS` have a helipad and a page of their own, `AWARDS_LINE` is the
+headline over them, and each goes with a project by its name. What a project measured is written in its text. `public/resume.pdf` is the CV behind OPEN THE CV: replace that file when the resume changes.
 
 `SKY_AT` in the same file is for LIVE: everybody sees the sky over New Delhi, and nobody is asked where they
 are. Set to `null`, it asks each visitor for their own rough position.
@@ -63,15 +72,20 @@ says how to turn it on.
 
 ## The cockpit
 
-Every knob, switch, key and screen works: point for its name, click to work it, drag a knob
+Every knob, switch, key and screen works: point for what it is and what it is for, click to work it, drag a knob
 or a lever, right-click or Shift-click to go back a step, scroll to lean in. What each one does is a line in
-`src/content/cockpit.ts`.
+`src/content/cockpit.ts`, and what it says about itself is one in `src/content/discover.ts`. Show me the cockpit goes
+round the eight best ones, and the menu counts how many of the 196 have been tried.
+
+The story and the pilot's lines are in `src/content/story.ts`.
 
 ## Models
 
 The aircraft is "EC 135" by GRIP420, CC BY 4.0, changed by `scripts/build-aircraft.mjs` and
-`scripts/build-livery.py`. The credit line at the foot of the settings is a condition of that licence. The city
+`scripts/build-livery.py`. The pilot is out of the same model, in a suit of our own. The credit line at the foot of the menu is a condition of that licence. The city
 is generated in code. See `docs/ARCHITECTURE.md`.
+
+`node scripts/shoot-views.mjs`, with `npm run dev` up, takes the three pictures of the views again.
 
 ## The boundary check
 

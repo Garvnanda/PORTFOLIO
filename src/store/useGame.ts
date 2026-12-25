@@ -1,10 +1,10 @@
 import { create } from 'zustand';
-import { SECTIONS, type SectionId } from '../content/portfolio';
+import type { SectionId } from '../content/portfolio';
 import type { ContextLabel, Phase } from '../sim/context';
 import type { Grade } from '../sim/grading';
 import { resetLook } from '../sim/look';
 import type { CameraId, ViewId } from '../scene/views';
-import { ENTRIES, sectionAt } from './library';
+import { ENTRIES, sectionAt, padOf } from './library';
 import { markRead } from './useLogbook';
 
 /**
@@ -33,8 +33,6 @@ interface GameState {
   onPad: boolean;
   /** The `SPACE — X` prompt, or null when there is nothing to do. */
   prompt: ContextLabel | null;
-  /** Landing verdict. Stays up until the next flight. */
-  radio: string | null;
   /** Subtitle for whatever was just said. Clears itself. */
   caption: string | null;
   /** The last thing said, for whoever missed it. */
@@ -49,9 +47,6 @@ interface GameState {
   view: CameraId;
   /** The one the visitor picked, or null for whichever shows best what is happening. */
   chosen: ViewId | null;
-  /** Rings flown through on this flight, and how many there are. Each one puts up a line of what is kept there. */
-  caught: number;
-  rings: number;
   /** The settings are open, which also holds the aircraft still. */
   overhead: boolean;
   ready: Record<BootStage, boolean>;
@@ -61,12 +56,9 @@ interface GameState {
   /** Through the start screen, and into the seat on the first pad. */
   enter: () => void;
   setPrompt: (prompt: ContextLabel | null) => void;
-  setRadio: (radio: string | null) => void;
   setGrade: (grade: Grade | null) => void;
   setView: (view: CameraId) => void;
   choose: (view: ViewId | null) => void;
-  setRings: (rings: number) => void;
-  catchRing: () => void;
   setOverhead: (overhead: boolean) => void;
   markReady: (stage: BootStage) => void;
   say: (text: string, ms: number) => void;
@@ -91,7 +83,6 @@ export const useGame = create<GameState>((set, get) => ({
   pad: 0,
   onPad: true,
   prompt: null,
-  radio: null,
   caption: null,
   lastCaption: null,
   lastGrade: null,
@@ -101,8 +92,6 @@ export const useGame = create<GameState>((set, get) => ({
   // From outside, which is how the start screen shows the aircraft.
   view: 'stand',
   chosen: 'first',
-  caught: 0,
-  rings: 0,
   overhead: false,
   ready: { airframe: false, site: false, terrain: false, audio: false, displays: false },
   autoTier: 'high',
@@ -113,9 +102,6 @@ export const useGame = create<GameState>((set, get) => ({
   },
   setPrompt: (prompt) => {
     if (get().prompt !== prompt) set({ prompt });
-  },
-  setRadio: (radio) => {
-    if (get().radio !== radio) set({ radio });
   },
   setGrade: (lastGrade) => set({ lastGrade }),
   setView: (view) => {
@@ -129,10 +115,6 @@ export const useGame = create<GameState>((set, get) => ({
     set({ chosen });
     if (chosen) get().setView(chosen);
   },
-  setRings: (rings) => {
-    if (get().rings !== rings) set({ rings });
-  },
-  catchRing: () => set((s) => ({ caught: s.caught + 1 })),
   setOverhead: (overhead) => set({ overhead }),
   markReady: (stage) => {
     if (!get().ready[stage]) set({ ready: { ...get().ready, [stage]: true } });
@@ -151,7 +133,7 @@ export const useGame = create<GameState>((set, get) => ({
     if (phase === 'boot') return;
     show(section, item);
     markRead(section);
-    set({ overhead: false, stopRead: true, onPad: true, pad: SECTIONS.find((s) => s.id === section)!.pad, radio: null });
+    set({ overhead: false, stopRead: true, onPad: true, pad: padOf(section) });
     if (phase === 'page') return;
     // Read beside a view of the place it is kept at, wherever the visitor was.
     resetLook();
@@ -168,6 +150,6 @@ export const useGame = create<GameState>((set, get) => ({
   },
   depart: (pad) => {
     get().show(sectionAt(pad).id);
-    set({ phase: 'flying', pad, onPad: false, radio: null, lastGrade: null, stopRead: false, prompt: null, caught: 0, rings: 0 });
+    set({ phase: 'flying', pad, onPad: false, lastGrade: null, stopRead: false, prompt: null });
   },
 }));

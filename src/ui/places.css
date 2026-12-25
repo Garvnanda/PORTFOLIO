@@ -11,14 +11,13 @@
   position: absolute;
   top: 0;
   left: 0;
-  display: grid;
-  gap: 1px;
-  padding: 7px 13px 7px;
+  display: flex;
+  gap: 0.55em;
+  padding: 6px 13px 7px;
   border: 0;
   background: var(--side);
   color: var(--paper);
-  font: 400 13px/1.25 var(--sign);
-  text-align: center;
+  font: 700 17px/1.25 var(--sign);
   white-space: nowrap;
   cursor: pointer;
   pointer-events: auto;
@@ -34,14 +33,9 @@
   content: '';
 }
 
-.places strong {
-  font-size: 17px;
-  font-weight: 700;
-}
-
 .places em {
   font-style: normal;
-  font-weight: 700;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
 /* Out of the picture: at the edge it is beyond, and an arrow for the way. */
@@ -72,7 +66,10 @@
   visibility: hidden;
   opacity: 0;
 }
-.places button:hover strong {
+.places em:empty {
+  display: none;
+}
+.places button:hover {
   text-decoration: underline 2px;
   text-underline-offset: 4px;
 }

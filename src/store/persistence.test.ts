@@ -9,20 +9,21 @@ describe('stored state', () => {
       expect(readLogbook(junk)).toEqual({
         flights: 0,
         best: [null, null, null, null],
-        read: [false, false, false, false, false, false],
+        read: [false, false, false, false, false, false, false],
+        tried: [],
       });
     }
     const s = readSettings({ quality: 'ultra', hud: false, speed: 'high', time: 'night', weather: 'snow', live: 1 });
     expect(s).toMatchObject({ quality: 'auto', hud: false, speed: 'high', time: 'night', weather: 'clear', live: false });
     const b = readLogbook({ flights: 3, best: [90, 'no', 900], read: [true, 1] });
-    expect(b).toEqual({ flights: 3, best: [90, null, null, null], read: [true, false, false, false, false, false] });
+    expect(b).toEqual({ flights: 3, best: [90, null, null, null], read: [true, false, false, false, false, false, false], tried: [] });
   });
 
   it('goes on to the first place that has not been read, and round again after that', () => {
     const book = readLogbook({ read: [true, true, true] }); // ABOUT, SKILLS and PROJECTS: the first two pads
     expect(nextStop(book, 0)).toBe(2);
     expect(nextStop(book, 3)).toBe(2);
-    expect(nextStop(readLogbook({ read: Array(6).fill(true) }), 3)).toBe(0);
+    expect(nextStop(readLogbook({ read: Array(7).fill(true) }), 3)).toBe(0);
   });
 
   it('counts every landing and keeps only the best score', () => {

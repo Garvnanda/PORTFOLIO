@@ -1,9 +1,8 @@
 import { useEffect, useRef, type CSSProperties, type KeyboardEvent } from 'react';
 import { CHOICES } from '../content/cockpit';
-import { EDUCATION, EXPERIENCE, PROFILE, PROJECTS, SKILLS, type SectionId } from '../content/portfolio';
+import { AWARDS_LINE, EDUCATION, EXPERIENCE, PAGES, PROFILE, PROJECTS, SKILLS, type SectionId } from '../content/portfolio';
 import { RAILS } from '../device';
-import { PADS } from '../sim/pad';
-import { ENTRIES, sectionAt, written } from '../store/library';
+import { ENTRIES, padOf, pageOf, written } from '../store/library';
 import { flyTo, useCockpit } from '../store/useCockpit';
 import { useGame } from '../store/useGame';
 import { Awards, ContactList, ProjectBody, SkillGroups, Timeline, TITLE, Words } from './parts';
@@ -33,9 +32,12 @@ function Reading() {
   const pad = useGame((s) => s.pad);
   const { open: go, close } = useGame.getState();
   const body = useRef<HTMLDivElement>(null);
-  const before = pad > 0 ? sectionAt(pad - 1) : null;
-  const after = pad < PADS.length - 1 ? sectionAt(pad + 1) : null;
-  const title = TITLE[sectionAt(pad).id];
+  const page = pageOf(section);
+  const before = PAGES[PAGES.indexOf(page) - 1];
+  const after = PAGES[PAGES.indexOf(page) + 1];
+  const title = TITLE[page];
+  /** The last page is at the same place as the one before it: there is nowhere to fly to. */
+  const flight = after && padOf(after) !== pad;
 
   // Each page starts at its top, or at the one of its parts that was asked for, and has the
   // keys: the arrows scroll it.
@@ -48,8 +50,8 @@ function Reading() {
   const onKeyDown = (e: KeyboardEvent) => {
     const onControl = e.target instanceof Element && e.target.closest('a, button, summary') !== null;
     if (e.key === 'Escape' || (e.key === ' ' && !onControl)) close();
-    else if (e.key === 'ArrowLeft' && before) go(before.id);
-    else if (e.key === 'ArrowRight' && after) go(after.id);
+    else if (e.key === 'ArrowLeft' && before) go(before);
+    else if (e.key === 'ArrowRight' && after) go(after);
     else return;
     e.preventDefault();
   };
@@ -60,7 +62,7 @@ function Reading() {
 
   return (
     <article className="page" style={style} data-panel aria-labelledby="page-title" onKeyDown={onKeyDown}>
-      <div className="page__body" ref={body} tabIndex={-1} key={pad}>
+      <div className="page__body" ref={body} tabIndex={-1} key={page}>
         <header className="page__head">
           <h1 id="page-title" aria-label={title}>
             <Word text={title} />
@@ -72,12 +74,12 @@ function Reading() {
         <Content section={section} item={item} />
       </div>
       <footer className="page__foot">
-        {before ? <button type="button" className="pill pill--less" onClick={() => go(before.id)}>Back to {TITLE[before.id]}</button> : <span />}
+        {before ? <button type="button" className="pill pill--less" onClick={() => go(before)}>Back to {TITLE[before]}</button> : <span />}
         {after ? (
           <span>
-            <button type="button" className="pill pill--less" onClick={() => go(after.id)}>Open {TITLE[after.id]}</button>
-            <button type="button" className="pill page__on" onClick={() => flyTo(pad + 1)}>
-              {auto ? 'Fly' : 'Fly yourself'} to {TITLE[after.id]}
+            {flight && <button type="button" className="pill pill--less" onClick={() => go(after)}>Open {TITLE[after]}</button>}
+            <button type="button" className="pill page__on" onClick={() => (flight ? flyTo(padOf(after)) : go(after))}>
+              {!flight ? 'Open' : auto ? 'Fly to' : 'Fly yourself to'} {TITLE[after]}
               <i>
                 <Arrow />
               </i>
@@ -109,12 +111,11 @@ function Content({ section, item }: { section: SectionId; item: number }) {
           <p className="lead">{written(PROFILE.summary, 'One or two sentences on what you do go here.')}</p>
           <Words of={PROFILE.about} />
           <p className="ways">
+            <button type="button" className="pill" onClick={() => go('awards')}>{AWARDS_LINE}</button>
             <button type="button" className="pill pill--less" onClick={() => go('projects')}>See the projects</button>
             <button type="button" className="pill pill--less" onClick={() => go('contact')}>Get in touch</button>
             {PROFILE.cv && <a className="pill pill--less" href={PROFILE.cv} target="_blank" rel="noreferrer">Open the CV</a>}
           </p>
-          <h2 className="also">Hackathons</h2>
-          <Awards onProject={(i) => go('projects', i)} />
           <h2 className="also">{TITLE.skills}</h2>
           <SkillGroups marked={section === 'skills' ? item : undefined} onProject={(i) => go('projects', i)} />
         </div>
@@ -141,6 +142,13 @@ function Content({ section, item }: { section: SectionId; item: number }) {
               <ProjectBody item={i} onSkill={(skill) => go('skills', Math.max(SKILLS.findIndex((g) => g.skills.includes(skill)), 0))} />
             </section>
           ))}
+        </>
+      );
+    case 'awards':
+      return (
+        <>
+          <p className="lead lead--won">{AWARDS_LINE}</p>
+          <Awards marked={item} onProject={(i) => go('projects', i)} />
         </>
       );
     case 'experience':

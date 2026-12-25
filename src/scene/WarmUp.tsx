@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
 import { useThree } from '@react-three/fiber';
 import { WebGLRenderTarget, type Object3D } from 'three';
-import { PADS } from '../sim/pad';
-import { sectionAt } from '../store/library';
+import { PAGES } from '../content/portfolio';
+import { padOf } from '../store/library';
 import { useCockpit } from '../store/useCockpit';
 import { useGame } from '../store/useGame';
 import { setLoaded } from '../ui/loader';
@@ -19,11 +19,11 @@ const frames = async (count: number): Promise<void> => {
 };
 
 /** One a frame, and all of them are drawn afresh when somebody sits down. */
-const SCREENS = 9;
+const SCREENS = 5;
 
 /**
  * Everything the first minute can bring, once, behind the loader: the seat with its screens
- * coming on, the settings, the controls, all four pages. The first time any of it is shown the
+ * coming on, the settings, the controls, all five pages. The first time any of it is shown the
  * browser has type to measure and pictures to hand over, up to 80 ms of it in one frame, which
  * no amount of compiling beforehand does away with. The second time there is nothing left to do.
  *
@@ -57,8 +57,8 @@ async function rehearse(live: () => boolean): Promise<void> {
     setLoaded(0.75);
     const pace = await fit(refresh, frame);
     setLoaded(0.85);
-    for (let pad = 0; pad < PADS.length; pad++) {
-      setState({ phase: 'page', view: 'stand', section: sectionAt(pad).id, item: 0, pad, onPad: true });
+    for (const id of PAGES) {
+      setState({ phase: 'page', view: 'stand', section: id, item: 0, pad: padOf(id), onPad: true });
       await frames(4);
     }
     // Half a refresh short of it, for clocks that are not exact.

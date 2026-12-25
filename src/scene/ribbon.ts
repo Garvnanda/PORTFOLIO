@@ -3,13 +3,14 @@ import {
   type Camera,
 } from 'three';
 import { reducedMotion } from '../device';
-import { cardOf } from '../palette';
+import { INK, PAPER, SLATE, SUN } from '../palette';
 import { damp } from '../sim/flightModel';
-import { ENTRIES } from '../store/library';
+import { AWARDS, SKILLS, type SectionId } from '../content/portfolio';
 
 /**
- * The projects, a card for each, on a band that comes up from far off on the right, goes by
- * behind the aircraft and out past whoever looks. Each can be clicked. The corners are worked
+ * What has been won and what it was won with: a card for each award, with a group of skills
+ * between every two, on a band that comes up from far off on the right, goes by behind the
+ * aircraft and out past whoever looks. Each can be clicked. The corners are worked
  * out here and not in a shader, so that what is clicked is what is seen.
  */
 const CARD = { w: 3.75, h: 2.22 } as const; // m
@@ -23,9 +24,16 @@ const STEPS = 240;
 const TABLE = new Float32Array((STEPS + 1) * 3);
 PATH.getSpacedPoints(STEPS).forEach((p, i) => p.toArray(TABLE, i * 3));
 
-const PROJECTS = ENTRIES.projects;
+/** The awards on yellow and on paper, turn about, and the skills on slate. */
+const SHOWN: readonly { section: SectionId; item: number; small: string; large: string; colours: readonly [string, string] }[] = AWARDS.flatMap(({ what, event }, i) => {
+  const k = i % SKILLS.length;
+  return [
+    { section: 'awards', item: i, small: event, large: what, colours: [i % 2 ? PAPER : SUN, INK] },
+    { section: 'skills', item: k, small: SKILLS[k].skills.slice(0, 4).join(', '), large: SKILLS[k].name, colours: [SLATE, PAPER] },
+  ] as const;
+});
 /** Twice round, or the first would be gone before the last is there. */
-const CARDS = PROJECTS.length * Math.max(1, Math.ceil((LONG + PITCH) / (PITCH * PROJECTS.length)));
+const CARDS = SHOWN.length * Math.max(1, Math.ceil((LONG + PITCH) / (PITCH * SHOWN.length)));
 const ROUND = CARDS * PITCH; // m
 const BENDS = 10; // in a card
 
@@ -58,7 +66,7 @@ export function rush(): void {
 const CELL = { w: 640, h: 380 } as const;
 const COLUMNS = 3;
 const EDGE = 0.014; // of a cell
-const ROWS = Math.ceil(PROJECTS.length / COLUMNS);
+const ROWS = Math.ceil(SHOWN.length / COLUMNS);
 const FACE = "'Segoe UI Variable Display', 'Segoe UI', Frutiger, 'Avenir Next', 'Helvetica Neue', Arial, sans-serif";
 
 function printed(): CanvasTexture {
@@ -66,30 +74,35 @@ function printed(): CanvasTexture {
   canvas.width = CELL.w * COLUMNS;
   canvas.height = CELL.h * ROWS;
   const ctx = canvas.getContext('2d')!;
-  PROJECTS.forEach(({ name, note }, i) => {
-    const [paper, ink] = cardOf(i, PROJECTS.length);
+  /** Broken where it no longer fits. */
+  const lines = (words: string): string[] => {
+    const all = [''];
+    for (const word of words.split(' ')) {
+      const longer = `${all[all.length - 1]} ${word}`.trim();
+      if (ctx.measureText(longer).width > CELL.w - 72) all.push(word);
+      else all[all.length - 1] = longer;
+    }
+    return all;
+  };
+  SHOWN.forEach(({ section, small, large, colours: [paper, ink] }, i) => {
     ctx.save();
     ctx.translate((i % COLUMNS) * CELL.w, Math.floor(i / COLUMNS) * CELL.h);
     ctx.fillStyle = paper;
     ctx.fillRect(0, 0, CELL.w, CELL.h);
     ctx.fillStyle = ink;
     ctx.textBaseline = 'alphabetic';
-    ctx.font = `600 34px ${FACE}`;
-    // What it is, over two lines at the top, and its name as large as there is room for.
-    let line = '';
-    let y = 62;
-    for (const word of note.replace(/\.$/, '').split(' ')) {
-      if (ctx.measureText(`${line} ${word}`).width > CELL.w - 76) {
-        ctx.fillText(line, 38, y);
-        line = word;
-        y += 42;
-      } else line = line ? `${line} ${word}` : word;
+    ctx.font = `600 ${section === 'awards' ? 40 : 34}px ${FACE}`;
+    lines(small).slice(0, 2).forEach((line, row) => ctx.fillText(line, 38, 66 + row * 44));
+    if (section === 'awards') {
+      // On one line and as large as there is room for: it is seen from thirty metres.
+      ctx.font = `800 100px ${FACE}`;
+      ctx.font = `800 ${Math.min(150, (100 * (CELL.w - 70)) / ctx.measureText(large).width)}px ${FACE}`;
+      ctx.fillText(large, 34, CELL.h - 44);
+    } else {
+      ctx.font = `800 84px ${FACE}`;
+      const all = lines(large);
+      all.forEach((line, row) => ctx.fillText(line, 36, CELL.h - 44 - (all.length - 1 - row) * 88, CELL.w - 72));
     }
-    ctx.fillText(line, 38, y);
-    ctx.font = `800 100px ${FACE}`;
-    const size = Math.min(150, (100 * (CELL.w - 70)) / ctx.measureText(name).width);
-    ctx.font = `800 ${size}px ${FACE}`;
-    ctx.fillText(name, 34, CELL.h - 40);
     ctx.restore();
   });
   const texture = new CanvasTexture(canvas);
@@ -106,7 +119,7 @@ GEOMETRY.setAttribute('position', corners);
   const uv: number[] = [];
   const index: number[] = [];
   for (let k = 0; k < CARDS; k++) {
-    const i = k % PROJECTS.length;
+    const i = k % SHOWN.length;
     const [column, row] = [i % COLUMNS, Math.floor(i / COLUMNS)];
     for (let j = 0; j <= BENDS; j++) {
       // It moves to the left, and is read from there.
@@ -124,7 +137,7 @@ GEOMETRY.setAttribute('position', corners);
 
 /** What is far away goes the colour of the backdrop. */
 export const air = { value: new Color() };
-const PAPER = new ShaderMaterial({
+const MATERIAL = new ShaderMaterial({
   side: DoubleSide,
   uniforms: { map: { value: printed() }, air },
   vertexShader: 'varying vec2 vUv; varying vec3 vAt; void main() { vUv = uv; vec4 at = modelViewMatrix * vec4(position, 1.0); vAt = at.xyz; gl_Position = projectionMatrix * at; }',
@@ -141,7 +154,7 @@ const PAPER = new ShaderMaterial({
     }
   `,
 });
-export const ribbon = new Mesh(GEOMETRY, PAPER);
+export const ribbon = new Mesh(GEOMETRY, MATERIAL);
 ribbon.frustumCulled = false;
 ribbon.renderOrder = -998;
 
@@ -181,11 +194,14 @@ export function stepRibbon(dt: number): void {
 
 const _ray = new Raycaster();
 const _at = new Vector2();
-/** @param x, y -1 to 1, across the window and up it. @returns which project is there, or -1. */
-export function projectAt(x: number, y: number, camera: Camera): number {
-  if (!ribbon.visible) return (over.card = -1);
+/** @param x, y -1 to 1, across the window and up it. @returns where the card that is there leads, or null. */
+export function cardAt(x: number, y: number, camera: Camera): string | null {
+  over.card = -1;
+  if (!ribbon.visible) return null;
   _ray.setFromCamera(_at.set(x, y), camera);
   const [hit] = _ray.intersectObject(ribbon);
   over.card = hit?.faceIndex == null ? -1 : Math.floor(hit.faceIndex / (BENDS * 2));
-  return over.card < 0 ? -1 : over.card % PROJECTS.length;
+  if (over.card < 0) return null;
+  const { section, item } = SHOWN[over.card % SHOWN.length];
+  return `/portfolio#${section === 'awards' ? `award-${item + 1}` : section}`;
 }

@@ -22,10 +22,11 @@ import { Boot } from './ui/Boot';
 import { ControlTip } from './ui/ControlTip';
 import { HoverAid } from './ui/HoverAid';
 import { Hud } from './ui/Hud';
+import { Narrator } from './ui/Narrator';
 import { Page } from './ui/Page';
 import { Places } from './ui/Places';
 import { Sound } from './ui/Sound';
-import { ViewSwitcher } from './ui/ViewSwitcher';
+import { Tour } from './ui/Tour';
 
 // Behind a dynamic import so r3f-perf is not in the production bundle at all.
 const DevTools = import.meta.env.DEV ? lazy(() => import('./ui/Dev')) : null;
@@ -122,13 +123,14 @@ export default function App() {
         <Effects />
       </Canvas>
       <Sound />
+      <Narrator />
       <Boot />
       <Places />
       <Hud />
       <ControlTip />
       <Page />
       <HoverAid />
-      <ViewSwitcher />
+      <Tour />
       <Bar />
     </>
   );

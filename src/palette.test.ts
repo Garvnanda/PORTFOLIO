@@ -13,7 +13,7 @@ const contrast = (a: string, b: string) => (Math.max(light(a), light(b)) + 0.05)
 
 test('the document has the same colours as the code', () => {
   for (const [hour, { side, middle }] of Object.entries(HOURS)) {
-    const block = hour === 'dusk' ? 'html' : `html\\[data-hour='${hour}'\\]`;
+    const block = hour === 'night' ? 'html' : `html\\[data-hour='${hour}'\\]`;
     expect([hour, css(block, 'side'), css(block, 'middle')]).toEqual([hour, side, middle]);
   }
   expect(['paper', 'ink', 'slate', 'sun'].map((n) => css('html', n))).toEqual([PAPER, INK, SLATE, SUN]);
