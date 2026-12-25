@@ -1,79 +1,76 @@
-/* Bottom-right, stacked above the licence credit: the HUD readout owns
-   top-left, the radio line top-centre, the context prompt bottom-centre and
-   the perf overlay bottom-left. Top-right is left clear because that is where
-   browser extensions park their own overlays. */
+/* Bottom right, above the licence credit: who flies, the sky and the cameras, a line each.
+   Words, with the chosen one underlined, because boxes in a stack were a control panel
+   in front of a control panel. */
 .views {
   position: fixed;
-  bottom: 58px;
   right: 18px;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 4px;
-  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  /* There when wanted, quiet while flying. */
-  opacity: 0.65;
-  transition: opacity 200ms ease;
+  bottom: 42px;
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  padding: 6px 8px;
+  background: rgb(8 10 12 / 58%);
+  color: #c9cac6;
+  font: 600 12px/1 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  letter-spacing: 0.03em;
 }
-.views:hover,
-.views:focus-within {
-  opacity: 1;
+.views__who,
+.views__sky,
+.views__cameras {
+  display: flex;
+}
+/* Between the hours, the weather and what is outside. */
+.views__sky button:nth-child(4),
+.views__sky button:nth-child(7) {
+  margin-left: 15px;
 }
 
 .views button {
-  padding: 7px 12px;
-  border: 1px solid rgb(255 255 255 / 22%);
-  border-radius: 2px;
-  background: rgb(6 10 13 / 55%);
-  color: #8aa3a0;
+  padding: 10px 8px 6px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: inherit;
   font: inherit;
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  text-align: right;
+  letter-spacing: inherit;
+  text-transform: uppercase;
+  white-space: nowrap;
   cursor: pointer;
-  transition:
-    color 160ms ease,
-    border-color 160ms ease;
 }
-
 .views button:hover {
-  color: #cfe6df;
-  border-color: rgb(255 255 255 / 45%);
+  color: #fff;
+}
+.views button[aria-pressed='true'] {
+  border-color: #ffc81e;
+  color: #fff;
 }
 
 /* Mouse clicks leave focus on the button; only show a ring for keyboard use. */
 .views button:focus-visible {
   outline: 2px solid #7fd0ff;
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 
-.views button[data-active='true'] {
-  border-color: #7fd0ff;
-  color: #d8f1ff;
-}
-
-.views__hint {
-  margin: 4px 0 0;
-  color: #ffffff66;
-  font-size: 10px;
-  letter-spacing: 0.06em;
-  text-align: right;
-  text-shadow: 0 1px 3px rgb(0 0 0 / 60%);
-  /* A caption, not a control. */
-  pointer-events: none;
-}
-
+/* Across the bottom: stacked, they stood in front of the keys a thumb is there to press. */
 @media (max-width: 700px) {
   .views {
-    right: 12px;
-    bottom: 64px;
-    left: 12px;
+    right: 0;
+    bottom: 28px;
+    left: 0;
+    justify-items: stretch;
+    padding: 2px 6px;
+    font-size: 10.5px;
+    letter-spacing: 0;
+  }
+  .views__who,
+  .views__sky,
+  .views__cameras {
+    justify-content: space-between;
+  }
+  .views__sky button:nth-child(n) {
+    margin: 0;
   }
   .views button {
-    padding: 12px;
-    text-align: center;
-  }
-  .views__hint {
-    text-align: center;
+    padding: 13px 4px 9px;
   }
 }

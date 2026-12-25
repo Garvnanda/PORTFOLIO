@@ -1,8 +1,8 @@
 /**
- * The three camera views, and the pilot's seat they are measured from.
+ * The camera views, and the pilot's seat they are measured from.
  *
- * AIRCRAFT SPACE: origin at the airframe's footprint centre, y = 0 at the skids, nose
- * toward -Z, +X to the pilot's right. `airframe.ts` and `cabin.ts` are drawn in it.
+ * AIRCRAFT SPACE: origin under the mast, y = 0 at the skids, nose toward -Z, +X to the
+ * pilot's right. The model in `aircraft.ts` is in it.
  *
  * Pure numbers, no three import — so `store/` can name a view without pulling
  * the renderer in behind it.
@@ -52,41 +52,40 @@ const DEG = Math.PI / 180;
  * The pilot's eye, and therefore the rig's origin: the aircraft model is offset
  * by -SEAT so the seat lands on it, and `CameraRig`'s EYE_HEIGHT is SEAT.y.
  *
- * The cabin is drawn around this point, not the other way about.
+ * Measured from the helmets in the source model, less the helmets.
  *
  * LEFT seat is the owner's call, 2026-08-16. Worth stating plainly, because it
  * is a deliberate departure: a helicopter's pilot-in-command conventionally
  * flies from the *right*.
  */
-export const SEAT = { x: -0.325, y: 1.815, z: -2.795 } as const; // m
+export const SEAT = { x: -0.36, y: 2.14, z: -2.08 } as const; // m
 
 export const VIEWS = {
   /**
    * In the seat.
    *
-   * The camera sits a little behind and above the eye, as sims with a cockpit view do:
-   * from the eye itself the panel is a wall rather than a panel.
+   * Half the window and half the panel: what there is to read is on the board outside and
+   * on the screen in the middle, and neither may hide the other.
    */
   first: {
     label: '1ST PERSON VIEW',
-    dx: 0,
-    dy: 0.16,
-    dz: 0.3,
-    pitch: 12 * DEG,
+    dx: 0.2,
+    dy: 0.03,
+    dz: -0.07,
+    pitch: 4 * DEG,
     rollGain: 1,
     orbit: false,
   },
 
   /**
    * Nose camera — the aircraft's own point of view, with its front tip in
-   * frame. On the centreline, just clear of the nose skin, looking down over
-   * it. The rotor turns at y 3.17, so there is little room above the cabin roof.
+   * frame. On the centreline, just over the windscreen, looking down along it.
    */
   heli: {
     label: "HELICOPTER'S POV",
-    dx: 0.325,
-    dy: 0.635,
-    dz: -0.305,
+    dx: 0.36,
+    dy: 0.48,
+    dz: -0.92,
     pitch: 18 * DEG,
     rollGain: 1,
     orbit: false,
@@ -95,20 +94,49 @@ export const VIEWS = {
   /**
    * Chase. Camera space, so `dz` is simply how far back along the view axis it
    * sits — the pitch below then lifts it that much above the aircraft and aims
-   * it back down at the seat. 11m holds all 12.2m of airframe in frame.
+   * it back down at the seat. `dy` is what puts the aircraft in the lower half of the
+   * picture: in the middle it stood exactly in front of wherever it was going.
    */
   third: {
     label: '3RD PERSON VIEW',
     dx: 0,
-    dy: 0.2,
-    dz: 12.5,
+    dy: 1.8,
+    dz: 13.5,
     pitch: 14 * DEG,
-    rollGain: 0.3,
+    rollGain: 0.12,
     orbit: true,
+  },
+
+  /**
+   * On a stand beside a pad, watching a take-off or a landing the way somebody waiting for it
+   * would. Where it stands and where it points is worked out in `cameras.ts`.
+   */
+  stand: {
+    label: '',
+    dx: 0,
+    dy: 0,
+    dz: 0,
+    pitch: 0,
+    rollGain: 0,
+    orbit: false,
   },
 } as const satisfies Record<string, View>;
 
-export type ViewId = keyof typeof VIEWS;
+/** Flying by hand is done sitting back, with the stick in sight. Added to the seat's own numbers. */
+export const HANDS_ON = { dz: 0.13, pitch: 6 * DEG } as const;
+
+/**
+ * How far the head is back from where it reads, in metres. Looking down at the pedestal does
+ * it too: from the reading place its last rows are straight below the chin.
+ *
+ * @param byHand 0 to 1. @param down how far below its rest the head is turned, rad.
+ */
+export const headBack = (byHand: number, down: number): number =>
+  HANDS_ON.dz * Math.max(byHand, Math.min(1, Math.max(0, (down - 0.3) / 0.35)));
+
+/** The ones to pick from, and the one that is nobody's: a camera on a stand by the pad. */
+export type CameraId = keyof typeof VIEWS;
+export type ViewId = Exclude<CameraId, 'stand'>;
 
 /** Switcher order. An array so the UI does not depend on object key order. */
 export const VIEW_ORDER: readonly ViewId[] = ['first', 'heli', 'third'];

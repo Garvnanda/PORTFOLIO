@@ -8,14 +8,16 @@ import {
   TUNING,
   turnAuthority,
 } from './flightModel';
-import { PAD } from './pad';
-import { flight, resetFlight, type Flight } from './state';
+import { PADS } from './pad';
+import { flight, startApproach, type Flight } from './state';
+
+const PAD = PADS[0];
 
 const STEP = 1 / 60;
 
 /** A fresh aircraft on a stabilised approach. Mutates the singleton — it is the only one. */
 function fresh(): Flight {
-  resetFlight(flight);
+  startApproach(flight, PAD, 600);
   return flight;
 }
 
@@ -109,20 +111,39 @@ describe('stepFlight — the rotary behaviours', () => {
     expect(f.vs).toBeCloseTo(0, 6);
   });
 
-  /**
-   * Banking on the spot and spinning like a top is the most obviously wrong
-   * thing a helicopter model can do. Below TURN_SPEED the bank translates.
-   */
-  it('slides sideways when banked in the hover, rather than yawing', () => {
+  /** A and D turn it at any speed. In the hover that is the pedals: nearly flat, and on the spot. */
+  it('turns on the spot in the hover, without tipping or sliding', () => {
     const f = fresh();
     fly(f, 20); // hover
-    const heading = f.heading;
-    f.inRoll = 1; // bank right
-    fly(f, 4);
-    expect(f.heading).toBeCloseTo(heading, 3);
-    expect(f.latSpeed).toBeGreaterThan(1);
-    // The pilot's right is -X. See pad.ts.
-    expect(f.pos.x).toBeLessThan(-1);
+    const { heading } = f;
+    const { x, z } = f.pos;
+    f.inRoll = 1; // right, which is a heading that goes down
+    fly(f, 2);
+    expect(f.heading).toBeLessThan(heading - 1);
+    expect(Math.abs(f.roll)).toBeLessThan(0.1);
+    expect(Math.hypot(f.pos.x - x, f.pos.z - z)).toBeLessThan(0.5);
+  });
+
+  it('stops hard with S and drifts to a stop without it', () => {
+    const stopping = (inPitch: number): number => {
+      const f = fresh();
+      f.speed = 40;
+      f.inPitch = inPitch;
+      let steps = 0;
+      while (f.speed > 2 && steps++ < 600) stepFlight(f, STEP);
+      return steps * STEP;
+    };
+    expect(stopping(1)).toBeLessThan(4);
+    expect(stopping(0)).toBeGreaterThan(stopping(1) + 1);
+  });
+
+  it('cannot be flown into the ground hard, however long Q is held', () => {
+    const f = fresh();
+    startApproach(f, PAD, 0, 80);
+    f.speed = 0;
+    f.inThrottle = -1;
+    while (f.pos.y > PAD.elevation) stepFlight(f, STEP);
+    expect(f.vs).toBeGreaterThan(-1.5);
   });
 
   it('turns rather than slides when banked at speed', () => {
@@ -138,6 +159,8 @@ describe('stepFlight — the rotary behaviours', () => {
   it('lifts off again when the collective comes up on the ground', () => {
     const f = fresh();
     f.onGround = true;
+    f.pos.x = PAD.x;
+    f.pos.z = PAD.z;
     f.pos.y = PAD.elevation;
     fly(f, 1);
     expect(f.onGround).toBe(true);

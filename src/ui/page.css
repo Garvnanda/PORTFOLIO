@@ -1,0 +1,325 @@
+/* A page of the portfolio. It lies exactly on the instrument panel's main display, so its
+   background is that glass (GLASS in scene/instruments.ts) and it has no border of its own:
+   the bezel around it is the real one. Sizes are in em, off the page's own height. */
+.page-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  container-type: size;
+  /* Clicking beside the page has to reach the scene, which closes it. */
+  pointer-events: none;
+}
+
+.page {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: var(--wide);
+  aspect-ratio: var(--aspect);
+  padding: 1.3em 2em 1em;
+  overflow: hidden;
+  pointer-events: auto;
+  background: #0a0b0c;
+  color: #dedcd4;
+  font: 400 calc(clamp(14px, 2.4cqh, 26px) * var(--text)) / 1.6 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  animation: page-on 180ms ease-out;
+}
+@keyframes page-on {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page {
+    animation: none;
+  }
+}
+
+.page button,
+.page__head,
+.page time,
+.page dt,
+.page .where,
+.page .role {
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+}
+.page button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 0.8em;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-align: left;
+  cursor: pointer;
+}
+.page button:hover,
+.page a:hover {
+  color: #ffc81e;
+}
+.page a {
+  color: var(--ink);
+  text-underline-offset: 0.2em;
+}
+.page :focus-visible {
+  outline: 2px solid #7fd0ff;
+  outline-offset: 3px;
+}
+.page__body:focus-visible {
+  outline: none;
+}
+
+.page__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1em;
+  padding-bottom: 0.7em;
+  border-bottom: 2px solid #37383a;
+}
+.page__head h1 {
+  margin: 0;
+  color: #ffc81e;
+  font-size: 1.15em;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.page__body {
+  flex: 1;
+  min-height: 0;
+  padding: 1.4em 0.4em 1em 0;
+  overflow-y: auto;
+  scrollbar-color: #35505a transparent;
+}
+.page__foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 1em;
+  padding-top: 0.7em;
+  border-top: 2px solid #37383a;
+}
+
+.page__foot button + button {
+  margin-left: 2em;
+}
+
+.page h2 {
+  margin: 0;
+  color: #fff;
+  font-size: 1.9em;
+  font-weight: 650;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.page h3 {
+  margin: 0;
+  color: #fff;
+  font-size: 1.12em;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.page p {
+  max-width: 66ch;
+  margin: 0 0 0.9em;
+}
+.page .lead {
+  color: #fff;
+  font-size: 1.14em;
+  line-height: 1.5;
+}
+.page .where,
+.page .role {
+  color: var(--ink);
+  font-size: 0.86em;
+}
+.page ul,
+.page ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.page img {
+  display: block;
+  max-width: 100%;
+  max-height: 14em;
+  margin: 0 0 1.2em;
+}
+
+.page .also {
+  margin: 1.6em 0 0.7em;
+  padding-top: 1em;
+  border-top: 2px solid #37383a;
+  font-size: 1.5em;
+}
+.about h2:first-child {
+  font-size: 2.7em;
+}
+.about .role {
+  margin: 0.4em 0 1.4em;
+  font-size: 1em;
+}
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6em;
+  padding-top: 0.6em;
+}
+.page .ways > * {
+  padding: 0.65em 1.1em;
+  background: #1f2021;
+  font-size: 0.8em;
+  text-decoration: none;
+}
+.page .ways > :hover {
+  background: #303133;
+}
+
+/* Projects: which on the left, what on the right. */
+.work {
+  display: grid;
+  grid-template-columns: minmax(8em, 0.36fr) minmax(0, 1fr);
+  gap: 2.2em;
+}
+.work nav {
+  position: sticky;
+  top: 0;
+  align-self: start;
+}
+.work nav button {
+  display: block;
+  width: 100%;
+  padding: 0.75em 0.8em;
+  color: #bcbab3;
+  overflow-wrap: anywhere;
+}
+.work nav button span {
+  color: #ffc81e;
+}
+.work nav button:hover {
+  background: #171819;
+}
+.work nav button[aria-current='true'] {
+  background: #1f2021;
+  color: #fff;
+}
+.work h2 {
+  margin-bottom: 0.5em;
+}
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4em 2.4em;
+  margin: 0 0 1.1em;
+}
+.facts dt {
+  color: #9b9993;
+  font-size: 0.74em;
+}
+.facts dd {
+  margin: 0;
+}
+.page .tags,
+.page .links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5em;
+  margin-top: 1.2em;
+}
+.page .tags button {
+  padding: 0.35em 0.75em;
+  background: #1f2021;
+}
+.page .links {
+  gap: 1.4em;
+}
+
+.groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13em, 1fr));
+  gap: 1.8em 2em;
+}
+.groups h3 {
+  margin-bottom: 0.5em;
+  padding-bottom: 0.4em;
+  border-bottom: 1px solid #37383a;
+}
+.groups [data-marked='true'] h3 {
+  border-color: #ffc81e;
+}
+.groups li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.8em;
+  align-items: baseline;
+  padding: 0.28em 0;
+}
+
+.timeline li {
+  display: grid;
+  grid-template-columns: 9em minmax(0, 1fr);
+  gap: 1.4em;
+  padding: 0 0 1.8em;
+}
+.timeline time {
+  padding-top: 0.25em;
+  color: #ffc81e;
+  font-size: 0.82em;
+}
+.timeline .where {
+  margin: 0.15em 0 0.6em;
+}
+
+.contact li {
+  display: grid;
+  grid-template-columns: 6em minmax(0, 1fr);
+  align-items: baseline;
+  padding: 0.7em 0;
+  border-bottom: 1px solid #37383a;
+  font-size: 1.25em;
+  overflow-wrap: anywhere;
+}
+.contact span {
+  color: #9b9993;
+  font-size: 0.7em;
+}
+.contact b {
+  font-weight: 500;
+}
+
+/* Taller than wide: the display would be a slot, so the page is the whole screen. */
+@media (max-aspect-ratio: 1/1) {
+  .page-stage {
+    top: var(--bar, 104px);
+  }
+  .page {
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+    padding: 1.1em 1.2em calc(0.9em + env(safe-area-inset-bottom));
+    font-size: calc(16px * var(--text));
+  }
+  .work {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.2em;
+  }
+  .work nav {
+    position: static;
+  }
+  .work nav ol {
+    display: flex;
+    gap: 2px;
+    overflow-x: auto;
+  }
+  .work nav button {
+    white-space: nowrap;
+  }
+  .timeline li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.1em;
+  }
+}

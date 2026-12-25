@@ -46,6 +46,7 @@ function onKeyUp(e: KeyboardEvent): void {
 function onBlur(): void {
   held.clear();
   pressed.clear();
+  letGo();
 }
 
 /** The one defence there is against Ctrl+W: ask first, and only while Ctrl is down. */
@@ -73,13 +74,21 @@ export function press(code: string): void {
   pressed.add(code);
 }
 
+/** Where the levers in the cockpit are being held with the pointer, each -1..1. Let go, they are all 0. */
+export const grip = { pitch: 0, roll: 0, lift: 0, yaw: 0 };
+export function letGo(): void {
+  grip.pitch = grip.roll = grip.lift = grip.yaw = 0;
+}
+const both = (key: number, lever: number): number => Math.max(-1, Math.min(1, key + lever));
+
 const bit = (a: string, b?: string): number => (held.has(a) || (b !== undefined && held.has(b)) ? 1 : 0);
 
 export function readInput(f: Flight): void {
   // W is nose down, S is nose up — stick-forward-is-down, as every sim does it.
-  f.inPitch = bit('KeyS', 'ArrowDown') - bit('KeyW', 'ArrowUp');
-  f.inRoll = bit('KeyD', 'ArrowRight') - bit('KeyA', 'ArrowLeft');
-  f.inThrottle = bit('ShiftLeft', 'KeyE') - bit('ControlLeft', 'KeyQ');
+  f.inPitch = both(bit('KeyS', 'ArrowDown') - bit('KeyW', 'ArrowUp'), grip.pitch);
+  f.inRoll = both(bit('KeyD', 'ArrowRight') - bit('KeyA', 'ArrowLeft'), grip.roll);
+  f.inThrottle = both(bit('ShiftLeft', 'KeyE') - bit('ControlLeft', 'KeyQ'), grip.lift);
+  f.inYaw = grip.yaw;
 }
 
 /** Hands off — for the phases where nobody is flying. */
@@ -87,6 +96,7 @@ export function clearInput(f: Flight): void {
   f.inPitch = 0;
   f.inRoll = 0;
   f.inThrottle = 0;
+  f.inYaw = 0;
 }
 
 /** True once per physical press. Consumes the press, so only one caller sees it. */

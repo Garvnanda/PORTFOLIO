@@ -129,5 +129,7 @@ const TRACK = [1, 0.86, 0.94, 0.8];
 {
   const hiss = band(noise(RATE), 900, 5000);
   write('switch', make(0.12, (t, i) => hiss[i] * (Math.exp(-t * 260) + 0.6 * Math.exp(-Math.abs(t - 0.045) * 400)) + 0.4 * Math.sin(TAU * 210 * t) * Math.exp(-t * 90)), 0.6);
+  // A ring on the way being flown through: a small struck bell, soft enough to hear five of.
+  write('ring', make(0.9, (t) => Math.min(1, t * 260) * (Math.sin(TAU * 523.25 * t) * Math.exp(-t * 6) + 0.45 * Math.sin(TAU * 1046.5 * t) * Math.exp(-t * 9) + 0.18 * Math.sin(TAU * 2794 * t) * Math.exp(-t * 22))), 0.5);
   write('squelch', make(0.16, (t, i) => hiss[i] * Math.min(1, t * 200) * Math.exp(-Math.max(0, t - 0.07) * 45)), 0.3);
 }

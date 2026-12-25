@@ -1,22 +1,23 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { PAD_CONDITIONS } from '../sim/conditions';
+import { SECTIONS, type SectionId } from '../content/portfolio';
+import { PADS as PLACES } from '../sim/pad';
 import { safeStorage } from './persistence';
 
-/** What this browser remembers: landings flown, best score per pad, stamps. */
+/** What this browser remembers: what has been read, and landings flown by hand. */
 export interface Logbook {
   flights: number;
   /** Best score per pad, null until it has been landed at. */
   best: (number | null)[];
-  /** A pad is stamped once its chapter has been read. */
-  stamps: boolean[];
+  /** Which sections have been opened, in the order of SECTIONS. */
+  read: boolean[];
 }
 
-const PADS = PAD_CONDITIONS.length;
+const PADS = PLACES.length;
 const empty = (): Logbook => ({
   flights: 0,
   best: Array.from({ length: PADS }, () => null),
-  stamps: Array.from({ length: PADS }, () => false),
+  read: SECTIONS.map(() => false),
 });
 
 const isScore = (v: unknown): v is number =>
@@ -30,8 +31,8 @@ export function readLogbook(saved: unknown): Logbook {
   for (let i = 0; i < PADS; i++) {
     const best: unknown = Array.isArray(s.best) ? s.best[i] : null;
     if (isScore(best)) book.best[i] = best;
-    book.stamps[i] = Array.isArray(s.stamps) && s.stamps[i] === true;
   }
+  book.read = book.read.map((_, i) => Array.isArray(s.read) && s.read[i] === true);
   return book;
 }
 
@@ -56,6 +57,20 @@ export const logLanding = (pad: number, score: number): void => {
   useLogbook.setState((book) => withLanding(book, pad, score));
 };
 
-export const stamp = (pad: number): void => {
-  useLogbook.setState((book) => ({ stamps: book.stamps.map((s, i) => s || i === pad) }));
+const placeOf = (id: SectionId): number => SECTIONS.findIndex((s) => s.id === id);
+export const hasRead = (book: Logbook, id: SectionId): boolean => book.read[placeOf(id)];
+/** Everything at one place is on one page, so it is read together. */
+export const markRead = (id: SectionId): void => {
+  if (hasRead(useLogbook.getState(), id)) return;
+  const { pad } = SECTIONS[placeOf(id)];
+  useLogbook.setState((book) => ({ read: book.read.map((r, i) => r || SECTIONS[i].pad === pad) }));
 };
+
+/** The pad to go to from `pad`: the next one with something unread, or simply the next. */
+export function nextStop(book: Logbook, pad: number): number {
+  for (let i = 1; i < PADS; i++) {
+    const at = (pad + i) % PADS;
+    if (!hasRead(book, SECTIONS.find((s) => s.pad === at)!.id)) return at;
+  }
+  return (pad + 1) % PADS;
+}

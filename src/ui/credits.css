@@ -1,0 +1,19 @@
+/* Bottom-right, under the view switcher. Legible, and out of the way. */
+.credits {
+  position: fixed;
+  right: calc(18px + env(safe-area-inset-right));
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  z-index: 3;
+  margin: 0;
+  font: 500 9px/1.4 ui-monospace, Consolas, monospace;
+  letter-spacing: 0.08em;
+  color: #9fb0b6;
+  text-shadow: 0 0 4px #000;
+}
+.credits a {
+  color: inherit;
+}
+.credits a:hover,
+.credits a:focus-visible {
+  color: #fff;
+}

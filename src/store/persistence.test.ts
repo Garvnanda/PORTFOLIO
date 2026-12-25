@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readLogbook, withLanding } from './useLogbook';
+import { nextStop, readLogbook, withLanding } from './useLogbook';
 import { readSettings } from './useSettings';
 
 describe('stored state', () => {
@@ -9,13 +9,20 @@ describe('stored state', () => {
       expect(readLogbook(junk)).toEqual({
         flights: 0,
         best: [null, null, null, null],
-        stamps: [false, false, false, false],
+        read: [false, false, false, false, false, false],
       });
     }
-    const s = readSettings({ quality: 'ultra', hud: false, speed: 'high' });
-    expect(s).toMatchObject({ quality: 'auto', hud: false, speed: 'high' });
-    const b = readLogbook({ flights: 3, best: [90, 'no', 900], stamps: [true, 1] });
-    expect(b).toEqual({ flights: 3, best: [90, null, null, null], stamps: [true, false, false, false] });
+    const s = readSettings({ quality: 'ultra', hud: false, speed: 'high', time: 'night', weather: 'snow', live: 1 });
+    expect(s).toMatchObject({ quality: 'auto', hud: false, speed: 'high', time: 'night', weather: 'clear', live: false });
+    const b = readLogbook({ flights: 3, best: [90, 'no', 900], read: [true, 1] });
+    expect(b).toEqual({ flights: 3, best: [90, null, null, null], read: [true, false, false, false, false, false] });
+  });
+
+  it('goes on to the first place that has not been read, and round again after that', () => {
+    const book = readLogbook({ read: [true, true, true] }); // ABOUT, SKILLS and PROJECTS: the first two pads
+    expect(nextStop(book, 0)).toBe(2);
+    expect(nextStop(book, 3)).toBe(2);
+    expect(nextStop(readLogbook({ read: Array(6).fill(true) }), 3)).toBe(0);
   });
 
   it('counts every landing and keeps only the best score', () => {

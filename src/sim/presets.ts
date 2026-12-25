@@ -38,13 +38,14 @@ interface Sensitivity {
 /**
  * Low is for someone who has never flown anything and is using a trackpad;
  * high is for someone who owns a stick. The spread on TURN_GAIN is deliberately
- * narrower than on the attitude rates — past about 1.2 the aircraft stops
- * feeling heavy and starts feeling like a car.
+ * narrower than on the attitude rates — past about 1.8 the aircraft stops
+ * feeling heavy and starts feeling like a car. The middle one turns in 65 m at full speed,
+ * which is what a town this size has room for.
  */
 export const SENSITIVITY_PRESETS: Record<PresetLevel, Sensitivity> = {
-  low: { CYCLIC_RATE: 0.7, BANK_RATE: 1.0, TURN_GAIN: 0.65 },
-  medium: { CYCLIC_RATE: 1.1, BANK_RATE: 1.6, TURN_GAIN: 0.9 },
-  high: { CYCLIC_RATE: 1.6, BANK_RATE: 2.3, TURN_GAIN: 1.2 },
+  low: { CYCLIC_RATE: 0.7, BANK_RATE: 1.0, TURN_GAIN: 1.0 },
+  medium: { CYCLIC_RATE: 1.1, BANK_RATE: 1.6, TURN_GAIN: 1.35 },
+  high: { CYCLIC_RATE: 1.6, BANK_RATE: 2.3, TURN_GAIN: 1.7 },
 };
 
 interface Speed {
@@ -64,9 +65,9 @@ interface Speed {
  * player.
  */
 export const SPEED_PRESETS: Record<PresetLevel, Speed> = {
-  low: { MAX_SPEED: 35, DRAG_K: 0.55 },
-  medium: { MAX_SPEED: 55, DRAG_K: 0.45 },
-  high: { MAX_SPEED: 75, DRAG_K: 0.4 },
+  low: { MAX_SPEED: 30, DRAG_K: 0.8 },
+  medium: { MAX_SPEED: 40, DRAG_K: 0.7 },
+  high: { MAX_SPEED: 58, DRAG_K: 0.6 },
 };
 
 /** Mutates TUNING in place — safe to call at any time, including mid-flight. */

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { grade, verdictFor } from './grading';
-import { PAD } from './pad';
-import { flight, resetFlight, type Flight } from './state';
+import { DECK_RADIUS, PADS } from './pad';
+import { flight, startApproach, type Flight } from './state';
+
+const PAD = PADS[0];
 
 interface Touchdown {
   vs?: number; // m/s, negative is descending
@@ -22,7 +24,7 @@ function touchdown({
   heading = 0,
 }: Touchdown = {}): Flight {
   const f = flight;
-  resetFlight(f);
+  startApproach(f, PAD, 0);
   f.vs = vs;
   f.pos.x = PAD.x + x;
   f.pos.z = PAD.z + z;
@@ -102,8 +104,8 @@ describe('grade', () => {
   });
 
   it('knows whether the skids ended up on the deck', () => {
-    expect(grade(touchdown({ x: PAD.deckRadius - 1 }), PAD).onPad).toBe(true);
-    expect(grade(touchdown({ x: PAD.deckRadius + 1 }), PAD).onPad).toBe(false);
+    expect(grade(touchdown({ x: DECK_RADIUS - 1 }), PAD).onPad).toBe(true);
+    expect(grade(touchdown({ x: DECK_RADIUS + 1 }), PAD).onPad).toBe(false);
   });
 
   /** No fail state, anywhere. The worst arrival imaginable still scores. */

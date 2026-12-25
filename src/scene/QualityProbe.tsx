@@ -11,8 +11,8 @@ import { frameClock } from './frameClock';
  * that dropped the post stack would cause the very hitch it was trying to avoid.
  *
  * Changing it still costs one long frame while the buffers are rebuilt, so it only ever
- * happens while nothing is moving: during the briefing, or once the
- * departure board is open. What is learned in the air waits until then.
+ * happens while nobody can see it: under the start screen, or behind a page that has been
+ * opened to read. What is learned in the air waits until then.
  *
  * Two bad windows running, not one: the seconds after start-up are when the browser is
  * busiest with everything else, and one of those cost a capable laptop its sharpness.
@@ -42,15 +42,15 @@ let strikes = 0;
 
 export function QualityProbe() {
   useFrame(() => {
-    const { phase, ready, autoTier } = useGame.getState();
-    if (!ready.displays || !ready.audio || phase === 'boot') return;
+    const { phase, ready, autoTier, reading } = useGame.getState();
+    if (!ready.displays) return;
 
-    if (phase === 'board' && struggling) {
+    if (phase === 'page' && reading && struggling) {
       struggling = false;
       stepDown(autoTier);
       return;
     }
-    if (!(phase === 'briefing' && !settled) && phase !== 'flying') {
+    if (!(phase === 'boot' && !settled) && phase !== 'flying') {
       resetProbe(probe);
       return;
     }
@@ -73,7 +73,8 @@ export function QualityProbe() {
 function stepDown(from: Tier): void {
   settle = SETTLE;
   strikes = 0;
-  if (from !== 'low') useGame.setState(from === 'high' ? MEDIUM : LOW);
+  // On a screen with one pixel to a pixel the middle tier is the top one: a step that changes nothing.
+  if (from !== 'low') useGame.setState(from === 'high' && dprFor('medium') < dprFor('high') ? MEDIUM : LOW);
 }
 
 const MEDIUM = { autoTier: 'medium' } as const;

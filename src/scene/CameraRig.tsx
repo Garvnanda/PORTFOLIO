@@ -1,44 +1,31 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { Euler, Vector3, type Group, type PerspectiveCamera } from 'three';
-import { clamp, damp, lerp, stepFlight, TUNING } from '../sim/flightModel';
+import type { Group, PerspectiveCamera } from 'three';
+import { clamp, damp, stepFlight, TUNING } from '../sim/flightModel';
 import { advance, resetLoop } from '../sim/loop';
-import { cameraOwnership } from './ChapterCamera';
-import { correct } from '../sim/approach';
+import { blendToPage, reading, seat } from './PageCamera';
 import { frameClock } from './frameClock';
-import { SEAT, VIEWS, type ViewId } from './views';
-import { autopilot } from '../sim/autopilot';
+import { direct, placeCamera, rest, stand, standBy } from './cameras';
+import { VIEWS } from './views';
+import { assist, checkGround, helm, liftOff } from '../sim/assist';
 import { checkCallout, resetCallouts, type Callout } from '../sim/callouts';
-import { contextAction } from '../sim/context';
-import { cruise, cruiseDone, stepCruise } from '../sim/cruise';
+import { contextAction, type Phase } from '../sim/context';
 import { grade, type Grade } from '../sim/grading';
-import { checkGround } from '../sim/ground';
 import { clearInput, consumePress, initInput, readInput } from '../sim/input';
-import { initLook, look, stepSeatLook } from '../sim/look';
-import { PAD, REWIND_DISTANCE, START_DISTANCE } from '../sim/pad';
-import { flight, resetFlight } from '../sim/state';
-import { playCallout, playTouchdown, playVoice } from '../audio/sound';
-import { RADIO, type RadioLine } from '../content/radio';
+import { drag, initLook, lens, look, stepLean, stepSeatLook } from '../sim/look';
+import { switches } from './switches';
+import { APPROACH_DISTANCE, nearestPad, PADS, padUnder } from '../sim/pad';
+import { clearCourse, engage, planRoute, route, stepRoute, throughGate } from '../sim/route';
+import { flight, park, startApproach } from '../sim/state';
+import { playCallout, playRing, playTouchdown } from '../audio/sound';
+import { RADIO } from '../content/radio';
+import { KEPT_AT, sectionAt } from '../store/library';
+import { destination, flyTo, transmit, useCockpit } from '../store/useCockpit';
 import { RAILS, reducedMotion } from '../device';
-import { logLanding, stamp } from '../store/useLogbook';
+import { logLanding } from '../store/useLogbook';
 import { useGame } from '../store/useGame';
 import { reportLanding } from '../store/globalLogbook';
 import { recordTouchdown } from '../ui/coldRun';
-
-/**
- * Eye height above `flight.pos.y`, which tracks the skid-contact altitude.
- * Sourced from the aircraft's own seat geometry (`SEAT.y` in `scene/views.ts`)
- * rather than a guessed constant — the two must agree, since the rig's origin
- * is where the model's `-SEAT` offset (in `App.tsx`) puts the pilot's eye.
- */
-const EYE_HEIGHT = SEAT.y; // m
-
-/**
- * Hoisted scratch for the per-frame camera placement. Rebuilding these as
- * locals would allocate two objects sixty times a second — see CLAUDE.md rule 1.
- */
-const _offset = new Vector3();
-const _rigEuler = new Euler(0, 0, 0, 'YXZ');
 
 /** FOV opens up with speed. The cheapest possible sense of acceleration. */
 const FOV_BASE = 62; // deg
@@ -51,10 +38,10 @@ const FOV_K = 2; // 1/s
 const ROTOR_IDLE = 0.35;
 const ROTOR_K = 0.9; // 1/s, spool-up and spool-down
 
-/** How far past the pad, or off to the side of it, counts as needing a way back. */
-const LOST_BEYOND = 70; // m
-const LOST_ASIDE = 320; // m
-const SHORT_FINAL = 380; // m
+const SHORT_FINAL = 160; // m
+
+/** What the autopilot sets it down at, for the sound of it. */
+const ARRIVAL = 60; // fpm
 
 /** Touchdown jolt, scaled by sink rate. Positional only — it never moves the aim. */
 const SHAKE_MAX = 0.09; // m
@@ -64,7 +51,8 @@ let shake = 0;
 /** Kept while the sim is held: snapping it to 1 would nudge the aircraft on every pause. */
 let alpha = 1;
 let shakeClock = 0;
-
+/** deg, before anybody leans in. */
+let fov = FOV_BASE;
 const CALLOUT_TEXT: Record<Callout, string> = {
   'five-hundred': 'FIVE HUNDRED',
   'one-hundred': 'ONE HUNDRED',
@@ -83,37 +71,74 @@ let saidShortFinal = false;
 let approachStarted = 0; // ms
 
 /** Hoisted: written from inside the frame loop, where a literal is an allocation. */
-const CHAPTER_OPEN = { phase: 'chapter', chapterRead: true } as const;
-const CHAPTER_UNREAD = { chapterRead: false } as const;
+const BY_HAND = { auto: false, hold: false } as const;
+const AUTO_ON = { auto: true, hold: false } as const;
+let was: Phase = 'boot';
+/** Sitting back to fly comes and goes with whoever is flying. */
+const GUIDE_K = 3; // 1/s
+
+/** The last few metres, done for somebody who is flying by hand and asked. */
+let helping = false;
+let wasByHand = false;
+/** Rings flown through since the last frame. */
+let passed = 0;
 
 /** Module scope, not per frame: a closure here would allocate 60 times a second. */
-const stepPhysics = (dt: number): void => {
+const stepByHand = (dt: number): void => {
+  const pad = PADS[useGame.getState().pad];
+  if (useGame.getState().phase === 'flying') helm(flight, pad, dt);
   stepFlight(flight, dt);
-  correct(flight, PAD, dt);
+  assist(flight, pad, dt);
   checkGround(flight);
   if (flight.justTouched) {
     flight.justTouched = false;
-    landing = grade(flight, PAD);
+    landing = grade(flight, PADS[Math.max(padUnder(flight.pos.x, flight.pos.z), 0)]);
   }
-  callout = checkCallout(flight) ?? callout;
+  callout = checkCallout(flight, pad) ?? callout;
+  if (throughGate(flight) >= 0) passed++;
 };
 
-const stepCruisePhysics = (dt: number): void => stepCruise(flight, dt);
+/** The last step of a flight can be the first of two in a frame. */
+let arrived = false;
+const stepAlong = (dt: number): void => {
+  if (route.to === null) return;
+  const there = stepRoute(flight, dt);
+  if (throughGate(flight) >= 0) passed++;
+  if (!there) return;
+  flight.justTouched = false;
+  arrived = true;
+};
 
-/** Runs once per approach, from START, a rewind, or the end of a cruise. */
-function beginApproach(): void {
-  resetCallouts(flight);
+/** Whenever somebody takes the controls, and at the start of a practice landing. */
+function beginApproach(pad: number): void {
+  resetCallouts(flight, PADS[pad]);
   landing = null;
   callout = null;
   saidShortFinal = false;
   approachStarted = performance.now();
 }
 
-/** An unwritten line stays off the air in production. See content/radio.ts. */
-function transmit(line: RadioLine): void {
-  if (line.text === 'PLACEHOLDER' && !import.meta.env.DEV) return;
-  playVoice(line.audio);
-  useGame.getState().say(line.text, 5000);
+function settle(pad: number): void {
+  if (flight.onGround && padUnder(flight.pos.x, flight.pos.z) === pad) return;
+  park(flight, PADS[pad]);
+  resetLoop();
+  clearCourse();
+}
+
+/**
+ * The way there, with a ring on it for each thing that is kept there and has not been shown
+ * yet. Worked out on setting off, on a change of mind, and when the autopilot is given an
+ * aircraft that somebody has flown somewhere else.
+ */
+function setOff(auto: boolean): void {
+  const game = useGame.getState();
+  const left = KEPT_AT[game.pad].length - game.caught;
+  if (flight.onGround) standBy(nearestPad(flight.pos.x, flight.pos.z), false);
+  else stand.pad = null;
+  planRoute(flight, PADS[game.pad], Math.max(left, 0), !auto);
+  game.setRings(game.caught + route.count);
+  liftOff(!auto && flight.onGround);
+  if (auto) engage();
 }
 
 /**
@@ -134,8 +159,6 @@ export function CameraRig({ children }: { children?: ReactNode }) {
     // the view disagree in a turn.
     camera.rotation.order = 'YXZ';
     if (rig.current) rig.current.rotation.order = 'YXZ';
-    // Closer in on rails: with nothing to do but look, the long run-in is dead time.
-    resetFlight(flight, RAILS ? REWIND_DISTANCE : START_DISTANCE);
     resetLoop();
   }, [camera]);
 
@@ -145,97 +168,119 @@ export function CameraRig({ children }: { children?: ReactNode }) {
     const phase = game.phase;
     const atControls = phase === 'flying' || phase === 'landed';
 
-    // Hands off in every phase nobody is flying in — otherwise a key held while
-    // reading a chapter lifts the aircraft off the pad from behind the page.
+    // Hands off in every phase nobody is flying in, or a key held while reading a page
+    // lifts the aircraft off the pad from behind it.
+    const cockpit = useCockpit.getState();
     if (!atControls || game.overhead) clearInput(flight);
-    else if (!RAILS) readInput(flight);
-    else if (flight.onGround) clearInput(flight);
-    else autopilot(flight, PAD);
+    else {
+      readInput(flight);
+      // Touching the controls takes them back, from the autopilot and from HOLD alike.
+      const touched = flight.inPitch !== 0 || flight.inRoll !== 0 || flight.inThrottle !== 0 || flight.inYaw !== 0;
+      if (touched) {
+        helping = false;
+        if (cockpit.auto || cockpit.hold) useCockpit.setState(BY_HAND);
+      }
+    }
+    const { auto } = useCockpit.getState();
+
+    // A page belongs to a place, and whoever closes it is standing there. The aircraft is put
+    // there as soon as the page is in front of it, or when it closes if that comes first.
+    if ((phase === 'page' && game.reading) || (was === 'page' && phase === 'landed')) settle(game.pad);
+    if (phase !== was) {
+      if (was === 'boot') transmit(RADIO[game.pad].briefing);
+      was = phase;
+    }
 
     // Presses are always consumed, so one made in the wrong phase is dropped
-    // rather than firing later. While a tween owns the camera nothing may change
-    // phase under it, except the key that closes the chapter it opened.
-    const busy = cameraOwnership.tweening || game.overhead;
-    if (consumePress('KeyR') && atControls && !busy) {
-      resetFlight(flight, REWIND_DISTANCE);
+    // rather than firing later.
+    const busy = (reading.p > 0 && phase !== 'page') || game.overhead;
+    if (consumePress('KeyR') && atControls && !busy && !RAILS) {
+      startApproach(flight, PADS[game.pad], APPROACH_DISTANCE);
       resetLoop();
-      beginApproach();
-      game.setGrade(null);
-      // The verdict banner else stays on screen through a rewound approach
-      // that hasn't landed yet — "GREASER." reading over an aircraft still
-      // 900m out and climbing.
-      game.setRadio(null);
-      useGame.setState(CHAPTER_UNREAD);
-      game.setPhase('flying');
+      clearCourse();
+      helping = wasByHand = false;
+      useCockpit.setState(BY_HAND);
+      game.depart(game.pad);
       return;
     }
 
     // One key, whatever the situation calls for.
-    const action = busy ? null : contextAction(flight, phase, game.chapterRead);
+    const action = busy ? null : contextAction(flight, phase, game.stopRead, !auto && !helping, game.onPad);
     game.setPrompt(action);
-
-    // The display is its own control: it opens the chapter however often it has been read,
-    // where SPACE has moved on to offering the departure.
-    if (consumePress('Display') && phase === 'landed' && !busy) {
-      stamp(game.pad);
-      useGame.setState(CHAPTER_OPEN);
-    } else if (consumePress('Space')) {
-      // Space closes the chapter too — the same key, still the only key.
-      if (phase === 'chapter') game.setPhase('landed');
-      else if (action === 'START') {
-        beginApproach();
-        transmit(RADIO[game.pad].cleared);
-        game.setPhase('flying');
-      } else if (action === 'OPEN CHAPTER') {
-        stamp(game.pad);
-        useGame.setState(CHAPTER_OPEN);
-      } else if (action === 'DEPART') game.setPhase('board');
+    if (consumePress('Space')) {
+      // It closes the page too: the same key, still the only key.
+      if (phase === 'page') game.close();
+      else if (action === 'READ' || action === 'OPEN NOW') game.open(sectionAt(game.pad).id);
+      else if (action === 'NEXT') flyTo(destination());
+      else if (action === 'AUTOPILOT') {
+        useCockpit.setState(AUTO_ON);
+        if (phase === 'landed') flyTo(game.pad);
+      } else if (action === 'LAND') {
+        planRoute(flight, PADS[game.pad], 0);
+        engage();
+        helping = true;
+      }
     }
 
-    // Everything on the ground or on the menu holds the aircraft still, and the
-    // approach starts when the player says so. The camera is still placed in the
-    // seat throughout: the briefing is read looking out of the window.
-    if (phase === 'cruise') {
-      const wasOut = !cruise.arrived;
-      alpha = advance(delta, stepCruisePhysics);
-      if (wasOut && cruise.arrived) {
-        game.arrive();
-        transmit(RADIO[game.nextPad].briefing);
-      }
-      if (cruiseDone()) {
-        beginApproach();
-        transmit(RADIO[game.nextPad].cleared);
-        game.setPhase('flying');
-      }
-    } else if (phase !== 'boot' && phase !== 'briefing' && !game.overhead) {
-      alpha = advance(delta, stepPhysics);
+    // Reading, the settings and the start screen all hold the aircraft where it is.
+    if (game.overhead || cockpit.hold || !atControls) {
+      // Held.
+    } else {
+      const flying = phase === 'flying';
+      if (flying && (route.course !== PADS[game.pad] || (auto && route.to === null))) setOff(auto);
+      const byHand = !auto && !helping;
+      if (byHand) route.to = null;
+      if (flying && byHand && !wasByHand) beginApproach(game.pad);
+      wasByHand = flying && byHand;
+      alpha = advance(delta, flying && !byHand ? stepAlong : stepByHand);
+    }
+    // The camera is held with everything else behind the settings.
+    const passing = game.overhead ? 0 : delta;
+    switches.guide.value = damp(switches.guide.value, phase === 'flying' && !auto ? 1 : 0, GUIDE_K, passing);
+
+    const rotorTarget = phase === 'boot' ? 0 : flight.onGround && phase !== 'flying' ? ROTOR_IDLE : 1;
+    flight.rotor = damp(flight.rotor, rotorTarget * switches.rotorSpeed.value, ROTOR_K, delta);
+
+    if (atControls && reading.p === 0) {
+      if (game.chosen === null) game.setView(direct(game.view, phase === 'flying', game.onPad, !auto, reducedMotion(), passing));
+      else if (phase === 'flying') game.setView(game.chosen);
+    }
+    const view = useGame.getState().view;
+    rest(view, phase === 'flying', passing);
+    lens.aspect = camera.aspect;
+    drag.gain = switches.lookSpeed.value;
+    stepLean(delta);
+    if (!VIEWS[view].orbit) stepSeatLook(delta, !RAILS);
+    const insists = placeCamera(rig.current, alpha, view, game.chosen === null, passing);
+
+    if (passed > 0) {
+      passed--;
+      playRing(game.caught);
+      game.catchRing();
     }
 
-    const rotorTarget = phase === 'boot' ? 0 : flight.onGround && phase !== 'cruise' ? ROTOR_IDLE : 1;
-    flight.rotor = damp(flight.rotor, rotorTarget, ROTOR_K, delta);
-
-    const view = VIEWS[game.view];
-    if (!view.orbit) stepSeatLook(delta, !RAILS);
-    applyTransforms(camera, rig.current, alpha, cameraOwnership.tweening, game.view);
-
-    if (landing) {
+    if (arrived) {
+      arrived = helping = false;
+      playTouchdown(ARRIVAL);
+      game.land(game.pad);
+      transmit(RADIO[game.pad].briefing);
+    } else if (landing) {
       if (import.meta.env.DEV) recordTouchdown();
       playTouchdown(landing.fpm);
-      shake = reducedMotion() ? 0 : clamp(landing.fpm / 700, 0.08, 1) * SHAKE_MAX;
-      game.setGrade(landing);
-      game.setRadio(landing.verdict);
-      game.setPhase('landed');
-      logLanding(game.pad, landing.score);
-      reportLanding(game.pad, landing, performance.now() - approachStarted);
+      shake = reducedMotion() ? 0 : clamp(landing.fpm / 700, 0.08, 1) * SHAKE_MAX * switches.shake.value;
+      const at = padUnder(flight.pos.x, flight.pos.z);
+      clearCourse();
+      game.land(at);
+      if (at >= 0) {
+        game.setGrade(landing);
+        game.setRadio(landing.verdict);
+        logLanding(at, landing.score);
+        reportLanding(at, landing, performance.now() - approachStarted);
+      }
       landing = null;
     } else if (phase === 'landed' && !flight.onGround) {
-      // Lifted off again under their own steam. That is a new approach, not a
-      // landing with the aircraft in the air.
-      beginApproach();
-      game.setGrade(null);
-      game.setRadio(null);
-      useGame.setState(CHAPTER_UNREAD);
-      game.setPhase('flying');
+      // Lifted off under their own steam, for the next place if they have been at one.
+      game.depart(game.onPad ? destination() : game.pad);
     }
 
     if (callout) {
@@ -243,96 +288,31 @@ export function CameraRig({ children }: { children?: ReactNode }) {
       game.say(CALLOUT_TEXT[callout], 1800);
       callout = null;
     }
-    if (phase === 'flying') {
-      if (!saidShortFinal && flight.distToPad < SHORT_FINAL) {
-        saidShortFinal = true;
-        transmit(RADIO[game.pad].shortFinal);
-      }
-      game.setLost(
-        !flight.onGround && (flight.distToPad < -LOST_BEYOND || Math.abs(flight.latError) > LOST_ASIDE),
-      );
-    } else game.setLost(false);
-
-    if (!cameraOwnership.tweening) {
-      if (shake > 0.0005) {
-        shake = damp(shake, 0, SHAKE_K, delta);
-        shakeClock += delta;
-        camera.position.y += Math.sin(shakeClock * SHAKE_RATE) * shake;
-      }
-      // Zero to MAX_SPEED, not MIN to MAX: a helicopter's floor is a hover, so
-      // the FOV now reads all the way down to standing still. That is where
-      // most of the sense of speed comes from on a pad approach — the frame
-      // narrowing as you decelerate into the hover.
-      const ratio = clamp(flight.speed / TUNING.MAX_SPEED, 0, 1);
-      const base = camera.aspect < 1 ? FOV_PORTRAIT : FOV_BASE;
-      camera.fov = damp(camera.fov, base + ratio * FOV_GAIN, FOV_K, delta);
-      camera.updateProjectionMatrix();
+    if (phase === 'flying' && !saidShortFinal && !auto && flight.distToPad < SHORT_FINAL) {
+      saidShortFinal = true;
+      transmit(RADIO[game.pad].shortFinal);
     }
+
+    // Zero to MAX_SPEED, not MIN to MAX: a helicopter's floor is a hover, so
+    // the FOV now reads all the way down to standing still. That is where
+    // most of the sense of speed comes from on a pad approach: the frame
+    // narrowing as you decelerate into the hover.
+    const ratio = clamp(flight.speed / TUNING.MAX_SPEED, 0, 1);
+    const base = (camera.aspect < 1 ? FOV_PORTRAIT : FOV_BASE) + switches.fieldOfView.value;
+    fov = damp(fov, base + ratio * FOV_GAIN, FOV_K, delta);
+    lens.fov = insists || (fov * Math.PI) / 180;
+    seat.fov = (Math.atan(Math.tan(lens.fov / 2) * look.zoom) * 360) / Math.PI;
+    if (shake > 0.0005) {
+      shake = damp(shake, 0, SHAKE_K, delta);
+      shakeClock += delta;
+      seat.position.y += Math.sin(shakeClock * SHAKE_RATE) * shake;
+    }
+    camera.position.copy(seat.position);
+    camera.quaternion.copy(seat.quaternion);
+    camera.fov = seat.fov;
+    blendToPage(camera);
+    camera.updateProjectionMatrix();
   });
 
   return <group ref={rig}>{children}</group>;
-}
-
-/**
- * Writes the interpolated aircraft state into the scene graph, and places the
- * camera for whichever view the player has chosen.
- *
- * The rig always carries the airframe's true attitude, so the aircraft is bolted
- * to the flight model no matter where the camera is standing. Only the camera
- * reads the view table.
- *
- * During the chapter the camera belongs to the GSAP tween in ChapterCamera, so
- * only the rig is updated — two owners writing one transform is how a camera
- * ends up fighting itself.
- */
-function applyTransforms(
-  camera: PerspectiveCamera,
-  rig: Group | null,
-  alpha: number,
-  chapterOwnsCamera: boolean,
-  viewId: ViewId,
-): void {
-  // Render between the last two physics steps. Without this, 60Hz physics on a
-  // 144Hz display beats visibly.
-  const x = lerp(flight.prevPos.x, flight.pos.x, alpha);
-  const y = lerp(flight.prevPos.y, flight.pos.y, alpha);
-  const z = lerp(flight.prevPos.z, flight.pos.z, alpha);
-  const pitch = lerp(flight.prevPitch, flight.pitch, alpha);
-  const roll = lerp(flight.prevRoll, flight.roll, alpha);
-  const heading = lerp(flight.prevHeading, flight.heading, alpha);
-
-  // heading + PI: the aircraft flies toward +Z and everything with a forward
-  // axis looks down its own -Z, so it has to be turned around.
-  if (rig) {
-    rig.position.set(x, y + EYE_HEIGHT, z);
-    rig.rotation.set(pitch, heading + Math.PI, -roll);
-  }
-
-  if (chapterOwnsCamera) return;
-
-  const view = VIEWS[viewId];
-
-  // Aim first: an orbiting view places itself relative to where it is looking,
-  // so the rotation has to be settled before the position is worked out.
-  camera.rotation.set(
-    pitch - view.pitch + look.pitch,
-    heading + Math.PI + look.yaw,
-    -roll * view.rollGain,
-  );
-
-  // The rig's origin is the seat, which is what the table's offsets are from.
-  _offset.set(view.dx, view.dy, view.dz);
-
-  if (view.orbit) {
-    // Fixed in the camera's own frame: dragging to look swings the camera
-    // around the aircraft and the aircraft stays centred.
-    _offset.applyEuler(camera.rotation);
-  } else {
-    // Fixed to the airframe: dragging to look turns the camera in place, the
-    // way a head in a seat or a camera bolted to a nose does.
-    _rigEuler.set(pitch, heading + Math.PI, -roll);
-    _offset.applyEuler(_rigEuler);
-  }
-
-  camera.position.set(x + _offset.x, y + EYE_HEIGHT + _offset.y, z + _offset.z);
 }

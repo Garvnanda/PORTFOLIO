@@ -14,10 +14,10 @@ and the site must remain fully functional when it is unreachable.
 │   │  React (UI)   │        │  Simulation (no React)   │   │
 │   │  ───────────  │        │  ──────────────────────  │   │
 │   │  Boot         │◄─────► │  flightModel.ts          │   │
-│   │  HUD          │ zustand│  approach.ts             │   │
+│   │  HUD          │ zustand│  route.ts, assist.ts     │   │
 │   │  RadioCall    │ (rare) │  grading.ts              │   │
-│   │  Chapter (FMS)│        │  input.ts                │   │
-│   │  Skip page    │        │  loop.ts (fixed 60Hz)    │   │
+│   │  Bar, Page    │        │  input.ts                │   │
+│   │  Plain page   │        │  loop.ts (fixed 60Hz)    │   │
 │   └───────────────┘        └────────────┬─────────────┘   │
 │                                         │ mutates          │
 │                            ┌────────────▼─────────────┐   │
@@ -28,15 +28,15 @@ and the site must remain fully functional when it is unreachable.
 │                                         │ read via refs    │
 │   ┌─────────────────────────────────────▼───────────────┐ │
 │   │           R3F Scene (@react-three/fiber)            │ │
-│   │  CameraRig · Helicopter · Helipad · Terrain · Sky · │ │
-│   │  Chevrons (instanced) · Effects (post stack)        │ │
+│   │  CameraRig · Helicopter · Helipad · City · Sky ·    │ │
+│   │  Terminals · PlaceNames · Rain · Effects (post)      │ │
 │   └─────────────────────────────────────────────────────┘ │
 │                            │ WebGL                         │
 └────────────────────────────┼──────────────────────────────┘
                              │
               ┌──────────────▼───────────────┐
               │  Static CDN (Vercel/Netlify) │
-              │  code · audio                 │
+              │  code · aircraft · audio      │
               └──────────────────────────────┘
 
               ┌──────────────────────────────┐
@@ -60,7 +60,7 @@ This is the single most important architectural rule in the project.
 - Never calls `setState`.
 
 **UI layer** (`src/ui/`)
-- Subscribes to zustand for *discrete* state only: phase, current pad, prompt
+- Subscribes to zustand for *discrete* state only: phase, current place, prompt
   text, radio line, last score, quality tier.
 - Re-renders roughly 20 times per session, not 60 times per second.
 
@@ -79,89 +79,128 @@ useFrame(delta)
       │
       ├─ advance(delta, stepFlight)       → fixed 60Hz accumulator
       │     └─ per step:
-      │          stepFlight(flight, dt)   → attitude, heading, speed, integrate
-      │          correct(flight, pad, dt) → invisible approach-funnel nudge
+      │          by hand:   helm(flight, pad, dt)   → the controls nobody is touching
+      │                     stepFlight(flight, dt)  → attitude, heading, speed, integrate
+      │                     assist(flight, pad, dt) → walls, roofs, the last metres
+      │          autopilot: stepRoute(flight, dt)   → the next point of one planned curve
       │          checkGround(flight)      → touchdown detection
+      │          throughGate(flight)      → a ring flown through
       │
       ├─ returns alpha                    → interpolate render position
       │
-      ├─ CameraRig                        → damp seat pos, roll lean, FOV, shake
-      ├─ Chevrons                         → material colour only (positions static)
+      ├─ cameras.ts                       → which camera shows this best, and where it is
+      ├─ PlaceNames                       → moves four DOM labels by transform
       └─ Instruments                      → throttled to 10Hz, not every frame
       │
       ▼
-  discrete events only (touchdown, gear, phase change)
+  discrete events only (touchdown, phase change)
       │
       ▼
-  zustand → React re-render → HUD / RadioCall / Chapter
+  zustand → React re-render → HUD / RadioCall / Page
 ```
 
 ## Phase state machine
 
 ```
-        ┌──────┐  battery switch   ┌──────────┐  START (space)
-        │ boot │──────────────────►│ briefing │────────────────┐
-        └──────┘                   └──────────┘                │
-             ▲                                                 ▼
-             │                                            ┌─────────┐
-             │                              R (rewind) ◄──│ flying  │
-             │                                            └────┬────┘
-             │                                       touchdown │
-             │                                                 ▼
-        ┌────┴────┐   depart (next pad)                 ┌──────────┐
-        │ chapter │◄─────────────────────────────────────│  landed  │
-        └─────────┘        SPACE — OPEN CHAPTER          └──────────┘
-
-   SKIP is reachable from any phase → static portfolio route
+ boot ──ENTER──► landed ──FLY TO──► flying ──touchdown──► landed
+                   │                   │
+                   └────────┬──────────┘
+                            ▼
+                          page ──close──► landed, at the place where that page is kept
 ```
+
+`landed` has a flag, `onPad`: down anywhere else, the only offer is to be flown to a pad. Who does the
+`flying` is chosen on the start screen and is `auto` in `store/useCockpit.ts`: it stays as it is from one
+flight to the next, AUTO DRIVE and MANUAL at the bottom right change it, and touching the controls takes
+them. Either way the phases, the prompt and the places are the same. The
+simulation holds still in `page`, and once the camera has stopped nothing is drawn behind it
+(`scene/Effects.tsx`). The plain page is a route of its own, reachable from every phase.
 
 ## Module boundaries
 
 | Module | Owns | Must not |
 |---|---|---|
-| `sim/` | Flight maths, approach funnel, grading, input, loop | Import React or Three |
+| `sim/` | Flight maths, the route and its rings, help by hand, the instructor, grading, input, loop, where everything stands | Import React or Three |
 | `scene/` | All 3D objects, camera, post-processing | Call `setState`, allocate in loop |
 | `ui/` | DOM overlays, FMS content, skip page | Read `flight` on a per-frame basis |
 | `content/` | Typed placeholder data | Contain any logic |
 | `store/` | Discrete game state | Hold per-frame values |
 
+## Where the content comes from
+
+`content/portfolio.ts` is the only file with facts about the owner. `store/library.ts` flattens it
+into numbered entries, which is what a key, a knob, a screen, the computer's search and a page all
+point at. What is still `PLACEHOLDER` gets a stand-in there ("PROJECT 2"), so nothing downstream
+has to know. `ui/parts.tsx` lays a section out once, for the page in the cockpit and the plain page.
+
 ## Where the 3D comes from
 
-Every model is generated from code at start-up. There is no model file, decoder, or asset
-pipeline, and nothing to credit (owner's call, 2026-12-25; see `PROGRESS.md`).
+The aircraft is a real model; the world it flies over is generated from code at start-up
+(owner's call, 2026-12-25; see `PROGRESS.md`).
 
 | File | Makes |
 |---|---|
-| `scene/meshKit.ts` | `MeshBuilder`: coloured primitives and faces collected into one geometry |
-| `scene/airframe.ts` | Hull, glass, tail, skids, rotor |
-| `scene/cabin.ts` | Panel, pedestal, seats, controls, and where the screens sit |
-| `scene/Helipad.tsx` | Deck, its markings, and the compound |
-| `scene/Terrain.tsx` | Houses, barns and trees, placed by `terrainParts.ts` |
+| `public/models/` | The EC135, made from the CC BY source by `scripts/build-aircraft.mjs` and `build-livery.py`. Credited on the page (`content/credits.ts`) |
+| `scene/aircraft.ts`, `aircraft.json` | Its materials, and the numbered list of its controls and screens |
+| `scene/Cockpit.tsx` | Finding, working and moving the controls; their lettering |
+| `scene/Levers.tsx` | The stick, collective and pedals: they follow the flight, and can be dragged |
+| `scene/PageCamera.tsx` | The move to the main display and back |
+| `scene/Displays.tsx`, `instruments.ts` | What the screens and round gauges show |
+| `sim/site.ts` | The shape of the town: banks, islands, ground height, and how high the roofs are |
+| `scene/city.ts` | Where every building, street, tree, lamp and car goes. Plain numbers, tested |
+| `scene/Buildings.tsx`, `Streets.tsx`, `CityLights.tsx`, `Ground.tsx` | Draw it |
+| `scene/Helipad.tsx` | The four decks, their markings, and the compound of whichever is nearest |
+| `scene/terminalPlan.ts` | The terminal: what its board says, and what the building is made of. Tested |
+| `scene/Terminal.tsx` | Its flaps, its glass and its stone, and clicking a row |
+| `scene/PlaceNames.tsx`, `ui/Places.tsx` | The four names over the roofs |
+| `scene/themes.ts`, `atmosphere.ts`, `Rain.tsx` | The sky: three times of day by three kinds of weather |
 
-One builder is one draw call, however many parts go into it.
+One mesh is one draw call, however many parts go into it. The cockpit's 196 controls are part
+of one mesh: each vertex carries its control's number, and the vertex shader turns or presses
+it in its socket from a small texture of poses.
 
-## Four helipads from one kit
+A click goes from the pointer to a box (`Cockpit.tsx`), to that number's entry in
+`content/cockpit.ts`, to `store/useCockpit.ts`, which does it: opens or shows an entry of the
+library, or sets a plain number in `scene/switches.ts` that shaders and sounds read. Adding a
+control is one line of data.
 
-Each pad is a **re-dressing**, not a new asset set. One pad, one aircraft, four lighting treatments:
+## One city, four places
 
-| Pad | Time of day | Weather | Palette | Difficulty |
-|---|---|---|---|---|
-| 1 | Morning, clear | Calm | Warm neutral | Easiest |
-| 2 | Golden hour | Light haze | Amber | Easy |
-| 3 | Dusk | Fog / low vis | Cool blue | Moderate |
-| 4 | Night | Crosswind | Deep blue + pad lights | Hardest |
+`PADS` in `sim/pad.ts` says where the four decks are, how high, and which way to face when standing on
+them. Each stands on a different piece of the same city, which is what tells them apart:
 
-Same geometry kit, different lighting, palette, fog density, and wind constant.
-This is the largest scope saving in the project and it makes the world feel *more*
-coherent, not less.
+| Pad | Stands on | Holds |
+|---|---|---|
+| 1 | The first island, with a footbridge | ABOUT, SKILLS |
+| 2 | A roof, 34 m up | PROJECTS |
+| 3 | The second island, 576 m up the river | EXPERIENCE, EDUCATION |
+| 4 | The park on the west bank | CONTACT |
+
+`SECTIONS` in `content/portfolio.ts` says which section is at which pad. Everything else follows from
+those two lists: the terminals, their boards, the labels, the map, the computer, the order of the tour.
+
+**The terminals** are one building, four times, 34 m in front of whoever stands on the pad; `HALL` in
+`city.ts` is its outline, which the roofs, the trees and the shading read. The board is one rectangle:
+a texel of a small texture says which sign each flap shows, and the shader draws the plastic, the hinge
+and the falling leaf, from nothing but the time since it began to turn. The hall behind the glass is
+not built either: each pixel follows its own line of sight to a ceiling, a floor or a wall. A board has
+six rows of twenty-six; what does not fit is counted on the last row and is on the page.
+
+**The autopilot** (`sim/route.ts`) does not fly the flight model. It works out one smooth curve when it
+sets off, over the highest roof on the way, and the attitude and the levers are worked back from it.
+The twelve flights between them take 18 to 23 seconds. Whoever flies by hand has the same curve, as rings
+to fly through and a beam of light standing on the pad: `TECHNICAL.md`, "Getting there".
+
+**The sky** is two separate choices. `THEMES` holds light and colour for DAY, DUSK and NIGHT; `AIR` holds
+what CLEAR, HAZE and RAIN do to them. Uniforms ease from one to the next, so nothing is compiled or
+rebuilt. Daylight comes from one fixed sun whose shadows are painted once at start-up. `store/sky.ts`
+is LIVE: rough position, one request to Open-Meteo (free, no key, nothing about the visitor but a
+position rounded to 0.1°), and the clock alone if either is refused.
 
 ## Loading strategy
 
-Pads 2–4 are not loaded separately: they are the same kit, re-dressed by `scene/themes.ts`
-and `layoutFor(pad)`. The swap happens inside cloud during the cruise (`sim/cruise.ts`).
-
-Boot loads: the aircraft, pad 1, sky, all audio, all shaders. The aircraft is one
-model serving every view, so switching camera never loads anything.
+Boot loads everything: the aircraft, the city, all audio, all shaders. There is no second load. The
+aircraft is one model serving every view, so switching camera never loads anything.
 
 ## Optional backend (Phase 7 only)
 

@@ -13,28 +13,22 @@
       html { background: #0a0d10; }
       .skip-link {
         position: fixed;
-        top: 14px;
-        right: 18px;
-        z-index: 10;
-        padding: 9px 12px;
-        background: rgb(6 10 13 / 55%);
+        bottom: 18px;
+        left: 18px;
         color: #dfe9ec;
-        font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-        letter-spacing: 0.1em;
-        text-decoration: none;
+        font: 500 13px/1 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
       }
-      .skip-link:hover { color: #fff; text-decoration: underline; }
-      .skip-link:focus-visible { outline: 2px solid #7fd0ff; outline-offset: 2px; }
-      html[data-route='page'] .skip-link { display: none; }
+      /* The start screen brings its own, and so does the bar after it. */
+      #root:not(:empty) ~ .skip-link, html[data-route='page'] .skip-link { display: none; }
     </style>
     <script>
       document.documentElement.dataset.route = /^\/portfolio\/*$/.test(location.pathname) ? 'page' : 'sim';
     </script>
   </head>
   <body>
-    <!-- A plain link: a full navigation is what hands the GPU back. -->
-    <a class="skip-link" href="/portfolio">SKIP TO PORTFOLIO</a>
     <div id="root"></div>
+    <!-- A plain link: a full navigation is what hands the GPU back. -->
+    <a class="skip-link" href="/portfolio">READ IT AS A PLAIN PAGE</a>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

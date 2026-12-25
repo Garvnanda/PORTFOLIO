@@ -1,29 +1,30 @@
-import { lazy, Suspense, useEffect, useRef, useSyncExternalStore } from 'react';
-import { Canvas } from '@react-three/fiber';
-import type { Mesh } from 'three';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Canvas, type GLProps } from '@react-three/fiber';
+import { WebGLRenderer, type Mesh } from 'three';
 import { RAILS } from './device';
 import { CabinEnvironment } from './scene/CabinEnvironment';
 import { CameraRig } from './scene/CameraRig';
-import { ChapterCamera } from './scene/ChapterCamera';
-import { Chevrons } from './scene/Chevrons';
 import { Effects } from './scene/Effects';
 import { Helicopter } from './scene/Helicopter';
+import { PageCamera } from './scene/PageCamera';
 import { QualityProbe, dprFor } from './scene/QualityProbe';
-import { Screens } from './scene/Screens';
+import { Displays } from './scene/Displays';
+import { PlaceNames } from './scene/PlaceNames';
 import { SEAT } from './scene/views';
-import { TargetMarker } from './scene/TargetMarker';
 import { WarmUp } from './scene/WarmUp';
-import { WindowImage } from './scene/WindowImage';
 import { World } from './scene/World';
 import { applySensitivity, applySpeed } from './sim/presets';
+import { goLive } from './store/useCockpit';
 import { useGame } from './store/useGame';
 import { useSettings } from './store/useSettings';
-import { Board } from './ui/Board';
+import { Bar } from './ui/Bar';
 import { Boot } from './ui/Boot';
-import { Chapter } from './ui/Chapter';
+import { ControlTip } from './ui/ControlTip';
+import { Credits } from './ui/Credits';
 import { HoverAid } from './ui/HoverAid';
 import { Hud } from './ui/Hud';
-import { Overhead } from './ui/Overhead';
+import { Page } from './ui/Page';
+import { Places } from './ui/Places';
 import { Sound } from './ui/Sound';
 import { ViewSwitcher } from './ui/ViewSwitcher';
 
@@ -50,16 +51,30 @@ const HAS_WEBGL = document.createElement('canvas').getContext('webgl2') !== null
 
 export default function App() {
   if (!HAS_WEBGL) throw new Error('WebGL 2 is not available'); // Caught by SimBoundary.
+  const [refused, setRefused] = useState<unknown>(null);
+  if (refused) throw refused; // Also caught by SimBoundary.
+  // The browser can say yes above and no here, if its graphics process has just restarted.
+  // Thrown inside the canvas the error goes nowhere, so it is carried out to where it counts.
+  const renderer = useCallback<Extract<GLProps, (...args: never[]) => unknown>>((defaults) => {
+    try {
+      return new WebGLRenderer({ ...defaults, ...GL });
+    } catch (error) {
+      setRefused(error);
+      throw error;
+    }
+  }, []);
   const quality = useSettings((s) => s.quality);
   const autoTier = useGame((s) => s.autoTier);
   const sensitivity = useSettings((s) => s.sensitivity);
   const speed = useSettings((s) => s.speed);
-  // The chapter tween needs the panel's world pose, so the ref crosses out of
+  // The reading camera needs the panel's world pose, so the ref crosses out of
   // the rig here rather than the tween hunting for it in the scene graph.
   const display = useRef<Mesh>(null);
 
   useEffect(() => applySensitivity(sensitivity), [sensitivity]);
   useEffect(() => applySpeed(speed), [speed]);
+  // Somebody who left it on LIVE finds the sky as it is now, not as it was.
+  useEffect(() => void (useSettings.getState().live && goLive(true)), []);
 
   // Phones start at the middle tier: they are fill-rate bound and their screens
   // are dense enough that nobody can tell.
@@ -76,11 +91,10 @@ export default function App() {
         flat
         // The post stack ends in a full-screen quad, so the canvas's own MSAA and
         // depth buffer would be tens of megabytes that nothing ever draws into.
-        gl={GL}
+        gl={renderer}
         // Clicking away from the display puts the visitor back in the seat.
         onPointerMissed={() => {
-          const game = useGame.getState();
-          if (game.phase === 'chapter') game.setPhase('landed');
+          useGame.getState().close();
         }}
       >
         {DevTools && (
@@ -90,29 +104,31 @@ export default function App() {
         )}
         <CabinEnvironment />
         <World />
-        <Chevrons />
-        <TargetMarker />
         <CameraRig>
           {/* Drawn about its own centre; this puts the pilot's eye on the rig's origin. */}
           <group position={[-SEAT.x, -SEAT.y, -SEAT.z]}>
-            <Helicopter />
-            <Screens display={display} />
+            <Suspense fallback={null}>
+              <Helicopter />
+            </Suspense>
+            <Displays main={display} />
           </group>
-          <WindowImage />
         </CameraRig>
-        <ChapterCamera panel={display} />
+        <PageCamera panel={display} />
+        <PlaceNames />
         <WarmUp />
         <QualityProbe />
         <Effects />
       </Canvas>
       <Sound />
       <Boot />
+      <Places />
       <Hud />
-      <Chapter />
+      <ControlTip />
+      <Credits />
+      <Page />
       <HoverAid />
       <ViewSwitcher />
-      <Board />
-      <Overhead />
+      <Bar />
     </>
   );
 }

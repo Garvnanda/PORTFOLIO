@@ -23,10 +23,9 @@ npm i -D @types/three r3f-perf vite-plugin-glsl
 | `vite` | Fast HMR, good tree-shaking, first-class glTF/asset handling |
 | `three` | The renderer. Pin the version — R3F is version-sensitive. |
 | `@react-three/fiber` | React renderer for Three. Keeps scene graph declarative. |
-| `@react-three/drei` | `useTexture`, for a chapter's window image |
 | `@react-three/postprocessing` | Bloom / LUT / vignette / noise, all half-res capable |
 | `zustand` | Discrete state outside React's render cycle. No context re-render storms. |
-| `gsap` | Camera timelines for touchdown → chapter transitions |
+| `gsap` | Camera timelines for the move to the main display and back |
 | `howler` | Audio with explicit decode control and `rate()` for engine pitch |
 | `r3f-perf` | Live draw calls / triangles / GPU memory. Keep visible all through dev. |
 
@@ -98,20 +97,25 @@ do not change — only what they mean.
 | Key | Fixed-wing meaning | Rotary meaning |
 |---|---|---|
 | W / S | Pitch | Cyclic fore/aft — nose down accelerates, nose up decelerates |
-| A / D | Roll | Cyclic lateral — bank, which turns *or* slides |
+| A / D | Roll | Turn: a bank at speed, the pedals in a hover |
 | E / Q (or Shift / Ctrl) | Throttle | Collective — climb and descend |
 
 ```ts
 export const TUNING = {
   CYCLIC_RATE:    1.1,   // rad/s at full input — attitude response
   BANK_RATE:      1.6,   // rad/s
-  TURN_GAIN:      0.9,   // rad/s of heading per rad of bank, once moving
-  MAX_SPEED:      55,    // m/s — full nose-down settles here (107kt)
-  DRAG_K:         0.45,  // 1/s — how quickly speed follows the cyclic
-  COLLECTIVE_K:   5,     // m/s of vertical speed at full collective
-  COLLECTIVE_LAG: 2.0,   // 1/s — rotor inertia, the beat before it climbs
+  TURN_GAIN:      1.35,  // rad/s of heading per rad of bank, once moving
+  MAX_SPEED:      40,    // m/s — full nose-down settles here (78kt)
+  DRAG_K:         0.7,   // 1/s — how quickly speed follows the cyclic
+  COLLECTIVE_K:   8,     // m/s of vertical speed at full collective
+  COLLECTIVE_LAG: 3.0,   // 1/s — rotor inertia, the beat before it climbs
 };
 ```
+
+Retuned on 2026-12-25, when the owner asked for better control by hand. It turns in 65 m at full speed
+rather than 135, climbs in half the time, and stops twice as fast with S held as with it let go. What the
+cyclic asks for is limited as an acceleration (`PUSH`, `COAST`, `FLARE`), or all of the push comes in the
+first half second. Near the ground a cushion limits the sink rate, so Q can be held all the way down.
 
 Four differences that matter, all of them consequences of the aircraft:
 
@@ -123,10 +127,10 @@ Four differences that matter, all of them consequences of the aircraft:
    This is the single biggest change in feel: on the old model the only way to
    arrest a descent was to raise the nose, which also killed the speed holding
    the aircraft up.
-3. **Bank does two different things.** Above `TURN_SPEED` it turns the aircraft;
-   in the hover it slides it sideways, and the two blend. Banking on the spot
-   and spinning like a top is the most obviously wrong thing a helicopter model
-   can do, and lining up on a pad is done by sliding.
+3. **A and D always turn it.** Above `TURN_SPEED` with a bank, in the hover nearly
+   flat, with the pedals, and the two blend. Until 2026-12-25 they slid it sideways in
+   the hover, as the real thing does: one key doing two things, and nobody could tell why.
+   Lining up on a pad, which is what the slide was for, is `assist.ts` pulling to the middle.
 4. **No stall, no gear.** The aircraft has skids, so `GEAR UP` / `GEAR DOWN` are
    gone from the context system and nothing has taken the slot.
 
@@ -179,43 +183,36 @@ Physics runs at exactly 60Hz regardless of display refresh. A 144Hz monitor and 
 
 ---
 
-## The approach funnel
+## Getting there
 
-`sim/approach.ts`, which replaced `sim/corridor.ts` with the rewrite. Same idea,
-different shape:
+**By autopilot** (`sim/route.ts`): not a controller chasing a target, which overshoots and takes as long
+as it takes, but one Bezier curve planned at the start and finished in a known number of seconds. It leaves
+the way it is pointing and arrives along the heading of the pad, so that on the last stretch the pad is
+ahead with the board behind it. Speed is a ramp up, a cruise and a ramp down; height is flown through in
+the head first and raised, or the descent put off, until it clears every roof by 13 m. Attitude, instruments
+and levers are worked back from the curve, banking in the turns. A unit test flies all twelve pairs of pads
+and checks the distance to every roof, the jolts, and that it comes in forwards.
 
-- The approach runs down a **6° path to a hover point 30m above the pad**, not a
-  3° glideslope to a 3km runway. Steeper because a helicopter can fly it, and
-  because a shallow approach puts the pad under the nose where it cannot be
-  seen. The last 30m are flown vertically, on the collective alone.
-- Lateral slack narrows onto the **pad centre**: 200m at 1.6km out, 8m at the
-  pad. A far tighter target than a 45m-wide strip — but the aircraft can stop
-  and correct, which a fixed-wing cannot.
-- **The vertical correction moves the collective, not the pitch.** On the rotary
-  model pitch is speed; nudging it to fix an altitude error would quietly shove
-  the aircraft along the approach instead of down it. This is the one place the
-  old corridor's logic was actively wrong rather than just mis-shaped.
-- **The lateral correction steers when moving and slides when not**, mirroring
-  what bank does in the flight model. Yawing a stationary helicopter toward the
-  pad achieves nothing except a bad heading score at touchdown.
-- The rule that matters carries over unchanged: **inside the funnel the
-  correction is exactly zero**, so the player never feels it. It only bites when
-  they are about to lose the pad.
+**The rings** (`route.gates`, drawn by `scene/Gates.tsx`) stand along the same curve, whoever is flying:
+one for each thing that is kept at the place it leads to, five at most. The autopilot goes through the
+middle of every one; by hand they climb no faster than somebody can who is going forward as well, and
+anywhere within 17 m counts. Flying through one sounds the next note up and puts a line on the board at
+the top right, which opens that page.
 
-Slack *below* the path stays asymmetric, for the same reason it was on the
-runway: symmetric slack is wider than the path's own height for most of the
-approach, so "too low" becomes unreachable and the aircraft is free to descend
-into the ground short of the pad. A unit test covers the case.
+**By hand** (`sim/assist.ts`) there is help before the flight model and after it. `helm`, before, works the
+controls that nobody is touching: it lifts off for whoever pressed Space, holds the line and the height
+to the next ring, and over the deck turns to face the board. `assist`, after, looks three seconds ahead,
+climbs if a roof is in the way, brakes if climbing will not be enough, slows down for the pad, pushes back
+at the edge of town, and pulls to the middle of a deck. Neither does anything against a key that is held.
 
-### Distances
+**The instructor** (`sim/coach.ts`) names the one key to press now, and the overlay lights that key up.
+`flying.test.ts` has a beginner who does nothing but hold the key that is named, a third of a second late,
+between all twelve pairs of pads: they must be down on the right pad, facing its board, within 40 seconds.
+A second one who also never lets go of W found the way this used to go wrong: a turn at full speed beside
+the pad is a circle round it that never ends, so near a pad, turning slows it down.
 
-`START_DISTANCE` is 1400m and `REWIND_DISTANCE` 900m, **not the 2km
-`IMPLEMENTATION.md` asks for**. That figure was set for an airliner holding
-55-90 m/s, where 2km is about half a minute. This helicopter cruises at 40 and
-can stop dead, so the same 2km is nearer fifty seconds of re-flying — and with
-no fail state anywhere, `R` gets pressed a lot. What the doc is protecting is
-that a retry costs seconds rather than a commute; these numbers protect it
-better than its own do.
+`R` puts the aircraft in clear air in front of the place it is going to, for a landing by hand. It is
+close on purpose: with no fail state anywhere, a retry should cost seconds.
 
 ---
 
@@ -239,27 +236,28 @@ The five keys survive the pivot unchanged; only their meaning moves, and
 `sim/input.ts` needs no edit at all — `inPitch`, `inRoll` and `inThrottle` are
 read as cyclic and collective instead.
 
-**Context action** — one key that is always correct. Two labels now, not four:
-the gear prompts described a control the aircraft does not have.
-
-```ts
-export function contextAction(f: Flight, phase: Phase) {
-  if (phase === 'briefing')  return 'START';
-  if (phase === 'chapter')   return null;
-  if (f.onGround)            return drift(f) < 2 ? 'OPEN CHAPTER' : null;
-  return null;
-}
-```
-
-Nothing has earned the freed slot, so it stays empty. Two labels is not a poorer
-context system than four — it is one with nothing in it that lies. The HUD shows
-`SPACE — OPEN CHAPTER` only when the action exists.
+**Context action**: one key that is always correct. `sim/context.ts` decides, in this order: read
+what is kept here, go to the next place once it is read, open it from the air while being flown there,
+be set down once over the pad, hand the controls back to the autopilot. The
+prompt is shown only when there is one. Keys, the levers in the cockpit and the autopilot all write
+the same four inputs, so the flight model cannot tell them apart.
 
 **No chorded key combos.** Undiscoverable, awkward, and blocked by keyboard ghosting.
 
 ---
 
 ## Camera
+
+`scene/cameras.ts` places it and `scene/CameraRig.tsx` runs the frame. Whoever picks a view keeps it.
+BEST VIEW, which is how everybody starts, changes by itself (`direct`): by hand it is behind the
+aircraft, coming round after it in a turn, climbing and tilting down as the pad comes near so that the H
+is in the picture the whole way. On autopilot it is cut like a film: the take-off from a stand beside the
+pad, from outside, from the seat, and the landing from beside the pad it is landing on. After a landing it
+goes back to the seat, in front of the board. With reduced motion there are no cuts.
+
+From the seat a pad on the approach is hidden by the panel, whatever is done to the pad: the hood is three
+degrees below the horizon. So on the last 150 m the pilot sits up 30 cm to see over it, to within about
+40 m, and from there `ui/HoverAid.tsx` shows the pad from above.
 
 ```ts
 // scene/CameraRig.tsx — all scratch objects hoisted outside
@@ -314,13 +312,13 @@ write in Phase 8 and the score carries it until then.
 | 450–700 | `HARD LANDING. INSPECTION REQUIRED.` |
 | > 700 | `THAT WAS A CONTROLLED CRASH.` |
 
-There is no fail state. `R` rewinds to 2km out at any time.
+There is no fail state. `R` starts a new landing at any time.
 
 ---
 
-## Chapter rendering (FMS)
+## Pages on the main display
 
-The display is a face in the instrument panel, textured from a canvas (`scene/Screens.tsx`),
+The display is a face in the instrument panel, textured from a canvas (`scene/Displays.tsx`),
 so it moves with the aircraft on the same frame and sits behind a real bezel.
 
 The page itself is DOM: selectable, accessible, crisp. It is mounted only once the camera has
@@ -330,8 +328,15 @@ camera uses, so it covers the screen exactly.
 Do not go back to drei's `<Html transform>`. The browser composites it separately from the
 canvas, so it trails the aircraft by a frame and ignores depth.
 
+**Nothing is drawn behind an open page.** The aircraft waits, so the last frame is still right, and
+the browser keeps showing it. Scrolling text went from 38 fps to 144 on the owner's laptop.
+
 **Throttle instrument texture updates to 10Hz, not 60Hz.** Nobody notices; you get
 frames back.
+
+**Draw the screens in ordinary memory** (`willReadFrequently: true`). Left to the graphics chip,
+each upload made it wait for itself: 20ms, thirty times a second. The slowest twentieth of frames
+went from 41ms to 20ms by that one flag.
 
 ---
 
@@ -341,9 +346,9 @@ The most important 20 seconds in the project. Shader compilation happens on **fi
 render**, not on load — which is why sites stutter 4 seconds in. Kill it here.
 
 ```ts
-// 1. aircraft first — it is the only thing on screen at boot (generated, no download)
-// 2. parallel download: pad, terrain, audio
-// 3. battery switch → user gesture unlocks audio
+// 1. aircraft first — it is the only thing on screen at boot
+// 2. generate the pad and the city; download audio
+// 3. ENTER THE COCKPIT → user gesture unlocks audio
 // 4. precompile EVERY shader
 await renderer.compileAsync(scene, camera);
 
@@ -355,7 +360,7 @@ renderer.setSize(size.x, size.y);
 
 // 5. warm pools — instantiate every particle, instanced mesh, pooled object
 // 6. Howler decode all audio (html5: false → decodes to memory)
-// 7. avionics self-test completes → READY FOR DEPARTURE
+// 7. avionics self-test completes → the button is live
 ```
 
 Each stage advances the sequence. It reads as a pre-flight check, not a loading bar.
@@ -375,8 +380,9 @@ Each stage advances the sequence. It reads as a pre-flight check, not a loading 
 
 **Rules:**
 
-- **Bake all lighting** into lightmaps in Blender. One baked blob shadow under the
-  aircraft. Biggest quality-per-millisecond win available.
+- **Bake all lighting.** How much sky each part of the aircraft sees is worked out by the build
+  script and stored per vertex; the city's shade, and the shadows of its one daytime sun, are painted
+  once at start-up (`Ground.tsx`); the aircraft's shadow is its own outline, drawn once (`BlobShadow.tsx`).
 - **Instance everything repeated** — pad lights, approach lights, buildings, trees.
   1000 lights = 1 draw call via `InstancedMesh`.
 - **One texture atlas** for the world, one for the cockpit. KTX2/Basis compressed —
@@ -384,22 +390,28 @@ Each stage advances the sequence. It reads as a pre-flight check, not a loading 
 - **Aggressive fog + LOD.** Haze hides the draw-distance cut and looks good at golden
   hour. Free art direction.
 - **Cap DPR:** `Math.min(devicePixelRatio, 1.5)`.
+- **Split a shader rather than branch in it.** Windows (ANGLE on D3D11) compiles a branch with
+  a texture read in it by running both sides. One ground shader for river and street cost
+  8.0ms at the pad; four shaders on the same mesh cost less for four draw calls.
+- **Never paint thousands of blurred shapes on a GPU canvas.** It hung the owner's Intel driver
+  four times. Use `willReadFrequently: true` and one path.
 - **Hoist scratch objects** outside `useFrame`. Never `new Vector3()` in the loop.
 - **Never `setState` per frame.**
 
-**Post stack (cheap only):** half-res bloom, LUT colour grade, vignette, subtle grain.
+**Post stack (cheap only):** half-res bloom, LUT colour grade, vignette, subtle grain, and FXAA (owner's
+call, 2026-12-25).
 No SSAO, no SSR, no depth of field. Those four do 90% of the perceived quality.
 
 **Adaptive quality:** measure mean frame time over the first 3s of flight, silently
-select high / med / low. Manual override on the overhead panel.
+select high / med / low. Manual override in SETTINGS.
 
 ---
 
 ## Assets
 
-All geometry and every texture is generated in code; see "Where the 3D comes from" in
-`ARCHITECTURE.md`. The only downloaded assets are the sounds in `public/audio`, which
-`scripts/build-audio.mjs` and `scripts/build-voice.py` generate.
+The aircraft in `public/models` is the only model that ships; the rest of the world is generated
+in code. See "Where the 3D comes from" in `ARCHITECTURE.md`. The sounds in `public/audio` are
+generated by `scripts/build-audio.mjs` and `scripts/build-voice.py`.
 
 ---
 
@@ -415,9 +427,10 @@ All geometry and every texture is generated in code; see "Where the 3D comes fro
 | Touchdown | Skid contact, intensity by sink rate |
 | Callouts | five hundred / one hundred / fifty / over the pad |
 | ATC | Dry, professional, radio-EQ filtered |
-| Touchdown silence | 2 seconds of nothing, then the chapter opens |
+| Switches | One click, pitched by the kind of control |
+| Reading aloud | The browser's own voices, for whatever is open |
 
-Autoplay is blocked until a user gesture — the battery switch in the boot sequence
+Autoplay is blocked until a user gesture — the button on the start screen
 is that gesture. Problem solved by design.
 
 ---

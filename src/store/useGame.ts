@@ -1,10 +1,11 @@
 import { create } from 'zustand';
-import { wind, windFor, type Weather } from '../sim/conditions';
+import { SECTIONS, type SectionId } from '../content/portfolio';
 import type { ContextLabel, Phase } from '../sim/context';
-import { startCruise } from '../sim/cruise';
 import type { Grade } from '../sim/grading';
 import { resetLook } from '../sim/look';
-import type { ViewId } from '../scene/views';
+import type { CameraId, ViewId } from '../scene/views';
+import { ENTRIES, sectionAt } from './library';
+import { markRead } from './useLogbook';
 
 /**
  * Discrete state only — the things that change a handful of times per session.
@@ -26,27 +27,34 @@ export type Tier = 'high' | 'medium' | 'low';
 
 interface GameState {
   phase: Phase;
-  /** Which pad's approach is being flown, 0-3. */
+  /** Which of the four places the aircraft is at, or on its way to. */
   pad: number;
-  /** Where the cruise is going. Equal to `pad` outside of one. */
-  nextPad: number;
-  weather: Weather;
+  /** Standing on its deck. */
+  onPad: boolean;
   /** The `SPACE — X` prompt, or null when there is nothing to do. */
   prompt: ContextLabel | null;
-  /** True once the aircraft has flown past the pad and wants the way back. */
-  lost: boolean;
-  /** Landing verdict. Stays up until the next approach. */
+  /** Landing verdict. Stays up until the next flight. */
   radio: string | null;
   /** Subtitle for whatever was just said. Clears itself. */
   caption: string | null;
+  /** The last thing said, for whoever missed it. */
+  lastCaption: string | null;
   lastGrade: Grade | null;
-  /** This landing's chapter has been opened, so the prompt moves on to DEPART. */
-  chapterRead: boolean;
-  /** Which camera the player is flying from. See `scene/views.ts`. */
-  view: ViewId;
-  /** The overhead panel is open, which also holds the aircraft still. */
+  /** What is kept here has been opened since landing, so the prompt moves on to the next place. */
+  stopRead: boolean;
+  /** What the main display is showing: a section, and which of its entries. */
+  section: SectionId;
+  item: number;
+  /** Which camera it is being seen from right now. See `scene/views.ts`. */
+  view: CameraId;
+  /** The one the visitor picked, or null for whichever shows best what is happening. */
+  chosen: ViewId | null;
+  /** Rings flown through on this flight, and how many there are. Each one puts up a line of what is kept there. */
+  caught: number;
+  rings: number;
+  /** The settings are open, which also holds the aircraft still. */
   overhead: boolean;
-  /** The camera has arrived at the display and the chapter's page is up. */
+  /** The camera has arrived at the display and the page is up. */
   reading: boolean;
   ready: Record<BootStage, boolean>;
   /** Measured, not chosen. Used while the quality setting is on auto. */
@@ -54,17 +62,27 @@ interface GameState {
 
   setPhase: (phase: Phase) => void;
   setPrompt: (prompt: ContextLabel | null) => void;
-  setLost: (lost: boolean) => void;
   setRadio: (radio: string | null) => void;
   setGrade: (grade: Grade | null) => void;
-  setView: (view: ViewId) => void;
+  setView: (view: CameraId) => void;
+  choose: (view: ViewId | null) => void;
+  setRings: (rings: number) => void;
+  catchRing: () => void;
   setOverhead: (overhead: boolean) => void;
-  setWeather: (weather: Weather) => void;
   markReady: (stage: BootStage) => void;
   say: (text: string, ms: number) => void;
+  /** Puts a section on the main display without going in to read it. */
+  show: (section: SectionId, item?: number) => void;
+  /**
+   * Goes in to read one, from whatever is happening. The aircraft goes with it, behind the
+   * page: whoever closes it is standing at the place it belongs to. See `CameraRig`.
+   */
+  open: (section?: SectionId, item?: number) => void;
+  close: () => void;
+  /** It has come down: on one of the four pads, or, for -1, on something else. */
+  land: (at: number) => void;
+  /** Sets off for one of the places. The flying is `CameraRig`'s. */
   depart: (pad: number) => void;
-  /** Called mid-cloud, where nobody can see the world being re-dressed. */
-  arrive: () => void;
 }
 
 let captionTimer: ReturnType<typeof setTimeout> | undefined;
@@ -72,17 +90,21 @@ let captionTimer: ReturnType<typeof setTimeout> | undefined;
 export const useGame = create<GameState>((set, get) => ({
   phase: 'boot',
   pad: 0,
-  nextPad: 0,
-  weather: 'forecast',
+  onPad: true,
   prompt: null,
-  lost: false,
   radio: null,
   caption: null,
+  lastCaption: null,
   lastGrade: null,
-  chapterRead: false,
+  stopRead: false,
+  section: 'about',
+  item: 0,
   // The seat is the premise (see IDEA.md); the other two are there to be
   // discovered, not to be the default.
   view: 'first',
+  chosen: null,
+  caught: 0,
+  rings: 0,
   overhead: false,
   reading: false,
   ready: { airframe: false, site: false, terrain: false, audio: false, displays: false },
@@ -93,9 +115,6 @@ export const useGame = create<GameState>((set, get) => ({
   },
   setPrompt: (prompt) => {
     if (get().prompt !== prompt) set({ prompt });
-  },
-  setLost: (lost) => {
-    if (get().lost !== lost) set({ lost });
   },
   setRadio: (radio) => {
     if (get().radio !== radio) set({ radio });
@@ -108,23 +127,49 @@ export const useGame = create<GameState>((set, get) => ({
     resetLook();
     set({ view });
   },
+  choose: (chosen) => {
+    set({ chosen });
+    if (chosen) get().setView(chosen);
+  },
+  setRings: (rings) => {
+    if (get().rings !== rings) set({ rings });
+  },
+  catchRing: () => set((s) => ({ caught: s.caught + 1 })),
   setOverhead: (overhead) => set({ overhead }),
-  setWeather: (weather) => set({ weather }),
   markReady: (stage) => {
     if (!get().ready[stage]) set({ ready: { ...get().ready, [stage]: true } });
   },
   say: (caption, ms) => {
     clearTimeout(captionTimer);
-    set({ caption });
+    set({ caption, lastCaption: caption });
     captionTimer = setTimeout(() => set({ caption: null }), ms);
   },
-  depart: (nextPad) => {
-    startCruise();
-    set({ phase: 'cruise', nextPad, radio: null, lastGrade: null, chapterRead: false, prompt: null });
+  show: (section, item = 0) => {
+    const at = Math.min(item, ENTRIES[section].length - 1);
+    if (get().section !== section || get().item !== at) set({ section, item: at });
   },
-  arrive: () => {
-    const { nextPad, weather } = get();
-    wind.x = windFor(nextPad, weather);
-    set({ pad: nextPad });
+  open: (section = get().section, item = section === get().section ? get().item : 0) => {
+    const { phase, show } = get();
+    if (phase === 'boot') return;
+    show(section, item);
+    markRead(section);
+    set({ overhead: false, stopRead: true, onPad: true, pad: SECTIONS.find((s) => s.id === section)!.pad, radio: null });
+    if (phase === 'page') return;
+    // It is read in the cockpit, looking straight at the screen, wherever the visitor was.
+    resetLook();
+    set({ phase: 'page', view: 'first', prompt: null, reading: false });
+  },
+  close: () => {
+    if (get().phase === 'page') set({ phase: 'landed', reading: false });
+  },
+  land: (at) => {
+    const { pad, stopRead } = get();
+    // Whichever of the four it is: that is where they are now, and what they can read.
+    if (at >= 0) get().show(sectionAt(at).id);
+    set({ phase: 'landed', onPad: at >= 0, pad: at >= 0 ? at : pad, stopRead: stopRead && at === pad });
+  },
+  depart: (pad) => {
+    get().show(sectionAt(pad).id);
+    set({ phase: 'flying', pad, onPad: false, radio: null, lastGrade: null, stopRead: false, prompt: null, caught: 0, rings: 0 });
   },
 }));

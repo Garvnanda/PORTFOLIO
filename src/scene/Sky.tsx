@@ -1,6 +1,7 @@
 import { BackSide, ShaderMaterial } from 'three';
 import { atmosphere } from './atmosphere';
 import { NOISE, noiseMap } from './noise';
+import { switches } from './switches';
 
 /**
  * The sky: a gradient dome with a sun, a cloud layer and stars, all in one
@@ -29,7 +30,8 @@ const FRAGMENT = /* glsl */ `
   uniform float halo;
   uniform float clouds;
   uniform float stars;
-  uniform float haze;
+  uniform float day;
+  uniform float drifted;
   varying vec3 vDir;
 
 ${NOISE}
@@ -49,14 +51,16 @@ ${NOISE}
 
     // A flat layer seen in perspective, dissolving before it reaches the
     // horizon where it would alias into stripes.
-    vec2 p = d.xz / (h + 0.12) * 1.1;
-    p += 0.9 * vec2(noise(p * 0.7), noise(p * 0.7 + 23.0));
+    vec2 p = d.xz / (h + 0.12) * 1.1 + drifted * vec2(0.0016, 0.0007);
+    p += 0.9 * noise2(p * 0.7);
     float n = noise(p) * 0.46 + noise(p * 2.3 + 7.0) * 0.27 + noise(p * 5.1 + 3.0) * 0.16 + noise(p * 11.7) * 0.11;
     float cover = smoothstep(0.36, 0.66, n) * smoothstep(0.01, 0.16, h) * clouds;
     // Density a step nearer the light: thinner there means this edge catches it.
     vec2 toward = normalize(sunDir.xz) * 0.35;
     float edge = clamp((n - noise(p + toward) * 0.46 - noise(p * 2.3 + toward * 2.3 + 7.0) * 0.27 - 0.13) * 3.2, 0.0, 1.0);
     vec3 body = mix(zenith * 0.55, horizon, 0.22 + 0.4 * (1.0 - h)) * (1.15 - 0.75 * smoothstep(0.45, 0.8, n));
+    // By day the tops are white and only what is thick is grey underneath.
+    body = mix(body, vec3(0.86, 0.89, 0.93) * (1.18 - 0.62 * smoothstep(0.42, 0.85, n)) + 0.18 * edge, day * 0.9);
     vec3 lit = body + sun * halo * edge * (0.10 + 0.9 * pow(s, 5.0));
     col = mix(col, lit, cover * 0.94);
 
@@ -69,7 +73,7 @@ ${NOISE}
     // Never darker than its own halo, which has already been added above.
     col = mix(col, max(col, sun) * 2.5, disc * min(halo * 2.0, 1.0) * lift * (1.0 - cover));
 
-    gl_FragColor = vec4(mix(col, horizon, haze), 1.0);
+    gl_FragColor = vec4(col, 1.0);
     #include <colorspace_fragment>
   }
 `;
@@ -90,7 +94,8 @@ const MATERIAL = new ShaderMaterial({
     halo: atmosphere.halo,
     clouds: atmosphere.clouds,
     stars: atmosphere.stars,
-    haze: atmosphere.haze,
+    day: atmosphere.day,
+    drifted: switches.drifted,
   },
 });
 

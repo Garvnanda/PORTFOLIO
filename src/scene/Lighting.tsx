@@ -1,32 +1,44 @@
 import { useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { Color, Fog, type AmbientLight, type DirectionalLight, type HemisphereLight, type PointLight } from 'three';
-import { cruise } from '../sim/cruise';
+import { Color, Fog, Vector3, type AmbientLight, type DirectionalLight, type HemisphereLight, type PointLight } from 'three';
 import { lerp } from '../sim/flightModel';
-import { PAD } from '../sim/pad';
-import { useGame } from '../store/useGame';
+import { DECK, nearestPad } from '../sim/pad';
+import { flight } from '../sim/state';
+import { useSettings } from '../store/useSettings';
 import { atmosphere } from './atmosphere';
-import { tickFrameClock } from './frameClock';
-import { fogFar, fogNear, THEMES } from './themes';
+import { switches } from './switches';
+import { frameClock, tickFrameClock } from './frameClock';
+import { AIR, THEMES, type Air, type Theme } from './themes';
 
 /**
- * Lights, fog, and the cross-fade between one pad's treatment and the next.
+ * Lights, fog, and the way one sky turns into another, in front of whoever asked for it.
  *
  * The *number* of lights never changes, only what they are doing. Three compiles
- * the light count into every lit material, so switching a lamp on at pad 4 by
- * mounting one would recompile the whole scene mid-flight.
+ * the light count into every lit material, so switching a lamp on by mounting one
+ * would recompile the whole scene mid-flight.
  */
 
-/** Inside cloud: a few metres of visibility, enough to keep the cockpit clear. */
-const CLOUD_NEAR = 6; // m
-const CLOUD_FAR = 70; // m
 /** The pad's own floodlight. Reaches the deck and the underside of the aircraft. */
-const FLOOD = 260; // cd
+const FLOOD = 620; // cd
 const FLOOD_RANGE = 60; // m
 
 const PALE = new Color('#fff3e6');
-/** The pad the current cruise left from. */
-let _from = 0;
+const UP = new Vector3(0, 1, 0);
+const _grey = new Color();
+/** What the light and the air are now, on their way to whatever has been asked for. */
+const now: Theme = { ...THEMES[useSettings.getState().time] };
+const air: Air = { ...AIR[useSettings.getState().weather] };
+const COLORS = ['horizon', 'zenith', 'sun', 'fieldA', 'fieldB', 'fill', 'bounce'] as const;
+const NUMBERS = ['sunX', 'sunY', 'sunZ', 'sunLight', 'halo', 'fillLight', 'ambient', 'environment', 'day', 'stars', 'lamps'] as const;
+const AIRS = ['near', 'far', 'clouds', 'sun', 'dull', 'rain', 'lamps'] as const;
+for (const key of COLORS) now[key] = now[key].clone();
+const TURN_K = 1.6; // 1/s
+
+/** Toward its own grey, and a little darker. Cloud lets through light, not colour. */
+function dulled(c: Color, by: number): void {
+  _grey.setScalar(c.r * 0.3 + c.g * 0.6 + c.b * 0.1);
+  c.lerp(_grey, by * 0.75).multiplyScalar(1 - 0.3 * by);
+}
 
 export function Lighting() {
   const scene = useThree((s) => s.scene);
@@ -37,53 +49,66 @@ export function Lighting() {
 
   useFrame((_state, delta) => {
     tickFrameClock(delta);
-    const { pad, nextPad, weather, phase } = useGame.getState();
-    // `pad` flips to `nextPad` half way through the fade, so read the pair the
-    // cruise started with: before arrival it is pad → nextPad, after it the mix
-    // is finishing on the pad we are already at.
-    if (phase !== 'cruise') _from = pad;
-    const a = THEMES[_from];
-    const b = THEMES[phase === 'cruise' ? nextPad : pad];
-    const t = phase === 'cruise' ? cruise.mix : 1;
-    const haze = phase === 'cruise' ? cruise.haze : 0;
+    const dt = frameClock.delta;
+    switches.clock.value = (switches.clock.value + dt) % 3600;
+    switches.driven.value = (switches.driven.value + dt * switches.pace.value) % 36000;
+    switches.drifted.value = (switches.drifted.value + dt * switches.cloudSpeed.value) % 36000;
+    switches.flashed.value = (switches.flashed.value + dt * switches.flashRate.value) % 3600;
+    const { time, weather } = useSettings.getState();
+    const theme = THEMES[time];
+    const outside = AIR[weather];
+    const k = 1 - Math.exp(-dt * TURN_K);
+    for (let i = 0; i < COLORS.length; i++) now[COLORS[i]].lerp(theme[COLORS[i]], k);
+    for (let i = 0; i < NUMBERS.length; i++) now[NUMBERS[i]] = lerp(now[NUMBERS[i]], theme[NUMBERS[i]], k);
+    for (let i = 0; i < AIRS.length; i++) air[AIRS[i]] = lerp(air[AIRS[i]], outside[AIRS[i]], k);
     const A = atmosphere;
 
-    A.horizon.value.lerpColors(a.horizon, b.horizon, t);
-    A.zenith.value.lerpColors(a.zenith, b.zenith, t);
-    A.sun.value.lerpColors(a.sun, b.sun, t);
-    A.fieldA.value.lerpColors(a.fieldA, b.fieldA, t);
-    A.fieldB.value.lerpColors(a.fieldB, b.fieldB, t);
-    A.sunDir.value.set(lerp(a.sunX, b.sunX, t), lerp(a.sunY, b.sunY, t), lerp(a.sunZ, b.sunZ, t)).normalize();
-    A.halo.value = lerp(a.halo, b.halo, t);
-    A.clouds.value = lerp(a.clouds, b.clouds, t);
-    A.stars.value = lerp(a.stars, b.stars, t);
-    A.lamps.value = lerp(a.lamps, b.lamps, t);
-    A.haze.value = haze;
-
-    // Visibility falls off fast at first, the way flying into cloud does.
-    const closing = 1 - (1 - haze) * (1 - haze);
-    A.fogNear.value = lerp(lerp(fogNear(a, weather), fogNear(b, weather), t), CLOUD_NEAR, closing);
-    A.fogFar.value = lerp(lerp(fogFar(a, weather), fogFar(b, weather), t), CLOUD_FAR, closing);
+    A.horizon.value.copy(now.horizon);
+    dulled(A.horizon.value, air.dull);
+    // Under cloud there is no blue at the top.
+    A.zenith.value.copy(now.zenith);
+    dulled(A.zenith.value, air.dull);
+    A.zenith.value.lerp(A.horizon.value, air.dull * 0.65);
+    A.sun.value.copy(now.sun);
+    A.fieldA.value.copy(now.fieldA);
+    A.fieldB.value.copy(now.fieldB);
+    A.sunDir.value.set(now.sunX, now.sunY + switches.sunHeight.value, now.sunZ).applyAxisAngle(UP, (switches.sunBearing.value * Math.PI) / -180).normalize();
+    A.halo.value = now.halo * air.sun;
+    A.sunLight.value = now.sunLight * air.sun;
+    A.fill.value.copy(now.fill);
+    dulled(A.fill.value, air.dull);
+    A.day.value = now.day;
+    A.rain.value = air.rain;
+    A.clouds.value = air.clouds * switches.clouds.value;
+    A.stars.value = now.stars * (1 - air.dull);
+    A.lamps.value = Math.min(now.lamps + air.lamps, 1);
+    A.fogNear.value = air.near * switches.haze.value;
+    A.fogFar.value = air.far * switches.haze.value;
     if (scene.fog instanceof Fog) {
       scene.fog.color.copy(A.horizon.value);
       scene.fog.near = A.fogNear.value;
       scene.fog.far = A.fogFar.value;
     }
 
-    scene.environmentIntensity = lerp(a.environment, b.environment, t);
+    scene.environmentIntensity = now.environment * (1 - 0.45 * air.dull * now.day);
     if (sun.current) {
       sun.current.position.copy(A.sunDir.value).multiplyScalar(1000);
       // Sunlight on things is paler than the sky around the sun; undiluted, grey paint reads as rust.
       sun.current.color.copy(A.sun.value).lerp(PALE, 0.5);
-      sun.current.intensity = lerp(a.sunLight, b.sunLight, t);
+      sun.current.intensity = A.sunLight.value;
     }
     if (hemi.current) {
-      hemi.current.color.lerpColors(a.fill, b.fill, t);
-      hemi.current.groundColor.lerpColors(a.bounce, b.bounce, t);
-      hemi.current.intensity = lerp(a.fillLight, b.fillLight, t);
+      hemi.current.color.copy(A.fill.value);
+      hemi.current.groundColor.copy(now.bounce);
+      hemi.current.intensity = now.fillLight;
     }
-    if (ambient.current) ambient.current.intensity = lerp(a.ambient, b.ambient, t);
-    if (flood.current) flood.current.intensity = A.lamps.value * A.lamps.value * FLOOD;
+    A.fill.value.multiplyScalar(now.fillLight);
+    if (ambient.current) ambient.current.intensity = now.ambient;
+    if (flood.current) {
+      const pad = nearestPad(flight.pos.x, flight.pos.z);
+      flood.current.position.set(pad.x - 6, pad.elevation - DECK + 9, pad.z - 6);
+      flood.current.intensity = A.lamps.value * A.lamps.value * FLOOD * switches.compound.value;
+    }
   }, -1);
 
   return (
@@ -92,7 +117,7 @@ export function Lighting() {
       <directionalLight ref={sun} />
       <hemisphereLight ref={hemi} />
       <ambientLight ref={ambient} />
-      <pointLight ref={flood} position={[PAD.x - 6, 9, PAD.z - 6]} color="#ffe6c0" distance={FLOOD_RANGE} />
+      <pointLight ref={flood} color="#ffe6c0" distance={FLOOD_RANGE} />
     </>
   );
 }

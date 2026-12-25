@@ -1,101 +1,73 @@
 /**
- * Helipad geometry. Phase 5 turns this into one entry per pad; for now there is
- * exactly one, and it defines the world's frame of reference.
+ * The four places to land. One city, one frame of reference: everything in `sim/` and
+ * `scene/` is measured from the first of them.
  *
- * AXIS CONVENTION — everything in sim/ depends on this, and it is unchanged
- * from the runway it replaces:
- *
- *   The aircraft flies toward +Z. The pad centre sits at z = 0, so an
- *   approaching aircraft has a negative pos.z and `PAD.z - pos.z` is the
- *   distance still to fly.
- *
- *   heading = 0 means "pointed at the pad". Direction of travel is
- *   (sin heading, cos heading), so a *positive* heading walks the aircraft
- *   toward +X. Three.js is right-handed, so when facing +Z the pilot's right
- *   hand points toward -X — meaning a positive heading is a turn to the
- *   pilot's LEFT. See TURN_GAIN in flightModel.ts for why that matters.
+ * AXIS CONVENTION. Heading 0 looks along +Z, and direction of travel is
+ * (sin heading, cos heading), so a *positive* heading walks the aircraft toward +X.
+ * Three.js is right-handed, so when facing +Z the pilot's right hand points toward -X:
+ * a positive heading is a turn to the pilot's LEFT. See TURN_GAIN in flightModel.ts for
+ * why that matters.
  */
 export interface Pad {
-  x: number; // m, pad centre
-  z: number; // m, pad centre
-  /** m AMSL of the *landing surface* — the deck, which is raised above ground. */
-  elevation: number;
-  /** m, the painted touchdown circle. What "on the numbers" means. */
-  radius: number;
-  /** m, the deck you can physically stand on, railings excluded. */
-  deckRadius: number;
-  /** rad, the pad's marked direction. Grading rewards lining up with it. */
-  heading: number;
+  readonly x: number; // m, pad centre
+  readonly z: number; // m, pad centre
+  /** m above the streets, of the deck the skids stand on. */
+  readonly elevation: number;
+  /** rad, the way the aircraft stands on it: facing what there is to read. */
+  readonly heading: number;
 }
 
+/** m, the painted touchdown circle. */
+export const PAD_RADIUS = 5;
 /**
- * The one source for the pad's size: `scene/Helipad.tsx` is drawn from these numbers, so
- * what is seen and what the skids land on cannot disagree.
+ * m, the deck you can stand on. Wide enough for the rotor, which is 11.9m across, with a few
+ * metres to spare: a near miss should still be on the deck.
+ */
+export const DECK_RADIUS = 8.6;
+/** m, the deck above whatever the pad is built on. */
+export const DECK = 1.51;
+/** m, the roof the second pad is on. */
+export const ROOF = 34;
+
+const DEG = Math.PI / 180;
+
+/**
+ * Which place is which is `content/portfolio.ts`: the order here is the order there.
  *
- * **The aircraft is larger than the pad.** The airframe is 12.2m long with a
- * 10.1m rotor span and the deck is 11.2m across, so the tail overhangs. That is
- * normal for an elevated pad and it is why the grade measures where the skids
- * went rather than whether the whole airframe fits.
+ * The first looks up the river, and the other three are all in sight of it: one on a roof
+ * to the left, one on the next island, one in a park to the right. Each faces away from the
+ * others, so that what it has to show is in front of whoever flies in.
  */
-export const PAD: Pad = {
-  x: 0,
-  z: 0,
-  elevation: 1.51, // m — deck top
-  radius: 4, // m — the painted touchdown circle inside the deck
-  deckRadius: 5.6, // m — the surface you can actually stand on
-  // The painted H is square to the approach.
-  heading: 0, // rad
-};
+export const PADS: readonly Pad[] = [
+  { x: 0, z: 0, elevation: DECK, heading: 0 },
+  { x: 267, z: 336, elevation: ROOF + DECK, heading: 90 * DEG },
+  { x: 0, z: 576, elevation: DECK, heading: 0 },
+  { x: -149, z: 240, elevation: DECK, heading: -90 * DEG },
+];
 
-/**
- * The approach ends in a hover *above* the pad, not on it. This is the single
- * structural difference from the runway version: a fixed-wing glideslope aims
- * at the touchdown point, a rotary approach aims at a point in the air and the
- * last 30 metres are flown vertically, on the collective alone.
- */
-export const HOVER_HEIGHT = 30; // m above the deck
-
-/**
- * 6°, against a runway's 3°. Steeper because a helicopter can fly it, and
- * because a shallow approach puts the pad under the nose where it cannot be
- * seen. See TECHNICAL.md.
- */
-export const APPROACH_ANGLE = (6 * Math.PI) / 180; // rad
-
-/** How far out guidance begins. Beyond this the funnel is not yet narrowing. */
-export const APPROACH_LENGTH = 1600; // m
-
-/**
- * Where a session starts, and where `R` puts you back.
- *
- * **Deliberately shorter than the 2km IMPLEMENTATION.md asks for.** That figure
- * was set for an airliner holding 55-90 m/s, where 2km is roughly half a
- * minute. This helicopter cruises at 40 and can stop dead, so the same 2km is
- * nearer fifty seconds of re-flying — and with no fail state anywhere in the
- * project, `R` gets pressed a lot. What the doc is protecting is that a retry
- * costs seconds rather than a commute, and these numbers protect it better than
- * its own do.
- */
-export const START_DISTANCE = 1400; // m from the pad
-export const REWIND_DISTANCE = 900; // m from the pad
-
-/** Height above the deck at a given distance out, on the approach path. */
-export function idealAltitude(pad: Pad, dist: number): number {
-  return pad.elevation + HOVER_HEIGHT + Math.max(dist, 0) * Math.tan(APPROACH_ANGLE);
+/** Which pad a point is over, or -1. */
+export function padUnder(x: number, z: number): number {
+  for (let i = 0; i < PADS.length; i++) {
+    const dx = x - PADS[i].x;
+    const dz = z - PADS[i].z;
+    if (dx * dx + dz * dz <= DECK_RADIUS * DECK_RADIUS) return i;
+  }
+  return -1;
 }
 
-/**
- * How high the ground is beneath a point — the deck over the pad, and the
- * surrounding terrain everywhere else.
- *
- * A runway is flush with the world and a helipad is not, so "the ground" stops
- * being one number. Without this the aircraft either sinks through the deck or
- * hovers 1.35m above the field next to it, and landing *beside* the pad has to
- * be possible: there is no fail state, so missing has to be somewhere you can
- * actually put the skids down.
- */
-export function groundHeight(pad: Pad, x: number, z: number): number {
+export const distanceTo = (pad: Pad, x: number, z: number): number => {
   const dx = x - pad.x;
   const dz = z - pad.z;
-  return dx * dx + dz * dz <= pad.deckRadius * pad.deckRadius ? pad.elevation : 0;
+  return Math.sqrt(dx * dx + dz * dz);
+};
+
+/** The one nearest to a point. */
+export function nearestPad(x: number, z: number): Pad {
+  let best = PADS[0];
+  for (let i = 1; i < PADS.length; i++) if (distanceTo(PADS[i], x, z) < distanceTo(best, x, z)) best = PADS[i];
+  return best;
 }
+
+/** Where `R` puts somebody who is practising a landing: out here, this high above the deck. */
+export const APPROACH_DISTANCE = 260; // m
+export const APPROACH_HEIGHT = 45; // m

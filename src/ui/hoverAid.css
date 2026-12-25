@@ -1,9 +1,9 @@
 .hover-aid {
   position: fixed;
   left: 22px;
-  bottom: 44px;
+  bottom: 158px;
   color: #cfe6df;
-  font: 11px/1 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font: 11px/1 'Helvetica Neue', Helvetica, Arial, sans-serif;
   letter-spacing: 0.08em;
   text-align: center;
   text-shadow: 0 1px 3px rgb(0 0 0 / 70%);

@@ -9,8 +9,12 @@
  *    mast over x = z = 0, nose toward -Z
  *  - finds every knob, key and lever in the cockpit mesh and numbers it (`_PART`), so the
  *    site can move, light and click each one while they stay one draw call
+ *  - takes the sticks, collectives and pedals off the seats they were modelled with, so they
+ *    can move
  *  - works out how much sky each vertex can see and stores it as vertex colour. That is the
  *    soft shadow under, behind and between parts, paid for here and free at run time.
+ *
+ * `meshoptimizer` comes with @types/three and `three-mesh-bvh` with drei; neither is in package.json.
  */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { MeshoptSimplifier } from 'meshoptimizer';
@@ -66,7 +70,7 @@ const GROUP = {
   EC135_Glass_Mat: 'glass',
 };
 /** Triangles to keep of each, as a fraction. The seats are 28k of cushion nobody faces. */
-const KEEP = { outer: 0.72, back: 0.5, inner: 0.9, seats: 0.24, controls: 0.75, glass: 1, rotor: 1, fan: 1 };
+const KEEP = { outer: 0.72, back: 0.5, inner: 0.9, seats: 0.24, levers: 0.3, controls: 0.75, glass: 1, rotor: 1, fan: 1 };
 
 const groups = {};
 gltf.nodes.forEach((node, id) => {
@@ -158,20 +162,163 @@ function components(g) {
 }
 
 // Before anything is thinned out, or the pieces would not be whole.
-groups.controls.part = components(groups.controls);
-const parts = [];
-groups.controls.part.forEach((id, i) => {
-  const p = (parts[id] ??= { min: [9, 9, 9], max: [-9, -9, -9], u: [9, 9, -9, -9], n: 0 });
-  for (let c = 0; c < 3; c++) {
-    p.min[c] = Math.min(p.min[c], groups.controls.position[i * 3 + c]);
-    p.max[c] = Math.max(p.max[c], groups.controls.position[i * 3 + c]);
+const cockpit = describeCockpit(groups.controls);
+groups.controls.part = cockpit.part;
+const levers = splitLevers();
+
+/**
+ * The sticks, collectives and pedals of both crew, out of the seats' mesh and into their own.
+ * `_PART` says which lever each vertex belongs to, from 1, in the order returned.
+ */
+function splitLevers() {
+  const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+  // Piece numbers in the seats' mesh. The pilot is on the left.
+  const list = [
+    { kind: 'cyclic', ids: [...range(46, 49), ...range(52, 55)], shaft: 55, end: 1 },
+    { kind: 'cyclic', ids: [...range(14, 17), ...range(20, 23)], shaft: 23, end: 1 },
+    { kind: 'collective', ids: [...range(32, 42), ...range(59, 63)], shaft: 60, end: 2 },
+    { kind: 'collective', ids: [...range(0, 10), ...range(27, 31)], shaft: 28, end: 2 },
+    { kind: 'pedals', ids: [43, 50], shaft: 50, end: 1 }, { kind: 'pedals', ids: [44, 51], shaft: 51, end: 1 },
+    { kind: 'pedals', ids: [11, 18], shaft: 18, end: 1 }, { kind: 'pedals', ids: [12, 19], shaft: 19, end: 1 },
+  ];
+  const g = groups.seats;
+  const piece = components(g);
+  const lever = new Map(list.flatMap(({ ids }, n) => ids.map((id) => [id, n + 1])));
+  const take = (wanted) => {
+    const map = new Map();
+    const out = { position: [], normal: [], uv: [], index: [], part: [] };
+    for (const i of g.index) {
+      const part = lever.get(piece[i]) ?? 0;
+      if (part > 0 !== wanted) continue;
+      if (!map.has(i)) {
+        map.set(i, map.size);
+        out.position.push(...g.position.slice(i * 3, i * 3 + 3));
+        out.normal.push(...g.normal.slice(i * 3, i * 3 + 3));
+        out.uv.push(...g.uv.slice(i * 2, i * 2 + 2));
+        out.part.push(part);
+      }
+      out.index.push(map.get(i));
+    }
+    return out;
+  };
+  const found = list.map(({ kind, ids, shaft, end }) => {
+    const [min, max] = [[9, 9, 9], [-9, -9, -9]];
+    const foot = [];
+    piece.forEach((id, i) => {
+      if (!ids.includes(id)) return;
+      const p = g.position.slice(i * 3, i * 3 + 3);
+      p.forEach((v, c) => { min[c] = Math.min(min[c], v); max[c] = Math.max(max[c], v); });
+      if (id === shaft) foot.push(p);
+    });
+    // It turns about its foot: the bottom of a stick, the back of a collective.
+    const last = end === 1 ? Math.min(...foot.map((p) => p[1])) + 0.03 : -Math.max(...foot.map((p) => p[2])) + 0.03;
+    const near = foot.filter((p) => (end === 1 ? p[1] : -p[2]) < last);
+    const pivot = [0, 1, 2].map((c) => near.reduce((sum, p) => sum + p[c], 0) / near.length);
+    return { kind, ...Object.fromEntries(Object.entries({ pivot, min, max }).map(([k, v]) => [k, v.map((x) => +x.toFixed(4))])) };
+  });
+  groups.levers = take(true);
+  const rest = take(false);
+  delete rest.part;
+  groups.seats = rest;
+  return found;
+}
+
+/**
+ * Every piece of the cockpit mesh, sorted into controls. The numbers are piece numbers in
+ * this one source file, read off a labelled render of it.
+ */
+function describeCockpit(g) {
+  const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+  const kinds = {
+    knob: [...range(0, 50), 69, ...range(87, 96)],
+    key: [...range(51, 62), ...range(184, 189), ...range(194, 205), ...range(210, 282), 286, 287, 295, 296, ...range(303, 316)],
+    toggle: [68, 71, 74, 76, 78, 80, 82, 84, 86],
+    rotary: [63, 65],
+    vent: [142, 144],
+  };
+  /** Moves with the control it sits on: white pointers, and the rotaries' dials. */
+  const riders = [...range(145, 183), ...range(190, 193), ...range(206, 209), 283, 284, 285, ...range(288, 293)];
+  const screens = [301, 302, 135, 298, 300, 299, 317, 297, 136, 137, 138, 139, 140];
+
+  const piece = components(g);
+  const pieces = [];
+  const at = (i) => new Vector3().fromArray(g.position, i * 3);
+  piece.forEach((id, i) => {
+    const p = (pieces[id] ??= { min: new Vector3(9, 9, 9), max: new Vector3(-9, -9, -9), axis: new Vector3(), faces: [] });
+    p.min.min(at(i));
+    p.max.max(at(i));
+  });
+  for (let t = 0; t < g.index.length; t += 3) {
+    const [a, b, c] = [at(g.index[t]), at(g.index[t + 1]), at(g.index[t + 2])];
+    const n = b.clone().sub(a).cross(c.clone().sub(a));
+    const p = pieces[piece[g.index[t]]];
+    p.axis.add(n); // The pieces have no back, so what is left over points out of the panel.
+    p.faces.push({ n: n.clone().normalize(), area: n.length() / 2, points: [a, b, c] });
   }
-  for (let c = 0; c < 2; c++) {
-    p.u[c] = Math.min(p.u[c], groups.controls.uv[i * 2 + c]);
-    p.u[c + 2] = Math.max(p.u[c + 2], groups.controls.uv[i * 2 + c]);
+  const middle = (p) => p.min.clone().add(p.max).multiplyScalar(0.5);
+  const list = (v) => v.toArray().map((x) => +x.toFixed(4));
+
+  const controls = [];
+  const control = new Map();
+  for (const [kind, ids] of Object.entries(kinds)) {
+    for (const id of ids) {
+      const p = pieces[id];
+      let axis = p.axis.clone().normalize();
+      // A lever's collar is square to the panel, and is what the lever turns in.
+      const collar = kind === 'toggle' ? pieces[id === 71 ? 72 : id - 1] : p;
+      if (kind === 'toggle') axis = collar.axis.clone().normalize();
+      control.set(id, controls.length);
+      controls.push({ id, kind, axis: list(axis), pivot: list(middle(collar)), min: list(p.min), max: list(p.max) });
+    }
   }
-  p.n++;
-});
+  for (const id of riders) {
+    const c = middle(pieces[id]);
+    let best = Infinity;
+    let owner = 0;
+    for (const k of controls) {
+      if (k.kind !== 'knob' && k.kind !== 'rotary') continue;
+      const d = middle(pieces[k.id]).distanceTo(c);
+      if (d < best) [best, owner] = [d, controls.indexOf(k)];
+    }
+    if (best > 0.03) throw new Error(`piece ${id} sits on nothing`);
+    control.set(id, owner);
+  }
+
+  // A screen's glass is the deepest level of its frame that faces the crew.
+  const glass = [];
+  for (const id of screens) {
+    const p = pieces[id];
+    // Round ones are cut into slivers, the largest of which is on their rim.
+    const n = id >= 136 && id <= 140 ? p.axis.clone().normalize() : p.faces.reduce((m, f) => (f.area > m.area ? f : m)).n;
+    const level = (f) => f.points[0].dot(n);
+    const facing = p.faces.filter((f) => f.n.dot(n) > 0.995 && f.area > 1e-6);
+    const flat = id === 297;
+    const deepest = Math.min(...facing.map(level));
+    const pane = facing.filter((f) => flat || level(f) < deepest + 0.0008);
+    const right = new Vector3(0, 1, 0).cross(n).normalize();
+    const up = n.clone().cross(right);
+    // The twin frame has two panes; split them by height.
+    const heights = pane.map((f) => (f.points[0].dot(up) + f.points[1].dot(up) + f.points[2].dot(up)) / 3);
+    const half = (Math.min(...heights) + Math.max(...heights)) / 2;
+    const sets = id === 298 ? [pane.filter((_, i) => heights[i] > half), pane.filter((_, i) => heights[i] <= half)] : [pane];
+    for (const set of sets) {
+      let [x0, x1, y0, y1] = [9, -9, 9, -9];
+      for (const f of set) for (const q of f.points) {
+        x0 = Math.min(x0, q.dot(right)); x1 = Math.max(x1, q.dot(right));
+        y0 = Math.min(y0, q.dot(up)); y1 = Math.max(y1, q.dot(up));
+      }
+      const centre = right.clone().multiplyScalar((x0 + x1) / 2).addScaledVector(up, (y0 + y1) / 2)
+        .addScaledVector(n, Math.max(...set.map(level)));
+      glass.push({ id, at: list(centre), normal: list(n), w: +(x1 - x0).toFixed(4), h: +(y1 - y0).toFixed(4) });
+    }
+  }
+  return {
+    controls,
+    screens: glass,
+    // 0 is everything that never moves.
+    part: piece.map((id) => (control.has(id) ? control.get(id) + 1 : 0)),
+  };
+}
 
 await MeshoptSimplifier.ready;
 MeshoptSimplifier.useExperimentalFeatures = true; // what the version three ships calls the UV-aware one
@@ -208,7 +355,7 @@ for (const [name, g] of Object.entries(groups)) {
 {
   const position = [];
   const index = [];
-  for (const name of ['outer', 'back', 'inner', 'seats', 'controls']) {
+  for (const name of ['outer', 'back', 'inner', 'seats', 'levers', 'controls']) {
     const first = position.length / 3;
     for (const v of groups[name].position) position.push(v);
     for (const i of groups[name].index) index.push(first + i);
@@ -317,12 +464,14 @@ mid.write('BIN\0', 4);
 mkdirSync('public/models', { recursive: true });
 writeFileSync(OUT, Buffer.concat([head, Buffer.from(text), mid, ...chunks]));
 
-const round = (v) => +v.toFixed(4);
-const summary = {
-  parts: parts.map((p, id) => ({ id, min: p.min.map(round), max: p.max.map(round), u: p.u.map(round), n: p.n })),
-  boxes: Object.fromEntries(Object.keys(groups).map((n) => [n, [0, 1, 2].map((a) => span([n], a).map(round))])),
+const [lo, hi] = [0, 1].map((k) => (n, a) => +span([n], a)[k].toFixed(3));
+const data = {
+  controls: cockpit.controls,
+  levers,
+  screens: cockpit.screens,
+  rotor: { y: +((lo('rotor', 1) + hi('rotor', 1)) / 2).toFixed(3), radius: hi('rotor', 2) },
+  fan: { x: +((lo('fan', 0) + hi('fan', 0)) / 2).toFixed(3), y: +((lo('fan', 1) + hi('fan', 1)) / 2).toFixed(3), z: +((lo('fan', 2) + hi('fan', 2)) / 2).toFixed(3) },
 };
-mkdirSync('node_modules/.tmp', { recursive: true });
-writeFileSync('node_modules/.tmp/aircraft.json', JSON.stringify(summary));
-console.log(`${OUT}: ${total} triangles, ${((28 + text.length + offset) / 1e6).toFixed(2)}MB, ${parts.length} cockpit pieces`);
-console.log(JSON.stringify(summary.boxes));
+writeFileSync('src/scene/aircraft.json', JSON.stringify(data));
+console.log(`${OUT}: ${total} triangles, ${((28 + text.length + offset) / 1e6).toFixed(2)}MB, ${cockpit.controls.length} controls`);
+console.log(data.rotor, data.fan, data.screens);

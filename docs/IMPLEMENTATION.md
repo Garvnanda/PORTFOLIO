@@ -171,7 +171,9 @@ Skip page and mobile build both work. Three strangers completed the loop unaided
 
 ## Phase 5 — The remaining three helipads
 
-Re-dressings, not new builds.
+**Replaced on 2026-12-25 by one city with four places to land in it** (owner's call; `ARCHITECTURE.md`,
+"One city, four places"). The ticks below are for what was built first; the four looks became a sky
+anybody can change, and the board and the cruise are gone.
 
 - [x] Pad 2: golden hour, light haze, amber palette (all four pads went dark on 2026-12-25, see `PROGRESS.md`)
 - [x] Pad 3: dusk, fog, cool blue, reduced visibility
@@ -179,7 +181,12 @@ Re-dressings, not new builds.
 - [x] Wind constant per pad feeding the approach funnel and flight model
 - [x] Departure board UI for selecting the next destination
 - [x] Cruise segment between pads — nothing to stream, see PROGRESS.md 2026-12-24
-- [ ] Per-pad lightmap bakes
+- [x] ~~Per-pad lightmap bakes~~ — the one city's shade and daytime shadows are painted at start-up
+- [x] One city: two islands, a roof and a park, and at each a terminal with a split-flap board of the content
+- [x] Names over the city; the autopilot flies to the one that is clicked
+- [x] Day, dusk, night; clear, haze, rain; live
+- [x] Who flies, asked at the start; an instructor and rings on the way for whoever flies by hand; pads that
+      can be seen from across town; a camera that cuts to whatever shows most (`PROGRESS.md`, 2026-12-25)
 
 **Exit:** all four fly end to end in one session with no load hitch between them.
 
@@ -223,13 +230,13 @@ Only if the owner wants it. The site must work identically without it.
 
 Owner's work, not the agent's.
 
-- [ ] Chapter organisation decided (chronological vs thematic)
-- [ ] Four helipads named (mix of real and invented)
-- [ ] Real chapter copy replacing every PLACEHOLDER
-- [ ] Project blocks written
-- [ ] Personal images for the out-the-window blocks
+- [x] Organisation decided: six sections by subject, not four chapters (2026-12-25)
+- [x] ~~Four helipads named~~ — they are called what they hold: About, Projects, Experience, Contact
+- [ ] `SKY_AT` in `content/portfolio.ts`, if LIVE should show the owner's own sky
+- [ ] `content/portfolio.ts`: profile, projects, skills, experience, education, contact, CV
+- [ ] Pictures for the projects that have one, in `public/`
 - [ ] ATC lines written per pad
-- [ ] Skip page content written
+- [ ] Title and description in `index.html`
 
 **Exit:** no `TODO(content)` markers remain in the repo.
 

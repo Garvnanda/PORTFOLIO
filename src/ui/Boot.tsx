@@ -1,33 +1,44 @@
 import { useEffect, useRef, useState } from 'react';
 import { loadAudio, startAudio } from '../audio/sound';
+import { PROFILE } from '../content/portfolio';
 import { RADIO } from '../content/radio';
+import { RAILS } from '../device';
+import { ENTRIES, written } from '../store/library';
+import { useCockpit } from '../store/useCockpit';
 import { BOOT_STAGES, useGame, type BootStage } from '../store/useGame';
 import './boot.css';
 
 /**
- * Cold and dark, then a battery switch, then a self-test.
+ * Who this is, before anything else, with the cockpit waiting in the dark behind the words.
  *
- * The switch is the audio gesture browsers require, and the test is the loading
- * screen: each line is a real stage of the preload and only passes when that stage
- * has. The cockpit is already rendering underneath, so the dark lifting off it as
- * the lines pass is the avionics coming alive.
+ * The one question is who flies. Either answer gets to everything there is, and it can be
+ * changed at any time. A phone has nothing to fly with, and is not asked.
+ *
+ * The button is the gesture browsers want before any sound, and the self-test after it is
+ * the loading screen: each line is a real stage of the preload and only passes when that
+ * stage has. While somebody reads the first screen most of it has already happened.
  */
 const LABEL: Record<BootStage, string> = {
   airframe: 'AIRFRAME',
-  site: 'LANDING SITE',
-  terrain: 'TERRAIN DATABASE',
+  site: 'HELIPADS',
+  terrain: 'CITY',
   audio: 'AUDIO PANEL',
   displays: 'DISPLAYS',
 };
 
-/** Lines never pass faster than this, or a warm cache makes the test a flicker. */
-const LINE_MS = 420;
-const READY_MS = 1100;
+const WAYS = [
+  { auto: true, name: 'AUTO DRIVE', what: 'Sit back. It flies you there and lands, you look around and read.' },
+  { auto: false, name: 'MANUAL', what: 'You fly it. Six keys, and it tells you which one is next.' },
+] as const;
+
+/** Long enough to be seen to happen, short enough not to be waited for. */
+const LINE_MS = 130;
+const READY_MS = 260;
 
 export function Boot() {
   const phase = useGame((s) => s.phase);
   const ready = useGame((s) => s.ready);
-  const [battery, setBattery] = useState(false);
+  const [entered, setEntered] = useState(false);
   const [passed, setPassed] = useState(0);
   const button = useRef<HTMLButtonElement>(null);
 
@@ -42,15 +53,15 @@ export function Boot() {
   const next = BOOT_STAGES[passed];
   const nextReady = next !== undefined && ready[next];
   useEffect(() => {
-    if (!battery || !nextReady) return;
+    if (!entered || !nextReady) return;
     const id = setTimeout(() => setPassed((n) => n + 1), LINE_MS);
     return () => clearTimeout(id);
-  }, [battery, nextReady, passed]);
+  }, [entered, nextReady, passed]);
 
   const done = passed === BOOT_STAGES.length;
   useEffect(() => {
     if (!done) return;
-    const id = setTimeout(() => useGame.getState().setPhase('briefing'), READY_MS);
+    const id = setTimeout(() => useGame.getState().setPhase('landed'), READY_MS);
     return () => clearTimeout(id);
   }, [done]);
 
@@ -58,37 +69,42 @@ export function Boot() {
   const [gone, setGone] = useState(false);
   if (gone) return null;
 
-  const lit = battery ? 0.25 + 0.75 * (passed / BOOT_STAGES.length) : 0;
-
   return (
     <section
       className={phase === 'boot' ? 'boot' : 'boot boot--out'}
-      style={{ '--dark': (0.985 - 0.55 * lit).toFixed(3) } as React.CSSProperties}
       data-panel
-      aria-label="Start-up"
+      aria-label="Start"
       onTransitionEnd={(e) => {
         if (phase !== 'boot' && e.propertyName === 'opacity') setGone(true);
       }}
     >
-      {!battery ? (
-        <button
-          ref={button}
-          type="button"
-          className="boot__battery"
-          onClick={() => {
-            startAudio();
-            setBattery(true);
-          }}
-        >
-          <span className="boot__guard" aria-hidden="true">
-            <span className="boot__lever" />
-          </span>
-          <span className="boot__label">BATTERY</span>
-          <span className="boot__state">OFF — PRESS TO SWITCH ON</span>
-        </button>
-      ) : (
-        <div className="boot__test" role="status">
-          <ol>
+      <div className="boot__who">
+        <h1>{ENTRIES.about[0].name}</h1>
+        <p className="boot__role">{ENTRIES.about[0].note}</p>
+        <p className="boot__summary">{written(PROFILE.summary, 'One or two sentences on what you do go here.')}</p>
+        <p className="boot__how">The portfolio is a city with four helipads: about, projects, experience, contact. Fly to one, land, and read what is kept there.</p>
+        {!entered ? (
+          <div className="boot__ways">
+            {WAYS.filter((w) => w.auto || !RAILS).map((w) => (
+              <button
+                key={w.name}
+                ref={w.auto ? button : undefined}
+                type="button"
+                className="boot__enter"
+                onClick={() => {
+                  startAudio();
+                  useCockpit.setState({ auto: w.auto });
+                  setEntered(true);
+                }}
+              >
+                <strong>{RAILS ? 'START' : w.name}</strong>
+                <span>{w.what}</span>
+              </button>
+            ))}
+            <a href="/portfolio">READ IT AS A PLAIN PAGE</a>
+          </div>
+        ) : (
+          <ol className="boot__test" role="status">
             {BOOT_STAGES.slice(0, passed + 1).map((stage, i) => (
               <li key={stage} data-pass={i < passed}>
                 <span>{LABEL[stage]}</span>
@@ -96,9 +112,8 @@ export function Boot() {
               </li>
             ))}
           </ol>
-          {done && <p className="boot__ready">READY FOR DEPARTURE</p>}
-        </div>
-      )}
+        )}
+      </div>
     </section>
   );
 }

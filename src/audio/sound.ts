@@ -2,6 +2,7 @@ import { Howl, Howler } from 'howler';
 import type { Callout } from '../sim/callouts';
 import { clamp, damp, TUNING } from '../sim/flightModel';
 import type { Flight } from '../sim/state';
+import { switches } from '../scene/switches';
 
 /**
  * Everything audible. Plain module, no React: the loops follow the mutable
@@ -15,7 +16,7 @@ const file = (name: string, loop = false): Howl =>
   new Howl({ src: [`/audio/${name}.wav`], loop, volume: loop ? 0 : 1 });
 
 const loops = { rotor: file('rotor', true), wind: file('wind', true), slap: file('slap', true) };
-const hits = { skid: file('skid'), switch: file('switch'), squelch: file('squelch') };
+const hits = { skid: file('skid'), switch: file('switch'), squelch: file('squelch'), ring: file('ring') };
 const callouts: Record<Callout, Howl> = {
   'five-hundred': file('voice/five-hundred'),
   'one-hundred': file('voice/one-hundred'),
@@ -46,7 +47,7 @@ export function loadAudio(voiceFiles: readonly string[]): Promise<void> {
 
 /** Call from the battery switch: that click is the gesture browsers insist on. */
 export function startAudio(): void {
-  hits.switch.play();
+  playSwitch();
   for (const loop of Object.values(loops)) if (!loop.playing()) loop.play();
 }
 
@@ -58,11 +59,15 @@ let silence = 0;
 let rotorVol = 0;
 let windVol = 0;
 let slapVol = 0;
+let lastVents = 0;
 
 /** @param dt seconds since the last tick. @param inside true from the seat. */
 export function tickSound(f: Flight, inside: boolean, dt: number): void {
   silence = Math.max(0, silence - dt);
   const quiet = silence > 0;
+  Howler.volume(switches.volMaster.value);
+  // An open vent is the slipstream coming in beside your ear, on that side.
+  const vents = inside ? switches.ventLeft.value + switches.ventRight.value : 0;
   // Cut fast, come back slowly: silence that fades in reads as a dropout.
   const k = quiet ? 14 : 3;
 
@@ -73,26 +78,72 @@ export function tickSound(f: Flight, inside: boolean, dt: number): void {
   windVol = damp(windVol, quiet ? 0 : speed * Math.sqrt(speed) * 0.7, k, dt);
   slapVol = damp(slapVol, quiet ? 0 : sink * f.rotor * (inside ? 0.45 : 0.7), k, dt);
 
-  loops.rotor.volume(rotorVol);
+  // Howler takes 0 to 1 and ignores anything else.
+  loops.rotor.volume(clamp(rotorVol * switches.volRotor.value, 0, 1));
   // Collective loads the blades, speed unloads them; both are audible as pitch.
   const rate = 0.55 + 0.45 * f.rotor + 0.07 * f.collective + 0.05 * speed;
   loops.rotor.rate(rate);
   loops.slap.rate(rate);
-  loops.slap.volume(slapVol);
-  loops.wind.volume(windVol);
+  loops.slap.volume(clamp(slapVol * switches.volBlades.value, 0, 1));
+  loops.wind.volume(clamp((windVol + vents * (0.06 + 0.2 * speed)) * switches.volWind.value, 0, 1));
+  if (vents !== lastVents) {
+    lastVents = vents;
+    loops.wind.stereo(clamp((switches.ventRight.value - switches.ventLeft.value) * 0.7, -1, 1));
+  }
   loops.wind.rate(0.8 + 0.5 * speed);
 }
 
 export function playTouchdown(fpm: number): void {
   silence = TOUCHDOWN_SILENCE;
-  hits.skid.volume(clamp(0.2 + fpm / 700, 0.2, 1));
+  hits.skid.volume(clamp(0.2 + fpm / 700, 0.2, 1) * switches.volSkids.value);
   hits.skid.play();
 }
 
-export const playCallout = (c: Callout): void => void callouts[c].play();
-export const playSwitch = (): void => void hits.switch.play();
+export function playCallout(c: Callout): void {
+  callouts[c].volume(switches.volCallouts.value);
+  callouts[c].play();
+}
+/** A fifth, a third: each ring of a flight is the next note up, so it sounds like getting there. */
+const SCALE = [1, 1.125, 1.25, 1.5, 1.6875, 2] as const;
+export function playRing(n: number): void {
+  hits.ring.volume(0.5 * switches.volCallouts.value);
+  hits.ring.rate(SCALE[Math.min(n, SCALE.length - 1)], hits.ring.play());
+}
+
+/** One click, played at the size of the thing that made it. */
+const PITCH = { key: 1.25, knob: 1.9, toggle: 0.85, big: 0.62 } as const;
+export type Feel = keyof typeof PITCH;
+export function playSwitch(feel: Feel = 'key'): void {
+  hits.switch.volume(switches.volClicks.value * (feel === 'knob' ? 0.6 : 1));
+  // No two presses of a real key sound quite the same.
+  hits.switch.rate(PITCH[feel] * (0.97 + Math.random() * 0.06), hits.switch.play());
+}
+
+/**
+ * Has the browser read a text out. The same press again stops it.
+ * True when it has started, false when it has stopped, null when there is no voice to do it.
+ */
+export function readAloud(text: string): boolean | null {
+  if (!('speechSynthesis' in window)) return null;
+  if (speechSynthesis.speaking) {
+    speechSynthesis.cancel();
+    return false;
+  }
+  const said = new SpeechSynthesisUtterance(text);
+  const voices = speechSynthesis.getVoices().filter((v) => v.lang.startsWith('en'));
+  if (voices.length) said.voice = voices[Math.round(switches.voiceWho.value) % voices.length];
+  said.rate = switches.voiceRate.value;
+  said.pitch = switches.voicePitch.value;
+  said.volume = switches.volMaster.value;
+  speechSynthesis.speak(said);
+  return true;
+}
 
 export function playVoice(name: string | undefined): void {
+  const level = switches.volRadio.value;
+  hits.squelch.volume(level);
   hits.squelch.play();
-  if (name) voices.get(name)?.play();
+  const voice = name ? voices.get(name) : undefined;
+  voice?.volume(level);
+  voice?.play();
 }

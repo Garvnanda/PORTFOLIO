@@ -2,15 +2,42 @@
 
 ## What this is
 
-A personal portfolio built as a browser flight simulator, played from the pilot's seat.
+A personal portfolio laid out as a city, with a helicopter to get around it.
 
-The visitor sits in a cockpit. They fly an approach. They land. The chapter of the
-owner's life tied to that landing site loads onto the flight display in front of them.
-Four sites, four chapters, one continuous experience they never leave the seat for.
+**The city is the portfolio** (owner's call, 2026-12-25: "make it meaningful, everything must be
+for a reason", and one world instead of four). There is one city on one river, and four places in
+it to land. At each stands a small terminal, and across its front hangs a split-flap board like the
+ones that used to hang in every airport. The board lists what is kept there, one thing to a row: the
+projects, the jobs, the ways to get in touch. It clatters round to its text as somebody comes near.
+The name of the place stands on the roof in letters, and floats over the city from everywhere else.
+
+Nothing else out there says anything. The first version had black panels on poles round each pad, and
+the owner called them "AI generated posters standing in air". What there is to read has to be a part
+of something that would really be there.
+
+| Place | Where | What is there |
+|---|---|---|
+| About | An island in the river. Every visit starts here, standing on the pad | Who this is, and the skills |
+| Projects | A roof among the towers | One row for each project |
+| Experience | The next island up the river, past a footbridge | Jobs and studies |
+| Contact | A park on the west bank | Mail, links, the CV |
+
+So flying is how you turn the page, and landing is how you open it. That is the whole reason for
+both. Click a name and the helicopter takes you there in fifteen to twenty seconds; click it again, or
+the name in the bar, and you are there at once.
+
+The first thing the site asks is who flies (owner's call, 2026-12-25: "make it an option at the start").
+On AUTO DRIVE the visitor watches the city go by from the best camera there is, and reads. On MANUAL they
+fly, and are told which key is next until they no longer need it. Both end in front of the same board, and
+both have something to do on the way: a ring of light for each thing that is kept at the place ahead, and
+each one flown through says what one of them is. By the time the skids are down the visitor has seen what
+there is to read there.
+
+It is a portfolio first and a flight second. None of it waits for a landing.
 
 **The aircraft is a helicopter and the sites are helipads** (owner's call,
-2026-08-15). The premise is unchanged — an approach, a landing, a chapter — but
-the approach ends in a hover over a pad rather than a touchdown on a runway.
+2026-08-15). The premise is unchanged — an approach, a landing, something to read — but
+the way there ends in a hover over a pad rather than a touchdown on a runway.
 See `PROGRESS.md`, "Decision: the helicopter pivot", for why and what it cost.
 
 ## Why this instead of a normal portfolio
@@ -29,7 +56,7 @@ Reference sites the owner loves, and specifically what he loves about them:
 
 - **andreatoffanello.com** — a ship with full free control, bounded to a region you
   never feel the edge of. Buttery smooth, no jitter, sound and graphics all serving
-  one coherent world. The approach corridor in this project is the same idea.
+  one coherent world. The single city in this project is the same idea.
 - **ishant periwal's portfolio** — obsessive detail. Every element considered. The
   feeling that the maker thought of everything anyone could think of.
 - **ky.fyi** — a playable piano and a button that spawns cats. Toys, not decoration.
@@ -46,12 +73,14 @@ does not mean scattered gimmicks. It means one committed world.
 
 ## What was borrowed from real flight sims
 
-The owner recorded six sessions across Infinite Flight and RFS/Aerofly. What to take:
+The owner recorded six sessions across Infinite Flight and RFS/Aerofly. What was taken, and
+what was dropped again when the city became one place:
 
-- **Green chevrons + magenta TARGET marker** showing the glideslope. Guidance that
-  shows the player where to go without flying for them.
+- ~~Green chevrons + magenta TARGET marker~~ showing the glideslope. Gone: they said where to fly and
+  nothing else. The rings that came after say what is there; that they also show the way is a bonus.
 - **Instruction popups from a captain figure** — the narrative slot, already proven.
-- **A rewind button.** No hard fail state on a portfolio, ever.
+- **A rewind button** (`R`): a landing to try by hand, from the air near the place. No fail state on a
+  portfolio, ever.
 - **Cockpit framing.** The pillars around a centred runway is a genuinely beautiful shot.
 
 What to reject:
@@ -68,32 +97,39 @@ What to reject:
 | Decision | Rationale |
 |---|---|
 | Pilot POV as the core view | The camera lives in the seat. Forces every UI element to be an instrument. Chase and wing views were added later (see `PROGRESS.md`) and cost nothing extra now that the aircraft is our own model with an exterior. |
-| Dark and realistic, not stylised | Changed by the owner on 2026-12-25: flat bright colours read as a cartoon. All four pads now sit between last light and first light. Darkness also makes realism affordable, because lamps, wet tarmac and a lit cockpit carry the picture and distant detail is not seen. |
-| Arcade flight, invisible funnel | Full control, cannot crash. Landing quality is the variable, not landing success. |
+| One city, four places to land | Changed by the owner on 2026-12-25. Four separate cities made the journey between them meaningless: there was nowhere to get to. In one city every place can be seen from the others, and going there is the point. |
+| Day, dusk, night; clear, haze, rain; or live | Added 2026-12-25. Whoever is reading picks the sky, or asks for the one outside their own window. It starts at dusk, because lamps, wet tarmac and a lit hall are what this looks best with. Realistic in all of them, not stylised. |
+| Who flies is asked at the start | Added 2026-12-25, in place of "it flies itself until asked", which nobody found out about. AUTO DRIVE is the first answer, because somebody who came to read should never have to learn to fly. It can be changed at any moment, from the overlay or by touching a key. Only a landing flown by hand is scored. |
+| The pad has to be seen | Added 2026-12-25. Bright paint, a lit ring, a beam that stands on it, and a camera that looks at it on the way down. Realism gives way here: a real pad from 300 m is a grey line. |
+| Every control means something here | Added 2026-12-25. A key shows a project, a skill or a job; a knob turns through them; the rest change the flight, the sky, the picture or the voice that reads aloud. No row of dimmers. |
+| Arcade flight, invisible help | Full control, cannot crash: it brakes before a wall, climbs over a roof, and is drawn to the middle of a deck it is nearly over. Landing quality is the variable, not landing success. |
 | Landing is graded, never failed | A visitor who rage-quits leaves with a negative impression of the owner. |
-| Five keys, one context action | W/S cyclic, A/D bank, E/Q (or Shift/Ctrl) collective, Space contextual, R rewind. Nothing else. |
+| One typeface, one yellow | Added 2026-12-25. Black, white and wayfinding yellow, in Helvetica: what airport signs are made of, on the boards, the buttons and the pages alike. Yellow is for what to do next. |
+| Five keys, one context action | W/S cyclic, A/D turn, E/Q (or Shift/Ctrl) collective, Space contextual, R a practice landing. Nothing else. |
 | Dry, professional ATC voice | Real radio phraseology. Restraint reads as authentic; jokes would cheapen it. |
-| Helipads: mix of real and invented | Real ones ground it, invented ones let the chapters be shaped freely. |
 | 15–20s loading screen is acceptable | Bought deliberately, to precompile shaders and fully resident assets. Zero jitter afterward is non-negotiable. |
 | No music in the cockpit | Engine, wind, and radio. Silence used deliberately. Music would fight immersion. |
-| Skip button, permanently visible | The gamble only works if there's an escape hatch to plain content. |
+| Plain page, permanently linked | The gamble only works if there's an escape hatch to plain content. |
 | Separate mobile experience | Not a shrunk desktop build. On-rails, look-around only. |
 
 ## The failure modes to design against
 
-1. **It reads as "great animator, unclear engineer."** The chapters and the skip page
+1. **It reads as "great animator, unclear engineer."** The pages and the plain page
    have to carry the technical substance. The sim is the vessel, not the cargo.
 2. **Any stutter.** One hitch destroys the illusion more thoroughly than low-poly
    models ever would. Smoothness is the product.
-3. **A visitor who can't land.** Guidance must be generous and visible. The
-   approach funnel must be invisible but firm. A hover is more forgiving than a
-   runway approach, which helps — but a pad is a much smaller target.
-4. **Never shipping.** The real risk. A beautiful 70%-built thing that's never live
+3. **A visitor who can't land.** The
+   autopilot is one key away at all times, and what helps somebody flying by hand must be
+   invisible but firm. A hover is more forgiving than a runway approach, which helps — but a
+   pad is a much smaller target.
+4. **Flying for its own sake.** If a part of the flight does not get the visitor to something about
+   the owner, it goes.
+5. **Never shipping.** The real risk. A beautiful 70%-built thing that's never live
    is worth less than an ugly one that is. Hence Phase 4 before Phase 5.
 
 ## Non-goals
 
 - Realistic flight dynamics
-- Realistic terrain or photogrammetry
-- Multiple aircraft, ATC vectoring, taxi navigation, weather systems
+- Real places, satellite imagery or photogrammetry. The city is invented and built in code
+- Multiple aircraft, ATC vectoring, taxi navigation, weather that has to be flown through
 - Anything that requires the visitor to read instructions before flying

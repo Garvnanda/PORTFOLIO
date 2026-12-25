@@ -3,11 +3,20 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { DEFAULT_SENSITIVITY, DEFAULT_SPEED, PRESET_LEVELS, type PresetLevel } from '../sim/presets';
 import { oneOf, safeStorage } from './persistence';
 
-/** The overhead panel. Everything on it survives a reload, when storage exists. */
+/** What a visitor has set, and finds again after a reload when storage exists. */
 export type Quality = 'auto' | 'high' | 'medium' | 'low';
 export const QUALITIES: readonly Quality[] = ['auto', 'high', 'medium', 'low'];
 
+/** The sky over the city. `live` keeps the other two as they are outside. */
+export const TIMES = ['day', 'dusk', 'night'] as const;
+export const WEATHERS = ['clear', 'haze', 'rain'] as const;
+export type Time = (typeof TIMES)[number];
+export type Weather = (typeof WEATHERS)[number];
+
 export interface Settings {
+  time: Time;
+  weather: Weather;
+  live: boolean;
   quality: Quality;
   hud: boolean;
   subtitles: boolean;
@@ -17,6 +26,9 @@ export interface Settings {
 }
 
 const DEFAULTS: Settings = {
+  time: 'dusk',
+  weather: 'clear',
+  live: false,
   quality: 'auto',
   hud: true,
   subtitles: true,
@@ -28,9 +40,12 @@ const DEFAULTS: Settings = {
 /** Storage is a trust boundary: it can hold an older build's shape, or a hand edit. */
 export function readSettings(saved: unknown): Settings {
   const s = (typeof saved === 'object' && saved !== null ? saved : {}) as Record<string, unknown>;
-  const flag = (key: 'hud' | 'subtitles' | 'sound') =>
+  const flag = (key: 'hud' | 'subtitles' | 'sound' | 'live') =>
     typeof s[key] === 'boolean' ? (s[key] as boolean) : DEFAULTS[key];
   return {
+    time: oneOf(s.time, TIMES, DEFAULTS.time),
+    weather: oneOf(s.weather, WEATHERS, DEFAULTS.weather),
+    live: flag('live'),
     quality: oneOf(s.quality, QUALITIES, DEFAULTS.quality),
     hud: flag('hud'),
     subtitles: flag('subtitles'),

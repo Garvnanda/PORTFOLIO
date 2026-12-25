@@ -1,4 +1,4 @@
-import { idealAltitude, PAD, START_DISTANCE } from './pad';
+import { APPROACH_HEIGHT, PADS, type Pad } from './pad';
 
 export interface Vec3 {
   x: number;
@@ -18,7 +18,7 @@ export interface Flight {
 
   pitch: number; // rad, positive = nose up
   roll: number; // rad, positive = right side down
-  heading: number; // rad, 0 = pointed at the pad
+  heading: number; // rad, 0 = up the river. See pad.ts
   prevPitch: number; // rad
   prevRoll: number; // rad
   prevHeading: number; // rad
@@ -38,6 +38,8 @@ export interface Flight {
   inPitch: number; // -1..1, from the keyboard — cyclic fore/aft
   inRoll: number; // -1..1 — cyclic lateral
   inThrottle: number; // -1..1 — collective
+  /** -1..1 — pedals, + to the right. No key has it: only the pedals themselves do. */
+  inYaw: number;
 
   /** 0..1 of flight RPM. Drives the blades and the rotor sound from one number. */
   rotor: number;
@@ -46,81 +48,64 @@ export interface Flight {
   /** Raised on touchdown by `checkGround`; the consumer lowers it. */
   justTouched: boolean;
 
-  // Written by approach.ts every step, read by the guidance meshes. Derived
-  // values live here rather than being recomputed per frame in the renderer.
-  distToPad: number; // m, negative once past the pad
-  latError: number; // m, +right of the pad centre in world terms (+X)
-  gsError: number; // m, + above the approach path
-  /** 0 = dead centre, 1 = at the funnel edge, >1 = being pushed back. */
-  funnelDev: number;
+  /** m along the ground to the pad it is bound for. Written every step by whoever is flying. */
+  distToPad: number;
 }
 
-/** Entry speed. A cruise-ish 78kt, comfortably inside what the cyclic commands. */
-const START_SPEED = 40; // m/s
+/** Going past a practice approach's starting point. Slow enough to have time to think. */
+const START_SPEED = 24; // m/s
 
 export const flight: Flight = createFlight();
 
 function createFlight(): Flight {
   return {
-    pos: { x: 0, y: 0, z: 0 },
-    prevPos: { x: 0, y: 0, z: 0 },
+    pos: { x: PADS[0].x, y: PADS[0].elevation, z: PADS[0].z },
+    prevPos: { x: PADS[0].x, y: PADS[0].elevation, z: PADS[0].z },
     pitch: 0,
     roll: 0,
     heading: 0,
     prevPitch: 0,
     prevRoll: 0,
     prevHeading: 0,
-    speed: START_SPEED,
+    speed: 0,
     latSpeed: 0,
     vs: 0,
     collective: 0,
     inPitch: 0,
     inRoll: 0,
     inThrottle: 0,
+    inYaw: 0,
     rotor: 0,
-    onGround: false,
+    onGround: true,
     justTouched: false,
     distToPad: 0,
-    latError: 0,
-    gsError: 0,
-    funnelDev: 0,
   };
 }
 
-/**
- * Puts the aircraft back on a stabilised approach, `dist` metres out and on the
- * approach path. Mutates in place — no allocation, so this is safe to call from
- * anywhere including mid-frame.
- */
-export function resetFlight(f: Flight, dist = START_DISTANCE): void {
-  f.pos.x = PAD.x;
-  f.pos.y = idealAltitude(PAD, dist);
-  f.pos.z = PAD.z - dist;
-  f.prevPos.x = f.pos.x;
-  f.prevPos.y = f.pos.y;
-  f.prevPos.z = f.pos.z;
-
-  f.pitch = 0;
-  f.roll = 0;
-  f.heading = 0;
-  f.prevPitch = 0;
-  f.prevRoll = 0;
-  f.prevHeading = 0;
-
-  f.speed = START_SPEED;
-  f.latSpeed = 0;
-  f.vs = 0;
-  f.collective = 0;
-
-  f.inPitch = 0;
-  f.inRoll = 0;
-  f.inThrottle = 0;
-
-  f.onGround = false;
+/** Everything at rest, at a point, facing a way. Mutates in place, so it is safe mid-frame. */
+function put(f: Flight, x: number, y: number, z: number, heading: number, speed: number): void {
+  f.pos.x = f.prevPos.x = x;
+  f.pos.y = f.prevPos.y = y;
+  f.pos.z = f.prevPos.z = z;
+  f.heading = f.prevHeading = heading;
+  f.pitch = f.prevPitch = f.roll = f.prevRoll = 0;
+  f.speed = speed;
+  f.latSpeed = f.vs = f.collective = 0;
+  f.inPitch = f.inRoll = f.inThrottle = f.inYaw = 0;
   f.justTouched = false;
+}
 
+/** Stands the aircraft on a pad, facing what there is to read. */
+export function park(f: Flight, pad: Pad): void {
+  put(f, pad.x, pad.elevation, pad.z, pad.heading, 0);
+  f.onGround = true;
+  f.distToPad = 0;
+}
+
+/** Puts it in the air `dist` metres out, pointed at the pad: another go at a landing. */
+export function startApproach(f: Flight, pad: Pad, dist: number, height = APPROACH_HEIGHT): void {
+  const { heading } = pad;
+  put(f, pad.x - Math.sin(heading) * dist, pad.elevation + height, pad.z - Math.cos(heading) * dist, heading, START_SPEED);
+  f.onGround = false;
   f.distToPad = dist;
-  f.latError = 0;
-  f.gsError = 0;
-  f.funnelDev = 0;
 }

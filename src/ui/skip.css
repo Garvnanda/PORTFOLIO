@@ -24,13 +24,15 @@ html[data-route='page'] {
   margin: 0 auto;
   padding: clamp(16px, 4vw, 44px);
   color: var(--ink);
-  font: 400 17px/1.6 'Segoe UI', system-ui, sans-serif;
+  font: 400 17px/1.6 'Helvetica Neue', Helvetica, Arial, sans-serif;
 }
 .plate h1,
 .plate h2,
 .plate h3,
-.leg__fix,
-.plate__contact span {
+.plate__contact span,
+.plate__index,
+.leg dt,
+.leg time {
   font-family: Bahnschrift, 'DIN Alternate', 'Roboto Condensed', 'Arial Narrow', sans-serif;
   font-stretch: condensed;
 }
@@ -91,62 +93,103 @@ html[data-route='page'] {
   font-weight: 500;
 }
 
-.plate__summary {
-  max-width: 62ch;
-  margin: 28px 0 36px;
-  font-size: 20px;
-  line-height: 1.5;
+.plate__index {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  padding: 12px 22px;
+  border: solid var(--rule);
+  border-width: 0 2px 2px;
+  font-size: 17px;
 }
 
-/* Each chapter is a leg: the fix it is flown to on the left, the route beside it. */
+/* Each section is a leg: what it is on the left, the route beside it. */
 .leg {
   display: grid;
   grid-template-columns: 150px minmax(0, 1fr);
-}
-.leg__fix {
-  display: flex;
-  flex-direction: column;
-  padding: 2px 18px 0 0;
-  color: var(--chart);
-  font-size: 16px;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
-.leg__fix span + span {
-  color: var(--soft);
-}
-.leg__body {
-  max-width: 62ch;
-  padding: 0 0 38px 28px;
-  border-left: 2px solid var(--chart);
+  margin-top: 40px;
+  scroll-margin-top: 20px;
 }
 .leg h2 {
-  margin: 0 0 10px;
-  font-size: 28px;
-  line-height: 1.1;
+  margin: 0;
+  padding-right: 16px;
+  color: var(--chart);
+  font-size: 23px;
+  line-height: 1.15;
+}
+.leg__body {
+  max-width: 66ch;
+  padding: 0 0 8px 28px;
+  border-left: 2px solid var(--chart);
+}
+.leg h3 {
+  margin: 0;
+  font-size: 23px;
+  line-height: 1.2;
 }
 .leg p {
   margin: 0 0 14px;
+}
+.leg .lead {
+  font-size: 20px;
+  line-height: 1.5;
 }
 .leg img {
   max-width: 100%;
   height: auto;
 }
-.project {
-  margin: 22px 0;
-}
-.project h3 {
+.leg ul,
+.leg ol {
   margin: 0;
-  font-size: 21px;
+  padding: 0;
+  list-style: none;
 }
-.project__role {
+.leg .where,
+.leg dt {
   color: var(--soft);
 }
-
-.plate__foot {
-  margin-top: 12px;
-  padding-top: 16px;
-  border-top: 2px solid var(--rule);
+.project {
+  padding-bottom: 34px;
+  scroll-margin-top: 20px;
+}
+.project h3 {
+  margin-bottom: 6px;
+}
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 34px;
+  margin: 0 0 14px;
+}
+.facts dt {
+  font-size: 15px;
+}
+.facts dd {
+  margin: 0;
+}
+.tags,
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+}
+.tags {
+  color: var(--soft);
+}
+.groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 26px;
+}
+.groups a {
+  margin-left: 10px;
+  font-size: 15px;
+}
+.timeline li {
+  padding-bottom: 24px;
+}
+.timeline time {
+  color: var(--chart);
 }
 
 @media (max-width: 640px) {
@@ -158,17 +201,15 @@ html[data-route='page'] {
     border-top: 2px solid var(--rule);
     border-left: 0;
   }
-  .leg__fix {
-    flex-direction: row;
-    gap: 12px;
-    padding-bottom: 6px;
+  .leg h2 {
+    padding-bottom: 10px;
   }
   .leg__body {
     padding-left: 18px;
   }
 }
 @media print {
-  .plate__foot {
+  .plate__index {
     display: none;
   }
 }

@@ -1,0 +1,106 @@
+/* The site's own bar, along the top of everything but the start screen. */
+.bar {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  box-sizing: border-box;
+  height: 52px;
+  padding: 0 18px;
+  background: linear-gradient(rgb(6 8 10 / 86%), rgb(6 8 10 / 72%) 72%, transparent);
+  color: #f2f0ea;
+  font: 600 13px/1 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  letter-spacing: 0.04em;
+}
+.bar > :not(.panel) button,
+.bar > button,
+.bar a {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.bar :focus-visible {
+  outline: 2px solid #7fd0ff;
+  outline-offset: -2px;
+}
+.bar__who {
+  display: grid;
+  gap: 5px;
+  padding: 0;
+  text-align: left;
+}
+.bar__who strong {
+  color: #fff;
+  font-size: 15px;
+  letter-spacing: 0.03em;
+}
+.bar__who span {
+  color: #d5d2ca;
+  font-size: 11px;
+}
+.bar nav {
+  margin-inline: auto;
+}
+.bar ul {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bar nav button {
+  position: relative;
+  height: 52px;
+  padding: 0 15px;
+}
+.bar nav button:hover,
+.bar__else > :hover {
+  color: #fff;
+  background: rgb(255 255 255 / 8%);
+}
+/* What has been read is ticked off; what is being read is underlined. */
+.bar nav button[aria-current] {
+  box-shadow: inset 0 -3px #ffc81e;
+  color: #fff;
+}
+.bar__else {
+  display: flex;
+}
+.bar__else > * {
+  display: grid;
+  place-items: center;
+  height: 52px;
+  padding: 0 12px;
+  color: #d5d2ca !important;
+}
+
+@media (max-width: 1020px) {
+  .bar {
+    flex-wrap: wrap;
+    gap: 0 12px;
+    height: 104px;
+    padding: 0;
+  }
+  .bar__who {
+    height: 52px;
+    padding-left: 16px;
+    align-content: center;
+  }
+  .bar__else {
+    margin-left: auto;
+  }
+  .bar nav {
+    order: 3;
+    width: 100%;
+    margin: 0;
+    overflow-x: auto;
+    border-top: 1px solid rgb(255 255 255 / 10%);
+    scrollbar-width: none;
+  }
+}

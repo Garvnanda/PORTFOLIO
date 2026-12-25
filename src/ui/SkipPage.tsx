@@ -1,12 +1,13 @@
-import { CHAPTERS, type Block, type Chapter } from '../content/chapters';
-import { PROFILE } from '../content/profile';
+import { EDUCATION, EXPERIENCE, PROFILE, PROJECTS, SECTIONS, type SectionId } from '../content/portfolio';
+import { ENTRIES, written } from '../store/library';
+import { ContactList, ProjectBody, SkillGroups, Timeline, TITLE, Words } from './parts';
 import './skip.css';
 
 /**
- * Everything the simulator holds, without the simulator.
+ * Everything the cockpit holds, without the cockpit.
  *
- * Laid out like an approach plate — the one-page chart a pilot reads in ten seconds
- * before a landing — because that is exactly the reading this page is for: who, how
+ * Laid out like an approach plate, the one-page chart a pilot reads in ten seconds
+ * before a landing, because that is exactly the reading this page is for: who, how
  * to reach them, then the detail in order. No Three, no store, no images above the
  * fold; it is its own chunk (see main.tsx).
  */
@@ -15,66 +16,59 @@ export default function SkipPage() {
     <div className="plate">
       <header className="plate__head">
         <div className="plate__who">
-          <h1>{PROFILE.name}</h1>
-          <p>{PROFILE.role}</p>
+          <h1>{ENTRIES.about[0].name}</h1>
+          <p>{ENTRIES.about[0].note}</p>
+          {PROFILE.cv && (
+            <p>
+              <a href={PROFILE.cv}>CV</a>
+            </p>
+          )}
         </div>
         <nav aria-label="Contact" className="plate__contact">
-          <ul>
-            {PROFILE.contact.map((c) => (
-              <li key={c.label}>
-                <span>{c.label}</span>
-                {c.href ? <a href={c.href}>{c.value}</a> : <b>{c.value}</b>}
-              </li>
-            ))}
-          </ul>
+          <ContactList />
         </nav>
       </header>
+      <nav aria-label="On this page" className="plate__index">
+        {SECTIONS.slice(0, -1).map((s) => (
+          <a key={s.id} href={`#${s.id}`}>
+            {TITLE[s.id]}
+          </a>
+        ))}
+        <a href="/">Fly it instead</a>
+      </nav>
 
       <main>
-        <p className="plate__summary">{PROFILE.summary}</p>
-        {CHAPTERS.map((chapter) => (
-          <ChapterSection key={chapter.id} chapter={chapter} />
-        ))}
+        <Leg id="about">
+          <p className="lead">{written(PROFILE.summary, 'One or two sentences on what you do go here.')}</p>
+          <Words of={PROFILE.about} />
+        </Leg>
+        <Leg id="projects">
+          {PROJECTS.map((_, i) => (
+            <article key={i} className="project" id={`project-${i + 1}`}>
+              <h3>{ENTRIES.projects[i].name}</h3>
+              <ProjectBody item={i} />
+            </article>
+          ))}
+        </Leg>
+        <Leg id="skills">
+          <SkillGroups />
+        </Leg>
+        <Leg id="experience">
+          <Timeline of={EXPERIENCE} kind="Job" />
+        </Leg>
+        <Leg id="education">
+          <Timeline of={EDUCATION} kind="Study" />
+        </Leg>
       </main>
-
-      <footer className="plate__foot">
-        <a href="/">Fly it instead</a>
-      </footer>
     </div>
   );
 }
 
-function ChapterSection({ chapter }: { chapter: Chapter }) {
+function Leg({ id, children }: { id: SectionId; children: React.ReactNode }) {
   return (
-    <section className="leg" aria-labelledby={chapter.id}>
-      <div className="leg__fix">
-        <span>{chapter.code}</span>
-        <span>{chapter.pad}</span>
-      </div>
-      <div className="leg__body">
-        <h2 id={chapter.id}>{chapter.title}</h2>
-        {chapter.blocks.map((block, i) => (
-          <BlockView key={i} block={block} />
-        ))}
-      </div>
+    <section className="leg" id={id} aria-labelledby={`${id}-title`}>
+      <h2 id={`${id}-title`}>{TITLE[id]}</h2>
+      <div className="leg__body">{children}</div>
     </section>
   );
-}
-
-function BlockView({ block }: { block: Block }) {
-  switch (block.kind) {
-    case 'text':
-      return <p>{block.body}</p>;
-    case 'project':
-      return (
-        <article className="project">
-          <h3>{block.link ? <a href={block.link}>{block.name}</a> : block.name}</h3>
-          <p className="project__role">{block.role}</p>
-          <p>{block.body}</p>
-        </article>
-      );
-    case 'image':
-    case 'window':
-      return block.src ? <img src={block.src} alt={block.alt} loading="lazy" /> : null;
-  }
 }

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { applyDrag, look, resetLook, stepSeatLook } from './look';
+import { applyDrag, leanTo, look, lookAhead, resetLook, stepLean, stepSeatLook } from './look';
 
 const DEG = Math.PI / 180;
 
@@ -68,5 +68,40 @@ describe('stepSeatLook', () => {
     applyDrag(-100_000, 0);
     for (let i = 0; i < 600; i++) stepSeatLook(1 / 60, false);
     expect(look.yaw).toBeCloseTo(70 * DEG, 6);
+  });
+});
+
+describe('leaning in', () => {
+  const settle = () => {
+    for (let i = 0; i < 200; i++) stepLean(1 / 60);
+  };
+
+  it('goes to a screen, stays, and comes back out on a second click', () => {
+    leanTo(-0.4, -0.1, 0.3);
+    settle();
+    for (let i = 0; i < 600; i++) stepSeatLook(1 / 60, true);
+    expect([look.yaw, look.pitch, look.zoom].map((v) => +v.toFixed(3))).toEqual([-0.4, -0.1, 0.3]);
+    leanTo(-0.4, -0.1, 0.27); // the same screen, asked for through the wider lens of a faster aircraft
+    settle();
+    expect(look).toEqual({ yaw: expect.closeTo(0, 2), pitch: expect.closeTo(0, 2), zoom: 1 });
+  });
+
+  it('goes straight from one screen to another', () => {
+    leanTo(-0.4, -0.1, 0.3);
+    settle();
+    leanTo(0.2, -0.3, 0.4);
+    settle();
+    expect(look.zoom).toBeCloseTo(0.4, 3);
+  });
+
+  it('is let go of by a drag, and by looking ahead', () => {
+    leanTo(-0.4, -0.1, 0.3);
+    applyDrag(10, 0);
+    const { yaw } = look;
+    settle();
+    expect(look.yaw).toBe(yaw);
+    lookAhead();
+    settle();
+    expect(look.zoom).toBe(1);
   });
 });

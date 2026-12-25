@@ -17,9 +17,10 @@ Read them in this order. Do not skip any.
 
 ## The one-line summary
 
-A browser flight simulator, from the pilot's seat, where landing at each of four
-helipads opens a chapter of the owner's life on the aircraft's flight display.
-Five keys. Locked 60fps. Zero jitter. A skip button for people who just want the resume.
+A portfolio laid out as one city, with a helicopter to get between its four places, flown by you or by
+itself: About, Projects, Experience, Contact. A split-flap board on the terminal at each one lists the content; the cockpit
+opens it too.
+Locked 60fps. Zero jitter. A plain page for people who just want the resume.
 
 ## Ground rules you must not violate
 

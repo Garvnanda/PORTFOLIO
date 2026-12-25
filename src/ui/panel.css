@@ -1,15 +1,15 @@
-/* The departure board and the overhead panel: the two places the visitor stops
-   flying to choose something. Opaque enough to read over any of the four skies. */
+/* The list of stops and the settings: the two places the visitor stops flying to choose
+   something. Opaque enough to read over any of the four skies. */
 .panel {
   position: fixed;
   z-index: 6;
   box-sizing: border-box;
-  max-height: calc(100dvh - 72px);
+  max-height: calc(100dvh - 128px);
   padding: 22px 26px;
   overflow-y: auto;
   background: rgb(10 14 17 / 94%);
   color: #cfe6df;
-  font: 13px/1.4 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font: 13px/1.4 'Helvetica Neue', Helvetica, Arial, sans-serif;
   letter-spacing: 0.06em;
 }
 .panel--board {
@@ -18,20 +18,20 @@
   width: min(820px, 94vw);
   transform: translate(-50%, -50%);
 }
-.panel--overhead {
+.panel--settings {
   top: 58px;
   right: 18px;
   width: min(400px, calc(100vw - 36px));
 }
 .panel__title {
   margin: 0 0 16px;
-  color: #ffb020;
+  color: #ffc81e;
   font-size: 17px;
   font-weight: 600;
 }
 .panel__sub {
   margin: 22px 0 4px;
-  color: #ffb020;
+  color: #ffc81e;
   font-size: 13px;
   font-weight: 600;
 }
@@ -41,8 +41,7 @@
   cursor: pointer;
 }
 .panel :focus-visible,
-.choice input:focus-visible + span,
-.overhead-button:focus-visible {
+.choice input:focus-visible + span {
   outline: 2px solid #7fd0ff;
   outline-offset: 1px;
 }
@@ -55,20 +54,6 @@
 }
 .panel__close:hover {
   color: #ffffff;
-}
-
-.overhead-button {
-  position: fixed;
-  top: 14px;
-  right: 178px;
-  z-index: 6;
-  padding: 9px 12px;
-  border: 0;
-  background: rgb(6 10 13 / 55%);
-  color: #dfe9ec;
-  font: 500 11px/1 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  letter-spacing: 0.1em;
-  cursor: pointer;
 }
 
 /* --- Departure board --- */
@@ -85,7 +70,7 @@
 }
 .board button {
   display: grid;
-  grid-template-columns: 1.5em minmax(0, 1.6fr) 1.1fr 1.2fr 5.5em 5em;
+  grid-template-columns: 1.5em minmax(0, 1.6fr) 1.1fr 1.2fr 5em;
   gap: 14px;
   align-items: baseline;
   width: 100%;
@@ -101,7 +86,7 @@
   color: #ffffff;
 }
 .board__no {
-  color: #ffb020;
+  color: #ffc81e;
 }
 .board__name small {
   color: #9fb8bd;
@@ -110,9 +95,8 @@
 .board__stamp {
   color: #9fb8bd;
 }
-.board__stamp[data-stamped='true'],
-.logbook li[data-stamped='true'] {
-  color: #7de3c3;
+.board__stamp[data-stamped='true'] {
+  color: #ffc81e;
 }
 
 /* --- Segmented choice, on native radios so the arrows already work --- */
@@ -143,7 +127,7 @@
   cursor: pointer;
 }
 .choice input:checked + span {
-  background: #ffb020;
+  background: #ffc81e;
   color: #14100a;
 }
 
@@ -172,15 +156,11 @@
   background: #3b474d;
 }
 .switch[aria-checked='true'] .switch__light {
-  background: #7de3c3;
-  box-shadow: 0 0 8px #7de3c3;
+  background: #ffc81e;
+  box-shadow: 0 0 8px #ffc81e;
 }
 
 /* --- Logbook --- */
-.logbook__total {
-  margin: 0 0 10px;
-  color: #9fb8bd;
-}
 .logbook {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -217,12 +197,8 @@
     color: #9fb8bd;
     font-size: 11px;
   }
-  .board__best {
-    grid-row: 1;
-    grid-column: 3;
-  }
   .board__stamp {
-    grid-row: 2;
+    grid-row: 1;
     grid-column: 3;
     text-align: right;
   }

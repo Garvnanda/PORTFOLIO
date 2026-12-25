@@ -1,5 +1,5 @@
 import { clamp, groundDrift } from './flightModel';
-import type { Pad } from './pad';
+import { DECK_RADIUS, distanceTo, type Pad } from './pad';
 import type { Flight } from './state';
 
 /**
@@ -75,15 +75,12 @@ export function verdictFor(fpm: number): string {
 export function grade(f: Flight, pad: Pad): Grade {
   const fpm = Math.abs(f.vs) * MS_TO_FPM;
 
-  // Radial, not lateral: a pad can be missed long and short as easily as left
-  // and right, which was never true of a 3km runway.
-  const dx = f.pos.x - pad.x;
-  const dz = f.pos.z - pad.z;
-  const offset = Math.sqrt(dx * dx + dz * dz);
+  // Radial, not lateral: a pad can be missed long and short as easily as left and right.
+  const offset = distanceTo(pad, f.pos.x, f.pos.z);
 
   const drift = groundDrift(f);
   const headingError = normaliseAngle(f.heading - pad.heading);
-  const onPad = offset <= pad.deckRadius;
+  const onPad = offset <= DECK_RADIUS;
 
   let score = 100;
   score -= Math.max(0, fpm - FREE_FPM) * 0.08;

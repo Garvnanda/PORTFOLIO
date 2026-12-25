@@ -1,78 +1,53 @@
 import { describe, expect, it } from 'vitest';
 import { contextAction } from './context';
-import { flight, resetFlight, type Flight } from './state';
+import { PADS } from './pad';
+import { flight, park, startApproach, type Flight } from './state';
 
-function airborne(alt: number, vs = -3): Flight {
-  const f = flight;
-  resetFlight(f);
-  f.pos.y = alt;
-  f.vs = vs;
-  f.onGround = false;
-  return f;
+function airborne(): Flight {
+  startApproach(flight, PADS[1], 300);
+  return flight;
 }
 
 function landed(speed = 0, latSpeed = 0): Flight {
-  const f = flight;
-  resetFlight(f);
-  f.onGround = true;
-  f.speed = speed;
-  f.latSpeed = latSpeed;
-  return f;
+  park(flight, PADS[1]);
+  flight.speed = speed;
+  flight.latSpeed = latSpeed;
+  return flight;
 }
 
 describe('contextAction', () => {
-  it('offers START during the briefing, whatever the aircraft is doing', () => {
-    expect(contextAction(airborne(600), 'briefing')).toBe('START');
+  it('opens the place at once for whoever would rather not wait for the flight', () => {
+    expect(contextAction(airborne(), 'flying', false, false, false)).toBe('OPEN NOW');
   });
 
-  it('offers nothing while a chapter is open', () => {
-    expect(contextAction(landed(), 'chapter')).toBeNull();
+  it('offers the autopilot to whoever is flying by hand, or came down somewhere else', () => {
+    expect(contextAction(airborne(), 'flying', false, true, false)).toBe('AUTOPILOT');
+    expect(contextAction(landed(), 'landed', false, true, false)).toBe('AUTOPILOT');
   });
 
-  /**
-   * GEAR UP and GEAR DOWN are gone with the pivot — the aircraft has skids, so
-   * both prompts were describing a control the aircraft does not have. Nothing
-   * has earned the freed slot, so in the air there is simply nothing to say.
-   */
-  it('says nothing at all in flight, at any altitude, climbing or descending', () => {
-    for (const alt of [100, 500, 900, 3000]) {
-      for (const vs of [-5, 0, 5]) {
-        expect(contextAction(airborne(alt, vs), 'flying')).toBeNull();
-      }
-    }
+  it('offers to set it down once that is all there is left to do', () => {
+    const f = airborne();
+    f.distToPad = 20;
+    expect(contextAction(f, 'flying', false, true, false)).toBe('LAND');
+    expect(contextAction(f, 'flying', false, false, false)).toBe('OPEN NOW');
+    f.distToPad = 60;
+    expect(contextAction(f, 'flying', false, true, false)).toBe('AUTOPILOT');
   });
 
-  it('offers the chapter once settled, and not before', () => {
-    expect(contextAction(landed(6), 'landed')).toBeNull();
-    expect(contextAction(landed(0.5), 'landed')).toBe('OPEN CHAPTER');
+  it('offers what is at the pad, and then the next one', () => {
+    expect(contextAction(landed(), 'landed', false, false, true)).toBe('READ');
+    expect(contextAction(landed(), 'landed', false, true, true)).toBe('READ');
+    expect(contextAction(landed(), 'landed', true, false, true)).toBe('NEXT');
   });
 
-  it('moves on to DEPART once this landing has been read', () => {
-    expect(contextAction(landed(), 'landed', true)).toBe('DEPART');
+  /** A helicopter can be stationary on its nose axis while sliding sideways off the pad. */
+  it('waits for it to stop, sideways too', () => {
+    expect(contextAction(landed(6), 'landed', false, true, true)).toBeNull();
+    expect(contextAction(landed(0, 6), 'landed', false, true, true)).toBeNull();
+    expect(contextAction(landed(0.5), 'landed', false, true, true)).toBe('READ');
   });
 
-  it('is silent while nobody is flying', () => {
-    for (const phase of ['boot', 'board', 'cruise'] as const) {
-      expect(contextAction(landed(), phase)).toBeNull();
-    }
-  });
-
-  /**
-   * A helicopter can be stationary on its nose axis while sliding sideways off
-   * the pad, which the fixed-wing check — forward speed only — called stopped.
-   */
-  it('counts sideways drift as still moving', () => {
-    expect(contextAction(landed(0, 6), 'landed')).toBeNull();
-  });
-
-  it('never offers two things at once', () => {
-    // Whatever the state, the prompt is one label or nothing — that is the
-    // entire premise of a single context key.
-    for (const alt of [100, 900, 3000]) {
-      for (const vs of [-5, 0, 5]) {
-        const label = contextAction(airborne(alt, vs), 'flying');
-        expect(label === null || typeof label === 'string').toBe(true);
-      }
-    }
+  it('is silent on the start screen and behind a page', () => {
+    for (const phase of ['boot', 'page'] as const) expect(contextAction(landed(), phase, false, false, true)).toBeNull();
   });
 });

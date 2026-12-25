@@ -6,16 +6,222 @@ A phase is done only when its exit criterion passes.
 **Current phase:** Phases 3 to 7 are built. The project is waiting on the owner for five
 things, and on nothing else:
 
-1. **Fly it.** The rotary feel has never been signed off by a person (Phase 1's exit,
-   re-run). It lands by script using real key presses on pads 1 and 4, which proves it is
-   possible, not that it is good. The rebuilt look of all four pads needs the same eye.
-2. **Listen to it.** The audio plays without errors, but nobody has heard it.
-3. **Write the content** — Phase 8. `content/chapters.ts`, `content/radio.ts`,
-   `content/profile.ts`, and the title in `index.html`.
+1. **Write the content** — Phase 8. `content/portfolio.ts` first, then `content/radio.ts` and the
+   title in `index.html`. Until then every board and page shows stand-ins ("PROJECT 1").
+2. **Fly it by hand.** The feel has never been signed off by a person (Phase 1's exit).
+3. **Listen to it.** The audio plays without errors, but nobody has heard it.
 4. **Deploy** — `vercel login`, then `vercel --prod`. The CLI's stored token is invalid.
 5. **The stranger test**, once there is a URL.
 
-See "2026-12-24: phases 3 to 7" for what was built, measured and changed.
+---
+
+## 2026-12-25: who flies, and something to do on the way
+
+The owner liked the one city, and asked for: far more for the visitor to do, helipads that can be seen,
+a choice of auto drive or manual at the start, and better flying in both. `IDEA.md`, `PRD.md`,
+`ARCHITECTURE.md`, `TECHNICAL.md` and `README.md` are changed to match.
+
+**The choice**
+- The start screen asks: AUTO DRIVE or MANUAL. It stays as chosen from flight to flight, and the same two
+  words at the bottom right change it. A phone has nothing to fly with and gets one START button.
+
+**Something to do**
+- On every flight there is a ring of light for each thing that is kept at the place ahead, five at most.
+  Each one flown through sounds the next note and puts up a line, PROJECT 2, that opens that page.
+- By hand, an instructor names one key at a time, and that key lights up on the screen, where it can be
+  held too. After the landing: the score, the rings, and the best so far at that pad.
+- Wherever the visitor stands there is a button for each of the other places.
+
+**Pads that can be seen**
+- Fresh white and yellow paint on a darker deck, rings twice as broad, an H of 5.4 m where it was 4.2, a
+  dashed white ring on the apron and a yellow one round it, bigger lights, and lights in the ring. A beam of light stands on the pad it is bound for, and
+  fades once the H can be made out. The name says how far it is, and at the edge of the picture an
+  arrow points the way.
+- The camera behind the aircraft climbs and looks down on the way in, so the H is in the picture to the end.
+  From the seat the panel hides any pad inside 40 m, as it does in the real thing. The pilot sits up to put
+  that off, and the hover display takes over.
+
+**Auto drive**
+- Curves instead of three straight parts, banking in the turns, coming in forwards with the board ahead.
+  18 to 23 seconds. It used to come in sideways, turning on the spot.
+- BEST VIEW cuts between four cameras: beside the pad, outside, the seat, beside the other pad. Picking a
+  view turns that off.
+
+**Manual**
+- A and D turn it at any speed. They used to slide it sideways when it was slow, and nobody could tell why.
+- It turns in half the room, climbs twice as fast, and S stops it in half the distance. Q can be held all
+  the way down: a cushion of air takes the last of it.
+- Hands off, it keeps to the line and the height of the next ring, slows down for the pad, and turns to
+  face the board over it. TAKE OFF FOR X lifts off by itself; over the pad SPACE is LAND IT FOR ME.
+- A unit test flies all twelve pairs of pads doing nothing but what the instructor says, a third of a
+  second late: on the right pad, facing the board, within 40 seconds, every time.
+
+**Found by flying it in the browser**
+- Below 60 frames a second the take-off by hand put an end to itself: the second physics step in a frame
+  took the first one's own lever for the visitor's.
+- Down in the river, FLY ME TO ABOUT did not fly anybody anywhere once MANUAL had been chosen.
+- Names over the city ran under the panels in the corners; on a phone the prompt ran under the view buttons.
+
+**Measured** over 360 positions on all twelve routes, day and night, four cameras:
+
+| | Worst found | Ceiling |
+|---|---|---|
+| Draw calls | 53, leaving ABOUT, chase view | 100 |
+| Triangles | 147,598, leaving ABOUT for EXPERIENCE, from the seat | 150k |
+
+The triangles are close. Whatever is added next has to be paid for with something taken out.
+
+---
+
+## 2026-12-25: one city, four places, any sky
+
+The owner, looking at it as a stranger would: the idea is good, the execution is not. What is the
+point of flying and landing? Everything must be there for a reason. One world with four places to land,
+not four worlds. Day, night, haze, and the weather as it is now. And of the first answer to that, with
+the content on black panels round the pads: "like ai generated posters standing in air".
+
+This replaces the four cities, the approach funnel, the chevrons, the cruise through cloud and the
+board of stops. `IDEA.md`, `PRD.md`, `ARCHITECTURE.md`, `TECHNICAL.md` and `IMPLEMENTATION.md` are
+changed to match.
+
+**One city**
+- Four pads: an island (ABOUT), a roof among the towers (PROJECTS), the next island (EXPERIENCE), a
+  park (CONTACT). Each can be seen from the first.
+- At each a terminal: stone end walls, a timber soffit with lamps in it, a hall behind glass, the name
+  on the roof in letters, and across the front a split-flap board listing what is kept there. It turns
+  to its text as somebody arrives. Pointing at a row shows it on the panel; a click opens it.
+- The names of the places stand over the roofs, each with a line down to its own. A click flies there.
+
+**Getting there**
+- The autopilot plans one smooth curve, 13 to 21 seconds, over every roof on the way.
+- By hand it brakes before walls, climbs over roofs, and is drawn to the middle of a deck.
+- Closing a page leaves the visitor on the pad where that page belongs.
+
+**The sky**
+- DAY, DUSK, NIGHT by CLEAR, HAZE, RAIN, easing from one to the next. LIVE follows the real time and
+  weather (Open-Meteo, position rounded to 0.1°, only when asked), or the clock alone.
+
+**The look of everything on top**
+- The nose camera tilts up on a pad and a phone held upright turns to the left, so that the board is in
+  the picture. The letters on the roofs are lit at night and dark metal by day.
+- One typeface and one yellow, from airport signs. The stack of boxes at the bottom right is two lines
+  of words. The equipment hut on every pad is gone: it had no reason to be there.
+
+**Measured**, on the integrated Intel GPU, power scheme "Silent", 1904 x 905, in a headless Chrome:
+
+| | Worst found | Ceiling |
+|---|---|---|
+| Draw calls | 53, taking off from ABOUT, chase view | 100 |
+| Triangles | 145,798, in flight to PROJECTS, from the seat | 150k |
+| Model textures | 50 MB | 150 MB in all |
+| Download | 4.7 MB | 40 MB |
+
+- First flight, at full resolution: 60 fps on average, 1% of frames over 27.7 ms. Not a locked 60.
+- After the first page is opened the low tier is on: 74 fps on a roof, 82 in flight, 1% over 20.9 ms.
+- 331 unit tests and 46 browser tests pass. The owner's own Chrome was looked at but not timed with the
+  terminals in it: its display was off, and Chrome draws once a second then.
+
+**Bugs found and fixed on the way**
+- Put under the ground, the aircraft stayed there: running into a wall is undone by going back to where
+  it was, and that was under the ground as well.
+- On a screen with one pixel to a pixel, stepping down from the high tier went to a middle tier of the
+  same resolution and saved nothing. It goes straight to the low one now.
+- The specks on the deck were squares of up to seven centimetres. From the nose camera they looked like
+  what they were. The grain is in the shader now.
+- Names held at the top of the window lay over the panel when looking down at it.
+- The check for shaders compiled in flight counted the ones its own measuring had caused.
+
+---
+
+## 2026-12-25: a portfolio first
+
+The owner flew it and still found it incomplete: buttons without meaning, a row of brightness
+knobs, levers that did not move, traffic made of boxes. And the larger point: it is a portfolio,
+not a game. People should come, interact, and get to know its owner. This changes the concept, so
+`IDEA.md`, `PRD.md`, `ARCHITECTURE.md` and the rest are rewritten to match.
+
+**The portfolio**
+- Six sections instead of four chapters, open from anywhere at any time: a bar along the top, the
+  panel's screens, keys and lamps, the computer's search, or a landing. All from one file,
+  `content/portfolio.ts`, still `PLACEHOLDER` throughout.
+- The start screen says whose site it is. The aircraft flies itself; SPACE or the stick takes over.
+  Only a landing flown by hand is scored.
+- The seat leans in to the panel to read, and back to fly or to look down.
+
+**The cockpit**
+- Every control rethought. Keys show and open projects, skills and jobs, and light when they are
+  the one showing; knobs turn through them. Others change the hour, the weather, the city, the
+  traffic, the paint, the autopilot's speed, the voice that reads aloud. The dimmers are gone.
+- Keys sink and flash, knobs turn by dragging, each kind has its own sound, and pointing at
+  anything says what it does and what it is set to.
+- Stick, collective and pedals follow the flight and can be dragged to fly it.
+
+**The city**
+- Saloons, hatchbacks, 4x4s, vans and buses with windows, wheels, lamps and light on the road, each
+  lane at one speed and never touching.
+
+**Smoother** in the owner's own Chrome at 1920x889, quality HIGH, "Silent" power plan: 57 to 62 fps,
+slowest hundredth of frames 19 to 21ms. 37 to 40 draw calls, 139k triangles, 50MB of model textures.
+- The screens were drawn by the graphics chip, which then waited for itself at every upload. The
+  slowest twentieth of frames went from 41ms to 20ms.
+- Nothing is drawn behind an open page: 38 fps to 144 while reading.
+
+**Tests:** 313 unit tests; 43 browser tests, which click all 196 controls, drag a knob and the
+stick, open every section from the air and land by autopilot.
+
+`@react-three/drei` is uninstalled: nothing used it any more.
+
+---
+
+## 2026-12-25: a real aircraft, a real city, and a cockpit that works
+
+The owner still found it cartoonish: shapes floating when zoomed out, no shadows on parts, a
+bland world, and buttons that did nothing. Asked for more metal, better colours, more detail
+than the EC135 model had, every button embedded and working, and roads, trees and buildings.
+Third-party assets are allowed again. This replaces "every model must be ours" from the same day.
+
+**Aircraft**
+- The EC135 is back, rebuilt by `scripts/build-aircraft.mjs`: crew and stretcher dropped, every
+  knob, key and lever found and numbered, and how much sky each vertex sees stored as shading.
+  That is the soft shadow between parts, at no cost per frame. `build-livery.py` removes the
+  real operator's livery, logos and registration and leaves our own gunmetal and copper.
+- Its shadow is its own outline, drawn once from above; it sharpens as the skids come down.
+- Metal reflects the pad's own sky with a lit skyline under it. The landing light and the
+  searchlight fall on the ground, water and walls.
+
+**Cockpit**
+- 196 controls, each with its own name and its own job (`content/cockpit.ts`), all of them part of
+  the panel's mesh. Nine screens and five round gauges show live data. Clicking a screen leans in.
+- The chapter page sits on the main screen inside its own metal frame.
+
+**World** (`scene/city.ts` and what draws it)
+- An island helipad in a river that runs under the whole approach, through a city: streets with
+  markings and crossings, shops, traffic, street lamps, parks, trees, bridges and towers. A
+  different city for each pad. Water, wet asphalt and glass reflect it.
+
+**Bugs found and fixed on the way**
+- Painting the city's shade on a GPU canvas hung the owner's Intel driver four times
+  (LiveKernelEvent 141). It is done on the CPU now, as one path. Not seen since.
+- A browser that refuses WebGL left the start screen waiting for ever. It gets the plain page now.
+- Clicking a screen a second time did not lean back out while the speed was changing.
+
+**Measured** in Chrome at 1904x905, Intel UHD, "Silent" power plan, on mains:
+
+| View | Medium | Low |
+|---|---|---|
+| Seat, on the approach | 53 fps | 67 fps |
+| Seat, on the pad | 48 fps | 61 fps |
+| Third person, at the pad | 46 fps | 60 fps |
+
+At most 41 draw calls, 133k triangles, 50MB of model textures; `public/` is 3.1MB. Medium misses 60
+on this machine, so the site steps itself down to low during the briefing. That is resolution and
+nothing else. Not yet measured on the "Balanced" or "Performance" plan.
+
+**Tests:** 303 unit tests, including one per control. The browser suite clicks every control with a
+real mouse except the two that leave the page or fill the screen, which it only points at.
+
+**Decided by the owner, 2026-12-25: FXAA stays.** It is not on the effects list in `CLAUDE.md`, but the
+cockpit's long edges crawl without it.
 
 ---
 

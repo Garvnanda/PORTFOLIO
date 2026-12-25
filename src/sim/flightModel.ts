@@ -1,6 +1,6 @@
 import { windAt } from './conditions';
 import type { Flight } from './state';
-import { groundHeight, PAD } from './pad';
+import { groundHeight } from './site';
 
 /**
  * Seven constants. This is the entire flight model — there is no physics engine
@@ -25,9 +25,10 @@ import { groundHeight, PAD } from './pad';
  *    directly instead of pitch driving it through airspeed. This is what makes
  *    a pad landing possible at all — on the old model, arresting a descent
  *    meant raising the nose, which also killed the speed holding you up.
- * 3. **Bank does two different things depending on how fast you are going.**
- *    At speed it turns the aircraft. In a hover it slides it sideways, because
- *    that is what a helicopter does and it is how you line up on a pad.
+ * 3. **A and D always turn it.** At speed that is a banked turn; in a hover it is the
+ *    pedals, nearly flat. It used to slide sideways there instead, as the real thing does,
+ *    and nobody who tried it could tell why the same key did two things. What the slide was
+ *    for, stepping onto the middle of a pad, is in `assist.ts` now.
  *
  * Mutated live by the leva panel in dev, which is why it is a plain object and
  * not a frozen const.
@@ -35,11 +36,11 @@ import { groundHeight, PAD } from './pad';
 export const TUNING = {
   CYCLIC_RATE: 1.1, // rad/s — how fast attitude moves at full cyclic
   BANK_RATE: 1.6, // rad/s
-  TURN_GAIN: 0.9, // rad/s of heading per rad of bank, once moving
-  MAX_SPEED: 55, // m/s — full nose-down settles here (107kt)
-  DRAG_K: 0.45, // 1/s — how quickly speed follows the cyclic
-  COLLECTIVE_K: 5, // m/s of vertical speed at full collective
-  COLLECTIVE_LAG: 2.0, // 1/s — rotor inertia, the beat before it climbs
+  TURN_GAIN: 1.35, // rad/s of heading per rad of bank, once moving
+  MAX_SPEED: 40, // m/s — full nose-down settles here (78kt)
+  DRAG_K: 0.7, // 1/s — how quickly speed follows the cyclic
+  COLLECTIVE_K: 8, // m/s of vertical speed at full collective
+  COLLECTIVE_LAG: 3.0, // 1/s — rotor inertia, the beat before it climbs
 };
 
 /**
@@ -57,18 +58,31 @@ export const MAX_BANK = 0.45; // rad, ~26°
 export const BACK_SPEED = 8; // m/s
 
 /**
- * Sideways translation from bank, in m/s per rad, at a standstill. At full bank
- * that is about 4 m/s, which is a fine-positioning speed rather than a
- * travelling one — sliding sideways is how you step onto the pad centre.
+ * Limits on what the cyclic can ask for. Without them the whole of the push comes in the first
+ * half second, and full speed to a hover throws whoever is watching at the windscreen.
  */
-export const LATERAL_GAIN = 9; // (m/s)/rad
+const PUSH = 11; // m/s^2, getting going
+const COAST = 9; // m/s^2, with the stick let go
+const FLARE = 16; // m/s^2, with it held back
+
+/** The speed above which a turn is all bank. Below it the pedals do more and more of it. */
+const TURN_SPEED = 12; // m/s
+/** What A and D do on the spot, and the share of a full bank that goes with it. */
+const HOVER_TURN = 0.95; // rad/s
+const HOVER_BANK = 0.16;
 
 /**
- * The speed above which bank turns the aircraft instead of sliding it. Below
- * it the two blend. Banking on the spot and spinning like a top is the single
- * most obviously wrong thing a helicopter model can do.
+ * Near the ground the air under the rotor has nowhere to go, and holds the aircraft up. So no
+ * descent is a crash, and the last few metres are slow enough to put it down in the middle.
  */
-const TURN_SPEED = 12; // m/s
+const CUSHION = 1.3; // m/s of sink at the surface
+const CUSHION_K = 0.42; // m/s more for every metre above it
+
+/** What a pedal held right down does, moving or not. */
+const PEDAL_RATE = 0.7; // rad/s
+
+/** A drop of more than this is an edge, and not a slope to be followed down. */
+const EDGE = 3; // m
 
 /** Skids do not roll. Contact scrubs speed off far harder than wheels would. */
 const SKID_K = 2.5; // 1/s
@@ -87,11 +101,7 @@ export const clamp = (v: number, lo: number, hi: number): number =>
 
 export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 
-/**
- * How much of the bank goes into turning rather than sliding. 0 in a hover,
- * 1 above TURN_SPEED. Exported because `approach.ts` needs the same answer:
- * steering the aircraft toward the pad only works while it is moving.
- */
+/** How much of a turn is bank rather than pedals. 0 in a hover, 1 above TURN_SPEED. */
 export function turnAuthority(speed: number): number {
   return clamp(Math.abs(speed) / TURN_SPEED, 0, 1);
 }
@@ -141,7 +151,9 @@ export function stepFlight(f: Flight, dt: number): void {
   //    input": closing MAX_CYCLIC at rate k starts out at k * MAX_CYCLIC rad/s.
   //    `inPitch` is -1 for W, and W is stick-forward: nose down, pitch negative.
   f.pitch = damp(f.pitch, f.inPitch * MAX_CYCLIC, T.CYCLIC_RATE / MAX_CYCLIC, dt);
-  f.roll = damp(f.roll, f.inRoll * MAX_BANK, T.BANK_RATE / MAX_BANK, dt);
+  const turning = turnAuthority(f.speed);
+  const bank = MAX_BANK * (HOVER_BANK + (1 - HOVER_BANK) * turning);
+  f.roll = damp(f.roll, f.inRoll * bank, T.BANK_RATE / MAX_BANK, dt);
 
   // 2. Nose attitude commands a speed; drag decides how fast it gets there.
   //    Written as a damp rather than as an acceleration minus a drag term
@@ -152,21 +164,25 @@ export function stepFlight(f: Flight, dt: number): void {
   //    helicopter" means here.
   const commanded = clamp(-f.pitch / MAX_CYCLIC, -1, 1);
   const speedTarget = commanded >= 0 ? commanded * T.MAX_SPEED : commanded * BACK_SPEED;
-  f.speed = damp(f.speed, speedTarget, T.DRAG_K, dt);
+  //    Held back against the way it is going, it flares, which stops it twice as fast.
+  const flaring = f.inPitch > 0 && f.speed > 1;
+  const change = damp(f.speed, speedTarget, T.DRAG_K * (flaring ? 1.8 : 1), dt) - f.speed;
+  f.speed += clamp(change, -(flaring ? FLARE : COAST) * dt, PUSH * dt);
 
-  // 3. Bank turns the aircraft when it is moving and slides it when it is not.
+  // 3. The bank says how much of a turn is wanted, at any speed.
   //    Subtracted, not added: positive roll is right side down, and a right
   //    turn moves toward -X (see pad.ts).
-  const turning = turnAuthority(f.speed);
-  f.heading -= f.roll * T.TURN_GAIN * turning * dt;
-  f.latSpeed = damp(f.latSpeed, f.roll * LATERAL_GAIN * (1 - turning), T.DRAG_K, dt);
+  const steer = clamp(f.roll / bank, -1, 1);
+  f.heading -= (steer * (HOVER_TURN * (1 - turning) + MAX_BANK * T.TURN_GAIN * turning) + f.inYaw * PEDAL_RATE) * dt;
+  f.latSpeed = damp(f.latSpeed, 0, T.DRAG_K, dt);
 
   // 4. Collective straight to vertical speed, with rotor inertia in front of
   //    it. The lag is what lets a keyboard fly this at all: input is only ever
   //    -1, 0 or 1, so a short tap is the only way to ask for a gentle descent,
   //    and the lag is what turns a tap into one.
   f.collective = damp(f.collective, f.inThrottle, T.COLLECTIVE_LAG, dt);
-  f.vs = f.collective * T.COLLECTIVE_K;
+  const above = Math.max(f.pos.y - groundHeight(f.pos.x, f.pos.z), 0);
+  f.vs = Math.max(f.collective * T.COLLECTIVE_K, -(CUSHION + CUSHION_K * above));
 
   // 5. Integrate. Forward is (sin h, cos h); the pilot's right is perpendicular
   //    to it, at (-cos h, sin h).
@@ -180,9 +196,8 @@ export function stepFlight(f: Flight, dt: number): void {
 /**
  * Skids down: bleed everything off, level the attitude, stay on the surface.
  *
- * Note it re-reads the surface height each step rather than pinning to one
- * number, because the aircraft may be settled on the raised deck or on the
- * field beside it.
+ * The surface is asked for at every step: the aircraft may be on a raised deck, or beside it,
+ * or have slid off the edge of a roof, which puts it back in the air.
  */
 function settle(f: Flight, dt: number): void {
   f.pitch = damp(f.pitch, 0, 3, dt);
@@ -196,5 +211,7 @@ function settle(f: Flight, dt: number): void {
   const cos = Math.cos(f.heading);
   f.pos.x += (sin * f.speed - cos * f.latSpeed) * dt;
   f.pos.z += (cos * f.speed + sin * f.latSpeed) * dt;
-  f.pos.y = groundHeight(PAD, f.pos.x, f.pos.z);
+  const surface = groundHeight(f.pos.x, f.pos.z);
+  if (f.pos.y - surface > EDGE) f.onGround = false;
+  else f.pos.y = surface;
 }

@@ -1,15 +1,13 @@
-import { PAD } from '../sim/pad';
 import { BlobShadow } from './BlobShadow';
+import { Gates } from './Gates';
 import { Ground } from './Ground';
 import { Helipad } from './Helipad';
 import { Lighting } from './Lighting';
+import { Rain } from './Rain';
 import { Sky } from './Sky';
-import { Terrain } from './Terrain';
+import { Streets } from './Streets';
 
-/**
- * Everything that is not the aircraft. All four pads are this same world, lit by
- * `Lighting` and laid out by `terrainParts` according to which one is active.
- */
+/** Everything that is not the aircraft: one city, laid out by `city` and lit by `Lighting`. */
 export function World() {
   return (
     <>
@@ -17,10 +15,10 @@ export function World() {
       <Sky />
       <Ground />
       <BlobShadow />
-      <group position={[PAD.x, 0, PAD.z]}>
-        <Helipad />
-        <Terrain />
-      </group>
+      <Helipad />
+      <Streets />
+      <Gates />
+      <Rain />
     </>
   );
 }

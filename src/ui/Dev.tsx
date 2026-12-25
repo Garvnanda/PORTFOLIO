@@ -2,8 +2,10 @@ import { useEffect } from 'react';
 import { useThree } from '@react-three/fiber';
 import { Perf } from 'r3f-perf';
 import type { Mesh, MeshStandardMaterial, Texture } from 'three';
-import { cruise } from '../sim/cruise';
+import { switches } from '../scene/switches';
+import { look } from '../sim/look';
 import { flight } from '../sim/state';
+import { operate, useCockpit } from '../store/useCockpit';
 import { useGame } from '../store/useGame';
 import { initColdRun } from './coldRun';
 
@@ -56,9 +58,10 @@ function DevBudget() {
       // exactly is the panel" in one console line.
       __scene: scene,
       __camera: camera,
+      __gl: gl,
       /**
-       * The live flight state — park the aircraft anywhere on the approach
-       * without flying to it, which is most of what tuning the feel needs.
+       * The live flight state — put the aircraft anywhere without flying
+       * it there, which is most of what tuning the feel needs.
        *
        * It has to be handed out from inside the app's own module graph like
        * this. A bare `await import('/src/sim/state.ts')` typed into devtools
@@ -68,7 +71,7 @@ function DevBudget() {
        */
       __flight: flight,
       __game: useGame,
-      __cruise: cruise,
+      __cockpit: { operate, state: useCockpit, switches, look },
       __budget: () => {
         const textures = new Set<Texture>();
         scene.traverse((o) => {
