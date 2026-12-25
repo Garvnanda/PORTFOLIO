@@ -3,8 +3,8 @@ import { HOLDS, sectionAt } from '../store/library';
 import { goTo } from '../store/useCockpit';
 import { useGame } from '../store/useGame';
 import { hasRead, useLogbook } from '../store/useLogbook';
-import { useSettings } from '../store/useSettings';
 import { PADS } from '../sim/pad';
+import { TITLE } from './parts';
 import './places.css';
 
 /** What is where: a name over each of the four places, with what is kept there, and a click sets off for it. */
@@ -12,9 +12,8 @@ export function Places() {
   const book = useLogbook();
   const pad = useGame((s) => s.pad);
   const flying = useGame((s) => s.phase === 'flying');
-  const time = useSettings((s) => s.time);
   return (
-    <nav className="places" data-time={time} aria-label="Places in the city">
+    <nav className="places" aria-label="Places in the city">
       {PADS.map((_, i) => (
         <button
           key={i}
@@ -30,7 +29,7 @@ export function Places() {
             goTo(i);
           }}
         >
-          <strong>{sectionAt(i).label}</strong>
+          <strong>{TITLE[sectionAt(i).id]}</strong>
           <span>{HOLDS[i]}{hasRead(book, sectionAt(i).id) ? ' (read)' : ''}</span>
           <em />
         </button>

@@ -1,6 +1,12 @@
-/* Airport signs are set in Frutiger, and this is the nearest thing to it on each kind of machine. */
+/* Airport signs are set in Frutiger, and this is the nearest thing to it on each kind of machine.
+   The colours are in `index.html`, by the hour of the day. */
 :root {
   --sign: 'Segoe UI Variable Display', 'Segoe UI', Frutiger, 'Avenir Next', 'Helvetica Neue', Arial, sans-serif;
+}
+/* What is said more quietly, and the lines between things, out of whatever is written on whatever. */
+* {
+  --soft: color-mix(in srgb, currentcolor 84%, transparent);
+  --line: color-mix(in srgb, currentcolor 28%, transparent);
 }
 
 html,
@@ -16,7 +22,6 @@ html[data-route='sim'] body,
 html[data-route='sim'] #root {
   height: 100%;
   overflow: hidden;
-  background: #0a0d10;
 }
 
 .failed {
@@ -24,12 +29,12 @@ html[data-route='sim'] #root {
   gap: 8px;
   place-content: center;
   height: 100%;
-  color: #dfe9ec;
-  font: 400 16px/1.5 system-ui, sans-serif;
+  color: var(--paper);
+  font: 400 18px/1.5 var(--sign);
   text-align: center;
 }
 .failed a {
-  color: #7fd0ff;
+  color: inherit;
 }
 
 canvas {
@@ -38,3 +43,109 @@ canvas {
   touch-action: none;
 }
 
+/* What can be pressed is round, and what is there to be read has corners. The one thing to do
+   next is paper with an arrow on it; the rest is quieter. */
+.pill {
+  display: inline-grid;
+  grid-auto-flow: column;
+  gap: 0.95em;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  padding: 0.4em 0.4em 0.4em 1.25em;
+  border: 0;
+  border-radius: 99em;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sign);
+  font-weight: 650;
+  line-height: 1.1;
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pill > i {
+  display: grid;
+  width: 2.2em;
+  height: 2.2em;
+  overflow: hidden;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--paper);
+}
+.pill svg {
+  display: block;
+  width: 1.2em;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.2;
+}
+.pill:hover > i svg,
+.pill:focus-visible > i svg {
+  animation: through 420ms cubic-bezier(0.6, 0, 0.2, 1);
+}
+.pill--less {
+  padding: 0.72em 1.2em;
+  background: color-mix(in srgb, currentcolor 15%, transparent);
+  color: inherit;
+  font-weight: 600;
+}
+.pill--less:hover {
+  background: var(--paper);
+  color: var(--ink);
+}
+.pill:focus-visible {
+  outline: 2px solid var(--paper);
+  outline-offset: 3px;
+}
+@keyframes through {
+  49% { transform: translateX(190%); }
+  50% { transform: translateX(-190%); }
+}
+
+/* The three cards of the ribbon on the start screen, in the order they hang there: `cardOf` in `palette.ts`. */
+.card {
+  background: var(--sun);
+  color: var(--ink);
+}
+.card:nth-of-type(3n + 1) {
+  background: var(--paper);
+}
+.card:nth-of-type(3n + 2),
+.card:last-of-type:nth-of-type(3n + 1):not(:first-of-type) {
+  background: var(--slate);
+  color: var(--paper);
+}
+
+/* A title: `ui/Word.tsx`. `--size` is how high its capitals would like to be, and it never goes out of its box. */
+.word {
+  display: block;
+  width: min(100%, calc(var(--size, 1em) * var(--w)));
+  overflow: hidden;
+  fill: currentcolor;
+  fill-rule: evenodd;
+}
+.word--typed {
+  font-size: var(--size);
+  font-weight: 800;
+  line-height: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* Out of the line it stands on, one after the other, like the name on the start screen. */
+  .word path {
+    animation: rise 620ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+@keyframes rise {
+  from { transform: translateY(-112px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    transition: none !important;
+  }
+  .pill svg {
+    animation: none !important;
+  }
+}

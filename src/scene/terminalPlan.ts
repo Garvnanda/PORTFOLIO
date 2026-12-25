@@ -1,9 +1,9 @@
 import { BufferGeometry, ExtrudeGeometry, Float32BufferAttribute, Vector3, type Color } from 'three';
-import { Font } from 'three/examples/jsm/loaders/FontLoader.js';
-import helvetiker from 'three/examples/fonts/helvetiker_bold.typeface.json';
 import { CONTACT, EDUCATION, EXPERIENCE, PROFILE, PROJECTS, SKILLS, type SectionId } from '../content/portfolio';
+import { setLine } from '../letters';
 import { ENTRIES, sectionAt, written } from '../store/library';
 import { HALL } from './city';
+import { outlines } from './lettering';
 import { hex, MeshBuilder } from './meshKit';
 import { lit } from './surface';
 
@@ -23,19 +23,19 @@ export const ROWS = 6;
 
 export interface Row {
   readonly text: string;
-  /** From this column on, and up to that one, in amber. */
-  readonly amber: readonly [number, number];
+  /** From this column on, and up to that one, paler: what goes with the rest of the row. */
+  readonly less: readonly [number, number];
   readonly open: { readonly section: SectionId; readonly item: number } | null;
 }
 type Open = Row['open'];
 
 const cut = (value: string, room: number): string => (value.length <= room ? value : `${value.slice(0, Math.max(room - 2, 0)).trimEnd()}..`);
 /** One thing at each end of the row. The right end stays whole, but of dates that leave no room for the left one, only the last year. */
-function ends(left: string, right: string, open: Open, amberLeft = 0): Row {
+function ends(left: string, right: string, open: Open, lessLeft = 0): Row {
   const tight = left.length + 1 + right.length > COLUMNS;
   const end = cut(((tight && right.match(/\d{4}/g)?.at(-1)) || right).toUpperCase(), COLUMNS - 8);
   const start = cut(left.toUpperCase(), COLUMNS - (end ? end.length + 1 : 0));
-  return { text: start.padEnd(COLUMNS - end.length) + end, amber: amberLeft ? [0, amberLeft] : [COLUMNS - end.length, COLUMNS], open };
+  return { text: start.padEnd(COLUMNS - end.length) + end, less: lessLeft ? [0, lessLeft] : [COLUMNS - end.length, COLUMNS], open };
 }
 
 /** Broken between words into at most so many rows. */
@@ -52,24 +52,24 @@ export function wrap(value: string, most: number): string[] {
 
 function about(): Row[] {
   const open: Open = { section: 'about', item: 0 };
-  const line = (text: string, amber: boolean): Row => ({ text, amber: amber ? [0, COLUMNS] : [0, 0], open });
+  const line = (text: string, paler: boolean): Row => ({ text, less: paler ? [0, COLUMNS] : [0, 0], open });
   const [{ name, note }] = ENTRIES.about;
   const rows = [...wrap(name, 2).map((t) => line(t, false)), ...wrap(note, 2).map((t) => line(t, true))];
   const skills = SKILLS.flatMap((g) => g.skills).map((s) => written(s)).filter(Boolean).join(' ');
   const left = ROWS - rows.length - 1;
   rows.push(...wrap(written(PROFILE.summary, 'One or two sentences on what you do go here'), left).map((t) => line(t, false)));
   while (rows.length < ROWS - 1) rows.push(line('', false));
-  return [...rows, { ...ends('Skills', '', { section: 'skills', item: 0 }), text: cut(`SKILLS ${skills || 'ALL OF THEM'}`.toUpperCase(), COLUMNS), amber: [7, COLUMNS] }];
+  return [...rows, { ...ends('Skills', '', { section: 'skills', item: 0 }), text: cut(`SKILLS ${skills || 'ALL OF THEM'}`.toUpperCase(), COLUMNS), less: [7, COLUMNS] }];
 }
 
 /** A row each, and a second for as many as there is room for. What does not fit is still on the page, and the last row says how much that is. */
 function list(rows: readonly Row[], notes: readonly string[], what: string, section: SectionId): Row[] {
   const spare = ROWS - rows.length;
-  if (spare >= 0) return rows.flatMap((r, i): Row[] => (i < spare ? [r, { text: cut(`  ${notes[i].toUpperCase()}`, COLUMNS), amber: [0, COLUMNS], open: r.open }] : [r]));
+  if (spare >= 0) return rows.flatMap((r, i): Row[] => (i < spare ? [r, { text: cut(`  ${notes[i].toUpperCase()}`, COLUMNS), less: [0, COLUMNS], open: r.open }] : [r]));
   return [...rows.slice(0, ROWS - 1), ends(`And ${rows.length - ROWS + 1} more ${what}`, '', { section, item: ROWS - 1 })];
 }
 
-const BLANK: Row = { text: '', amber: [0, 0], open: null };
+const BLANK: Row = { text: '', less: [0, 0], open: null };
 export const BOARDS: readonly (readonly Row[])[] = [
   about(),
   list(PROJECTS.map((p, item) => ends(`${item + 1} ${ENTRIES.projects[item].name}`, written(p.year), { section: 'projects', item })), PROJECTS.map((p) => written(p.summary, 'One line on what it is')), 'projects', 'projects'),
@@ -99,7 +99,6 @@ const PAVING = '#77746d';
 const BRONZE = '#231f1c';
 const METAL = '#7b8287';
 const TIMBER = '#7d5433';
-export const FONT = new Font(helvetiker);
 const LETTERS = 1.95; // m, the capitals
 const GLOWING = lit('#fff6ec', 0.74);
 /** Lit in front, and a metal can behind. */
@@ -145,10 +144,12 @@ export function building(pad: number): BufferGeometry {
 
   // The name, in letters on a rail along the edge of the roof.
   const foot = TOP + 0.95;
-  const letters = new ExtrudeGeometry(FONT.generateShapes(sectionAt(pad).label, LETTERS / 0.72), { depth: 0.32, bevelEnabled: false, curveSegments: 3 });
-  letters.computeBoundingBox();
-  const length = letters.boundingBox!.max.x;
-  b.within([BOARD.x, foot, -front + 1.2], [0, 0, 0], () => b.add(letters, LETTER));
+  const name = setLine(sectionAt(pad).label);
+  const k = LETTERS / 100;
+  const length = name.w * k;
+  b.within([BOARD.x, foot, -front + 1.2], [0, 0, 0], () => {
+    for (const { d, x } of name.letters) b.add(new ExtrudeGeometry(outlines(d), { depth: 0.32 / k, bevelEnabled: false, curveSegments: 4 }).translate(x, 0, 0).scale(k, k, k), LETTER);
+  });
   b.box([length + 0.6, 0.1, 0.12], [BOARD.x + length / 2, foot - 0.12, -front + 1.3], BRONZE);
   for (let x = 0.4; x < length; x += 2.6) {
     b.tube([BOARD.x + x, TOP + 0.5, -front + 1.2], [BOARD.x + x, foot + LETTERS * 0.8, -front + 1.15], 0.05, BRONZE, 4);

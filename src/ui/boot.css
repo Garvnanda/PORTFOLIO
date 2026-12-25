@@ -1,19 +1,18 @@
-/* A strip of signs along the foot of the picture, and nothing over the picture itself. */
+/* What is written round the studio. Small, in the corners, and the middle is left to the picture. */
 .boot {
+  --edge: clamp(20px, 5.6vw, 120px);
   position: fixed;
   inset: 0;
   z-index: 10;
-  display: grid;
-  align-items: end;
-  color: #14120c;
-  font: 400 clamp(15px, 0.42vw + 10px, 20px) / 1.4 var(--sign);
-  transition: opacity 480ms ease;
+  color: var(--paper);
+  font: 400 clamp(14px, 0.36vw + 10px, 19px) / 1.45 var(--sign);
+  transition: opacity 260ms ease;
 }
 .boot--out {
   opacity: 0;
   pointer-events: none;
 }
-/* The bridge says it to everybody who can see one. */
+/* It is in the picture, for everybody who can see one. */
 .boot h1 {
   position: absolute;
   width: 1px;
@@ -22,173 +21,220 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
-
-.boot__strip {
-  display: grid;
-  grid-template-columns: 1fr auto auto;
-  align-items: stretch;
-  min-height: 7.1em;
-  background: #ffc81e;
-}
-.boot__about {
-  align-self: center;
-  padding: 1em clamp(20px, 2.6vw, 60px);
-}
-.boot__about p {
-  max-width: 62ch;
-  margin: 0;
-  text-wrap: pretty;
-}
-.boot__about p:first-child {
-  max-width: none;
-  margin-bottom: 0.15em;
-  font-size: 1.5em;
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.boot__enter {
-  position: relative;
-  display: grid;
-  align-content: center;
-  box-sizing: border-box;
-  min-width: 14.5em;
-  padding: 0.9em 4.6em 1em 1.5em;
-  border: 0;
-  border-left: 2px solid #14120c;
-  border-radius: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  text-decoration: none;
-  cursor: pointer;
-}
-.boot__enter strong {
-  font-size: 2em;
-  font-weight: 700;
-  line-height: 1.1;
-}
-.boot__enter svg {
-  position: absolute;
-  top: 50%;
-  right: 1.35em;
-  width: 2em;
-  translate: 0 -50%;
+.boot svg {
+  display: block;
+  width: 1.45em;
   fill: none;
   stroke: currentcolor;
-  stroke-width: 3.4;
+  stroke-width: 2.2;
 }
-.boot__enter:hover,
-.boot__enter:focus-visible {
-  outline: 0;
-  background: #14120c;
-  color: #ffc81e;
-}
-
-/* The sky over it is the picture of each choice. */
-.boot__sky {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  align-content: center;
-  padding: 0.8em clamp(12px, 2vw, 50px);
-}
-.boot__sky hr {
-  width: 2px;
-  height: 1.5em;
-  margin: 0 0.7em;
-  border: 0;
-  background: #14120c;
-}
-.boot__sky button {
-  padding: 0.45em 0.7em 0.5em;
+:where(.boot) button:not(.pill) {
+  padding: 0;
   border: 0;
   background: none;
   color: inherit;
   font: inherit;
-  font-size: 1.12em;
-  font-weight: 600;
-  line-height: 1.2;
-  text-transform: capitalize;
   cursor: pointer;
 }
-.boot__sky button:hover,
-.boot__sky button:focus-visible {
-  outline: 2px solid #14120c;
-  outline-offset: -2px;
+
+.boot__foot {
+  position: absolute;
+  right: var(--edge);
+  bottom: clamp(24px, 6.2vh, 64px);
+  left: var(--edge);
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
 }
-.boot__sky button[aria-pressed='true'] {
-  background: #14120c;
-  color: #ffc81e;
+.boot__foot > div {
+  display: grid;
+  gap: 1.15em;
+  justify-items: start;
+}
+.boot__foot p {
+  margin: 0;
+}
+.boot__role {
+  max-width: 13em;
+  font-size: 1.5em;
+  line-height: 1.22;
+}
+.boot__summary {
+  max-width: 24em;
+  text-wrap: pretty;
 }
 
-/* One sign over the other where they do not fit beside each other. */
+.boot__enter strong {
+  font-size: 1.25em;
+  font-weight: 650;
+}
+.boot__enter > i {
+  width: 2.7em;
+  height: 2.7em;
+}
+.boot__enter span {
+  display: none;
+}
+.boot :focus-visible {
+  outline: 2px solid currentcolor;
+  outline-offset: 4px;
+}
+.boot__enter:focus-visible {
+  outline-color: var(--paper);
+}
+
+.boot__turn {
+  position: absolute;
+  bottom: clamp(24px, 6.2vh, 64px);
+  left: 50%;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: auto auto auto;
+  gap: 0.7em 1em;
+  align-items: center;
+  translate: -50% 0;
+}
+.boot__turn > button {
+  display: grid;
+  width: 3.4em;
+  height: 3.4em;
+  place-items: center;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.16);
+  transition: background 160ms, scale 160ms;
+}
+.boot__turn > button:hover {
+  background: var(--paper);
+  color: var(--ink);
+}
+.boot__turn > button:active {
+  scale: 0.92;
+}
+.boot__turn > span {
+  width: 4.2em;
+  font-size: 1.15em;
+  text-align: center;
+  text-transform: capitalize;
+}
+
+/* The weather, under the hour it goes with. */
+.boot__sky {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 1.15em;
+  align-items: center;
+  justify-content: center;
+}
+.boot__sky hr {
+  width: 1px;
+  height: 1em;
+  margin: 0;
+  border: 0;
+  background: currentcolor;
+  opacity: 0.4;
+}
+.boot__sky button {
+  padding: 0.15em 0;
+  border-bottom: 2px solid transparent;
+  text-transform: capitalize;
+  opacity: 0.75;
+}
+.boot__sky button:hover,
+.boot__sky button[aria-pressed='true'] {
+  border-bottom-color: currentcolor;
+  opacity: 1;
+}
+
+.boot__top,
+.boot button.boot__back {
+  position: absolute;
+  top: clamp(20px, 4.4vh, 44px);
+}
+.boot__top {
+  right: var(--edge);
+  display: flex;
+  gap: 2em;
+}
+.boot__top a {
+  color: inherit;
+  text-decoration: none;
+}
+.boot__top a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.35em;
+}
+.boot button.boot__back {
+  left: var(--edge);
+  display: flex;
+  gap: 0.6em;
+  align-items: center;
+}
+
+/* What belongs to the city waits until there is some of it to be seen: see `scene/stage.ts`.
+   Not `visibility`: a page takes the keyboard as it opens, and what is hidden cannot. */
+html[data-shut] #root > :not(.boot, :first-child) {
+  opacity: 0;
+}
+
+/* Every line comes up from behind an edge, like the letters. */
+.boot[data-ready='true'] :is(.boot__role, .boot__summary, .boot__enter, .boot__top, .boot__back, .boot__sky, .boot__turn) {
+  animation: arrive 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.boot[data-ready='true'] :is(.boot__enter, .boot__summary) {
+  animation-delay: 70ms;
+}
+.boot[data-ready='true'] .boot__turn > span {
+  animation: arrive 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(1.6em);
+  }
+}
+
+/* No room for a paragraph beside the arrows. */
 @media (max-width: 1080px) {
-  .boot__strip {
-    grid-template-columns: 1fr 1fr;
-  }
-  .boot__about,
-  .boot__sky {
-    grid-column: 1 / -1;
-  }
-  .boot__enter {
-    min-width: 0;
-    border-top: 2px solid #14120c;
-  }
-  .boot__sky + .boot__enter,
-  .boot__about + .boot__enter {
-    border-left: 0;
-  }
-  .boot__enter:nth-child(2):last-child {
-    grid-column: 1 / -1;
-  }
-}
-@media (max-width: 560px) {
-  .boot__strip {
-    grid-template-columns: 1fr;
-    padding-bottom: env(safe-area-inset-bottom);
-  }
-  .boot__enter {
-    border-left: 0;
-  }
-  /* The hour on one line, the weather on the next. */
-  .boot__sky hr:first-of-type {
-    flex-basis: 100%;
-    height: 0;
-  }
-}
-/* A phone on its side has no height to give: all of it on one line, and only the names. */
-@media (max-height: 460px) {
-  .boot__strip {
-    grid-template-columns: 1fr auto auto;
-    min-height: 0;
-  }
-  .boot__about,
-  .boot__sky,
-  .boot__enter:nth-child(2):last-child {
-    grid-column: auto;
-  }
-  .boot__about p:last-child,
-  .boot__enter span,
-  .boot__enter svg {
+  .boot__summary {
     display: none;
   }
-  .boot__about p:first-child {
-    margin: 0;
-    font-size: 1.2em;
+}
+@media (max-width: 640px) and (min-height: 461px) {
+  .boot__foot {
+    bottom: calc(max(20px, env(safe-area-inset-bottom)) + 5.2em);
+    flex-direction: column;
+    gap: 0.9em;
+    align-items: stretch;
   }
-  .boot__strip .boot__enter {
-    padding: 0.8em 1.4em;
-    border-top: 0;
-    border-left: 2px solid #14120c;
+  .boot__foot > div {
+    gap: 0.8em;
+    justify-items: stretch;
   }
-  .boot__enter strong {
-    font-size: 1.5em;
+  .boot__enter {
+    justify-content: space-between;
+  }
+  .boot__turn {
+    bottom: max(20px, env(safe-area-inset-bottom));
+  }
+  /* The weather takes a line more. */
+  .boot:has(.boot__sky) .boot__foot {
+    bottom: calc(max(20px, env(safe-area-inset-bottom)) + 7.6em);
+  }
+}
+/* A phone on its side: the picture, and what can be pressed. */
+@media (max-height: 460px) {
+  .boot__role {
+    display: none;
+  }
+  .boot__foot,
+  .boot__turn {
+    bottom: 14px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .boot {
-    transition-duration: 1ms;
+  .boot,
+  .boot * {
+    animation: none !important;
+    transition-duration: 1ms !important;
   }
 }

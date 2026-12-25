@@ -3,12 +3,11 @@ import { CHOICES } from '../content/cockpit';
 import { EDUCATION, EXPERIENCE, PROFILE, PROJECTS, SKILLS, type SectionId } from '../content/portfolio';
 import { RAILS } from '../device';
 import { PADS } from '../sim/pad';
-import { INKS } from '../scene/instruments';
 import { ENTRIES, sectionAt, written } from '../store/library';
 import { flyTo, useCockpit } from '../store/useCockpit';
 import { useGame } from '../store/useGame';
-import { Flaps } from './Flaps';
 import { Awards, ContactList, ProjectBody, SkillGroups, Timeline, TITLE, Words } from './parts';
+import { Arrow, Word } from './Word';
 import './page.css';
 
 const TEXT_STEP = 0.14;
@@ -56,7 +55,6 @@ function Reading() {
   };
 
   const style = {
-    '--ink': INKS[choice.ink],
     '--text': 1 + TEXT_STEP * CHOICES.textSize.indexOf(choice.textSize as (typeof CHOICES.textSize)[number]),
   } as CSSProperties;
 
@@ -65,26 +63,32 @@ function Reading() {
       <div className="page__body" ref={body} tabIndex={-1} key={pad}>
         <header className="page__head">
           <h1 id="page-title" aria-label={title}>
-            <Flaps text={title} />
+            <Word text={title} />
           </h1>
-          <button type="button" onClick={close}>
-            CLOSE {!RAILS && <kbd>SPACE</kbd>}
+          <button type="button" className="pill pill--less" onClick={close}>
+            Close {!RAILS && <kbd>Space</kbd>}
           </button>
         </header>
         <Content section={section} item={item} />
       </div>
       <footer className="page__foot">
-        {before ? <button type="button" onClick={() => go(before.id)}>BACK TO {before.label}</button> : <span />}
+        {before ? <button type="button" className="pill pill--less" onClick={() => go(before.id)}>Back to {TITLE[before.id]}</button> : <span />}
         {after ? (
           <span>
-            <button type="button" onClick={() => go(after.id)}>OPEN {after.label}</button>
-            <button type="button" className="page__on" onClick={() => flyTo(pad + 1)}>
-              {auto ? 'FLY' : 'FLY YOURSELF'} TO {after.label}
+            <button type="button" className="pill pill--less" onClick={() => go(after.id)}>Open {TITLE[after.id]}</button>
+            <button type="button" className="pill page__on" onClick={() => flyTo(pad + 1)}>
+              {auto ? 'Fly' : 'Fly yourself'} to {TITLE[after.id]}
+              <i>
+                <Arrow />
+              </i>
             </button>
           </span>
         ) : (
-          <button type="button" className="page__on" onClick={close}>
-            LOOK ROUND THE CITY
+          <button type="button" className="pill page__on" onClick={close}>
+            Look round the city
+            <i>
+              <Arrow />
+            </i>
           </button>
         )}
       </footer>
@@ -105,9 +109,9 @@ function Content({ section, item }: { section: SectionId; item: number }) {
           <p className="lead">{written(PROFILE.summary, 'One or two sentences on what you do go here.')}</p>
           <Words of={PROFILE.about} />
           <p className="ways">
-            <button type="button" onClick={() => go('projects')}>SEE THE PROJECTS</button>
-            <button type="button" onClick={() => go('contact')}>GET IN TOUCH</button>
-            {PROFILE.cv && <a href={PROFILE.cv} target="_blank" rel="noreferrer">OPEN THE CV</a>}
+            <button type="button" className="pill pill--less" onClick={() => go('projects')}>See the projects</button>
+            <button type="button" className="pill pill--less" onClick={() => go('contact')}>Get in touch</button>
+            {PROFILE.cv && <a className="pill pill--less" href={PROFILE.cv} target="_blank" rel="noreferrer">Open the CV</a>}
           </p>
           <h2 className="also">Hackathons</h2>
           <Awards onProject={(i) => go('projects', i)} />
@@ -120,23 +124,18 @@ function Content({ section, item }: { section: SectionId; item: number }) {
         <>
           <ol className="departures" aria-label="Projects">
             {ENTRIES.projects.map((p, i) => (
-              <li key={i}>
+              <li key={i} className="card" style={{ '--letters': p.name.length } as CSSProperties}>
                 <button type="button" aria-current={i === item} onClick={() => go('projects', i)}>
-                  <span>{i + 1}</span>
+                  <em>{p.note.replace(/\.$/, '')}</em>
                   <strong>{p.name}</strong>
-                  <em>{p.note}</em>
-                  <span>{written(PROJECTS[i].year)}</span>
                 </button>
               </li>
             ))}
           </ol>
           {PROJECTS.map((p, i) => (
-            <section key={i} className="case" data-marked={i === item} aria-label={ENTRIES.projects[i].name}>
+            <section key={i} className="case card" data-marked={i === item} aria-label={ENTRIES.projects[i].name}>
               <h2 aria-label={ENTRIES.projects[i].name}>
-                <span aria-hidden="true">{i + 1}</span>
-                <span>
-                  <Flaps text={ENTRIES.projects[i].name} />
-                </span>
+                <Word text={ENTRIES.projects[i].name} />
               </h2>
               {p.image && <img src={p.image} alt="" loading="lazy" />}
               <ProjectBody item={i} onSkill={(skill) => go('skills', Math.max(SKILLS.findIndex((g) => g.skills.includes(skill)), 0))} />

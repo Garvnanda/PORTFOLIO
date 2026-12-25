@@ -4,6 +4,7 @@ import { Color, Fog, Vector3, type AmbientLight, type DirectionalLight, type Hem
 import { lerp } from '../sim/flightModel';
 import { DECK, nearestPad } from '../sim/pad';
 import { flight } from '../sim/state';
+import { useGame } from '../store/useGame';
 import { useSettings } from '../store/useSettings';
 import { atmosphere } from './atmosphere';
 import { switches } from './switches';
@@ -28,7 +29,7 @@ const _grey = new Color();
 /** What the light and the air are now, on their way to whatever has been asked for. */
 const now: Theme = { ...THEMES[useSettings.getState().time] };
 const air: Air = { ...AIR[useSettings.getState().weather] };
-const COLORS = ['horizon', 'zenith', 'sun', 'fieldA', 'fieldB', 'fill', 'bounce'] as const;
+const COLORS = ['horizon', 'zenith', 'side', 'middle', 'sun', 'fieldA', 'fieldB', 'fill', 'bounce'] as const;
 const NUMBERS = ['sunX', 'sunY', 'sunZ', 'sunLight', 'halo', 'fillLight', 'ambient', 'environment', 'day', 'stars', 'lamps'] as const;
 const AIRS = ['near', 'far', 'clouds', 'sun', 'dull', 'rain', 'lamps'] as const;
 for (const key of COLORS) now[key] = now[key].clone();
@@ -57,7 +58,8 @@ export function Lighting() {
     const { time, weather } = useSettings.getState();
     const theme = THEMES[time];
     const outside = AIR[weather];
-    const k = 1 - Math.exp(-dt * TURN_K);
+    // Nobody can see it turn on the start screen, and it is to have turned by the time they can.
+    const k = useGame.getState().phase === 'boot' ? 1 : 1 - Math.exp(-dt * TURN_K);
     for (let i = 0; i < COLORS.length; i++) now[COLORS[i]].lerp(theme[COLORS[i]], k);
     for (let i = 0; i < NUMBERS.length; i++) now[NUMBERS[i]] = lerp(now[NUMBERS[i]], theme[NUMBERS[i]], k);
     for (let i = 0; i < AIRS.length; i++) air[AIRS[i]] = lerp(air[AIRS[i]], outside[AIRS[i]], k);
@@ -69,6 +71,7 @@ export function Lighting() {
     A.zenith.value.copy(now.zenith);
     dulled(A.zenith.value, air.dull);
     A.zenith.value.lerp(A.horizon.value, air.dull * 0.65);
+    A.side.value.copy(now.side);
     A.sun.value.copy(now.sun);
     A.fieldA.value.copy(now.fieldA);
     A.fieldB.value.copy(now.fieldB);
@@ -104,6 +107,17 @@ export function Lighting() {
     }
     A.fill.value.multiplyScalar(now.fillLight);
     if (ambient.current) ambient.current.intensity = now.ambient;
+    if (useGame.getState().phase === 'boot') {
+      // The studio's own, the same at every hour: one big white lamp over the left shoulder, and light all round.
+      scene.environmentIntensity = 1.15;
+      if (sun.current) {
+        sun.current.position.set(-420, 620, 660);
+        sun.current.color.set(0xffffff);
+        sun.current.intensity = 3.4;
+      }
+      if (hemi.current) hemi.current.intensity = 1.1;
+      if (ambient.current) ambient.current.intensity = 0.35;
+    }
     if (flood.current) {
       const pad = nearestPad(flight.pos.x, flight.pos.z);
       flood.current.position.set(pad.x - 6, pad.elevation - DECK + 9, pad.z - 6);

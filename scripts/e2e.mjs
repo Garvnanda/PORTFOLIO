@@ -82,18 +82,21 @@ function pilot(page) {
       await self.phase('landed');
       await page.waitForFunction(() => !document.querySelector('.boot'), null, { timeout: 5000 });
     },
-    /** The letters on the bridge, all of them in the window and over the strip of signs. */
-    async nameSeen() {
+    /** The word across the start screen, all of it in the window and over what can be pressed. */
+    async wordSeen() {
       const box = await page.evaluate(() => {
-        const mesh = window.__scene.getObjectByName('name');
-        mesh.geometry.computeBoundingBox();
-        const { min, max } = mesh.geometry.boundingBox;
-        const ends = [min, max].map((v) => mesh.localToWorld(v.clone()).project(window.__camera));
-        const down = ends.map((v) => ((1 - v.y) / 2) * window.innerHeight);
-        return { left: ends[0].x, right: ends[1].x, top: Math.min(...down), foot: Math.max(...down), strip: document.querySelector('.boot__strip').getBoundingClientRect().top };
+        const up = window.__scene.getObjectsByProperty('visible', true).filter((o) => /^word-/.test(o.name));
+        const { geometry } = up[0];
+        geometry.computeBoundingBox();
+        const { min, max } = geometry.boundingBox;
+        const ends = [min, max].map((v) => up[0].localToWorld(v.clone()).project(window.__camera));
+        const [foot, top] = ends.map((v) => ((1 - v.y) / 2) * window.innerHeight);
+        const signs = Math.min(...[...document.querySelectorAll('.boot__enter')].map((b) => b.getBoundingClientRect().top));
+        return { up: up.map((o) => o.name).join(), left: ends[0].x, right: ends[1].x, top, foot, signs };
       });
-      ok(box.left > -1 && box.right < 1 && box.right - box.left > 1, `the name is from ${box.left} to ${box.right} of the window`);
-      ok(box.top > 0 && box.foot < box.strip, `the name is ${box.top} to ${box.foot} px down, and the signs start at ${box.strip}`);
+      ok(box.left > -1 && box.right < 1 && box.right - box.left > 1.2, `the word is from ${box.left} to ${box.right} of the window`);
+      ok(box.top > 0 && box.foot < box.signs, `the word is ${box.top} to ${box.foot} px down, and the buttons start at ${box.signs}`);
+      return box.up;
     },
     /** One of the choices under SKY or CAMERA. */
     async pick(menu, name) {
@@ -189,24 +192,33 @@ test('start: says whose site it is over the live city, then asks who flies and u
   await p.key('KeyW', 300);
   await p.key('KeyQ', 300);
   ok((await p.game()).phase === 'boot', 'a key did something behind the start screen');
-  const a = await p.flight();
-  await p.wait(1000);
-  const b = await p.flight();
-  ok(a.pos.y > 12 && b.pos.y > 12, `it is not on its lap, at ${b.pos.y} m`);
-  ok(Math.hypot(b.pos.x - a.pos.x, b.pos.z - a.pos.z) > 10, 'nothing moves behind the name');
-  await p.nameSeen();
+  await p.wait(1600);
+  const name = await p.wordSeen();
+  const pose = () => p.page.evaluate(() => { const o = window.__scene.getObjectByName('outer'); o.updateWorldMatrix(true, false); return o.matrixWorld.elements.slice(); });
+  const a = await pose();
+  await p.wait(500);
+  const b = await pose();
+  ok(a.some((v, i) => Math.abs(v - b[i]) > 0.004), 'the aircraft hangs there like a picture of one');
   const ways = await p.page.locator('.boot__enter strong').allTextContents();
   ok(ways.join() === 'Fly,Portfolio', `the first two choices are ${ways}`);
   ok(await p.page.evaluate(() => document.activeElement === document.querySelector('.boot__enter')), 'the first way does not have the focus');
   await p.page.keyboard.press('Enter');
   await p.page.waitForSelector('.boot__sky');
   ok((await p.page.locator('.boot__enter strong').allTextContents()).join() === 'Fly yourself,Automated', 'does not ask who flies');
-  ok(!(await p.page.locator('.boot__about').isVisible()), 'more on the second screen than its choices');
+  ok(!(await p.page.locator('.boot__summary').isVisible()), 'more on the second screen than its choices');
+  await p.wait(1700);
+  const hour = await p.wordSeen();
+  ok(hour !== name, 'the word does not say which hour it is about');
   await p.page.keyboard.press('Escape');
-  await p.page.waitForSelector('.boot__about');
+  await p.page.waitForSelector('.boot__summary');
   await p.page.keyboard.press('Enter');
-  await p.page.locator('.boot__sky button', { hasText: 'night' }).click();
-  await p.page.waitForSelector('.boot__sky button[aria-pressed=true]:text-is("night")');
+  const paint = () => p.page.evaluate(() => window.__cockpit.state.getState().choice.paint);
+  const before = await paint();
+  await p.page.keyboard.press('ArrowRight');
+  await p.page.waitForSelector('.boot__turn > span:text-is("night")');
+  await p.wait(1800);
+  ok((await paint()) !== before, 'came back in the paint it left in');
+  ok((await p.wordSeen()) !== hour, 'the word is still that of the hour before');
   await p.page.locator('.boot__enter', { hasText: 'AUTOMATED' }).focus();
   await p.page.keyboard.press('Enter');
   await p.reading('about');
@@ -217,12 +229,30 @@ test('start: says whose site it is over the live city, then asks who flies and u
   await p.page.waitForSelector('text=FLY TO PROJECTS');
 });
 
+test('start: the projects go by behind the aircraft, and a click on one opens it', async (p) => {
+  await p.page.waitForSelector('.boot[data-ready=true]');
+  await p.wait(2500);
+  // At the left there is nothing in front of them.
+  const [x, y] = await p.page.evaluate(() => [window.innerWidth * 0.12, window.innerHeight * 0.55]);
+  await p.page.mouse.move(x, y);
+  await p.wait(300);
+  for (let i = 0; i < 20 && (await p.page.evaluate(() => document.querySelector('.boot').style.cursor)) !== 'pointer'; i++) {
+    await p.page.mouse.move(x + (i % 2), y);
+    await p.wait(200);
+  }
+  await p.page.mouse.click(x, y);
+  await p.page.waitForURL(/\/portfolio#project-\d$/, { timeout: 5000 });
+  await p.page.waitForSelector('.plate');
+  const top = await p.page.evaluate(() => document.querySelector(window.location.hash).getBoundingClientRect().top);
+  ok(top > -50 && top < 400, `the project is ${top} px down the page`);
+});
+
 test('loader: in front until all of it has been gone through once, and after it nothing stalls', async (p) => {
   const { page } = p;
   await page.waitForFunction(() => !document.querySelector('#loader') && !document.querySelector('#root').inert);
   const early = await page.evaluate(() => window.__early);
   ok(early?.inert && early.phases.includes('page') && early.phases.includes('flying'), `behind it: ${JSON.stringify(early)}`);
-  ok(early.link === 'READ IT AS A PLAIN PAGE', 'no way out of the wait');
+  ok(early.link === 'Read it as a plain page', 'no way out of the wait');
   ok((await p.game()).phase === 'boot', 'the rehearsal is still on');
 
   const calm = async (where, act, ms) => {
@@ -266,7 +296,7 @@ test('start: FLY YOURSELF goes to the seat, and says what this is', async (p) =>
   ok((await p.byHand()) && (await p.game()).view === 'first', 'should be in the seat, with the controls');
   await p.page.waitForSelector('text=This city is the portfolio');
   await p.page.waitForSelector('text=READ ABOUT');
-  await p.page.waitForSelector('text=GO TO PROJECTS');
+  await p.page.locator('.hud__to button', { hasText: 'Projects' }).waitFor();
 });
 
 // --- The portfolio --------------------------------------------------------
@@ -278,7 +308,7 @@ test('bar: every place opens in flight, and closing it leaves you standing there
     await p.page.click(`.bar nav >> text=${label}`);
     await p.reading(id);
     ok((await p.page.locator('.page h1').getAttribute('aria-label')).toUpperCase() === label, `${label} has the wrong heading`);
-    ok((await p.page.locator('.bar [aria-current=page]').textContent()) === label, `${label} is not marked in the bar`);
+    ok((await p.page.locator('.bar [aria-current=page]').textContent()).toUpperCase() === label, `${label} is not marked in the bar`);
   }
   ok((await p.page.locator('.bar nav button').count()) === PLACES.length, 'the bar is not the four places');
   await p.page.keyboard.press('Escape');
@@ -1119,15 +1149,15 @@ test('window: resizing in flight, tiny and huge', async (p) => {
   }
 });
 
-test('reduced motion: a page opens with the picture already where it belongs, and the letters already turned', async (p) => {
+test('reduced motion: a page opens with the picture already where it belongs, and the letters already up', async (p) => {
   await p.start();
   await p.land();
   await p.key('Space');
   await p.phase('page');
   await p.wait(120);
-  const seen = () => p.page.evaluate(() => [window.__camera.projectionMatrix.elements[8], window.__camera.position.y, document.querySelector('.page h1').textContent].join());
+  const seen = () => p.page.evaluate(() => [window.__camera.projectionMatrix.elements[8], window.__camera.position.y, document.querySelector('.page h1 g:last-of-type path').getBoundingClientRect().top, document.querySelector('.page h1').getAttribute('aria-label')].join());
   const a = await seen();
-  ok(a.startsWith('0.62') && a.endsWith('ABOUT'), `it is at ${a}`);
+  ok(a.startsWith('0.62') && a.endsWith('About'), `it is at ${a}`);
   await p.wait(900);
   ok((await seen()) === a, 'still moving');
 }, { context: { reducedMotion: 'reduce' } });
@@ -1135,7 +1165,8 @@ test('reduced motion: a page opens with the picture already where it belongs, an
 // --- Phone and page -------------------------------------------------------
 const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true };
 test('phone: flies itself, reads, and goes on by touch alone', async (p) => {
-  await p.nameSeen();
+  await p.wait(1600);
+  await p.wordSeen();
   await p.page.locator('.boot__enter').first().tap();
   await p.page.waitForSelector('.boot__sky');
   ok((await p.page.locator('.boot__enter').count()) === 1, 'asks who flies, with nothing to fly with');

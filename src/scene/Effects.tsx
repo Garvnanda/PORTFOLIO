@@ -91,7 +91,8 @@ const GRADE = new Effect(
  */
 export function Effects() {
   useFrame(({ gl }) => {
-    if (bloom) bloom.intensity = BLOOM * switches.bloom.value;
+    // Nothing on the start screen is a lamp, and a white word would glow like one.
+    if (bloom) bloom.intensity = useGame.getState().phase === 'boot' ? 0 : BLOOM * switches.bloom.value;
     const { width: w, height: h } = gl.domElement;
     unchanged = useGame.getState().phase === 'page' && w < h && w === width && h === height ? unchanged + 1 : 0;
     width = w;

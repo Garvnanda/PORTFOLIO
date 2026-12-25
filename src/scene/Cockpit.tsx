@@ -321,8 +321,8 @@ function letter(): { geometry: BufferGeometry; material: ShaderMaterial } {
       varying vec3 vState;
       void main() {
         float ink = texture2D(map, vUv).a;
-        // Off is a dull amber, on is lit, and what has no on and off is plain white.
-        vec3 c = vOn < 0.25 ? vec3(0.62, 0.34, 0.12) : vOn > 0.75 ? vec3(0.42, 1.0, 0.74) : vec3(0.72, 0.80, 0.80);
+        // Off is dull, on is lit yellow, and what has no on and off is plain white.
+        vec3 c = vOn < 0.25 ? vec3(0.34, 0.33, 0.31) : vOn > 0.75 ? vec3(1.0, 0.60, 0.05) : vec3(0.80, 0.78, 0.74);
         gl_FragColor = vec4(c * 0.82 + vState.x * 0.4 + vState.z, ink);
         #include <colorspace_fragment>
       }

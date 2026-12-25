@@ -12,9 +12,10 @@ import { contextAction, type Phase } from '../sim/context';
 import { grade, type Grade } from '../sim/grading';
 import { clearInput, consumePress, initInput, readInput } from '../sim/input';
 import { drag, initLook, lens, look, stepLean, stepSeatLook } from '../sim/look';
+import { poseInStudio } from './stage';
 import { switches } from './switches';
 import { APPROACH_DISTANCE, nearestPad, PADS, padUnder } from '../sim/pad';
-import { circle, clearCourse, engage, planRoute, route, stepRoute, throughGate } from '../sim/route';
+import { clearCourse, engage, planRoute, route, stepRoute, throughGate } from '../sim/route';
 import { flight, park, startApproach } from '../sim/state';
 import { playCallout, playRing, playTouchdown } from '../audio/sound';
 import { RADIO } from '../content/radio';
@@ -40,14 +41,12 @@ const ROTOR_K = 0.9; // 1/s, spool-up and spool-down
 const SHORT_FINAL = 160; // m
 
 /**
- * Words stand over part of the picture on the start screen and beside every page, so what the
- * camera looks at is moved over to the part that is left. The lens is shifted and not turned,
- * which would lean every tower. In halves of the window, to the right and up.
+ * A page stands over part of the picture, so what the camera looks at is moved over to the part
+ * that is left. The lens is shifted and not turned, which would lean every tower. In halves of
+ * the window, to the right.
  */
-const OVER_SIGNS = { wide: 0.12, tall: 0.42 } as const;
 const ASIDE_K = 5.5; // 1/s
 let across = 0;
-let up = 0;
 
 /** Landed by the autopilot, this long to look at the place before what is kept there opens. */
 const LOOK_FIRST = 1.5; // s
@@ -113,7 +112,6 @@ const stepByHand = (dt: number): void => {
 
 /** The last step of a flight can be the first of two in a frame. */
 let arrived = false;
-const stepRound = (dt: number): void => circle(flight, dt);
 const stepAlong = (dt: number): void => {
   if (route.to === null) return;
   const there = stepRoute(flight, dt);
@@ -204,7 +202,7 @@ export function CameraRig({ children }: { children?: ReactNode }) {
     if (phase === 'page' || (phase === 'landed' && (was === 'page' || was === 'boot'))) settle(game.pad);
     if (phase !== was) {
       if (was === 'boot') {
-        across = up = 0;
+        across = 0;
         if (game.ready.displays) transmit(RADIO[game.pad].briefing);
       }
       was = phase;
@@ -243,8 +241,7 @@ export function CameraRig({ children }: { children?: ReactNode }) {
     }
 
     // Reading, the settings and the start screen all hold the aircraft where it is.
-    if (phase === 'boot') alpha = advance(delta, stepRound);
-    else if (game.overhead || cockpit.hold || !atControls) {
+    if (game.overhead || cockpit.hold || !atControls) {
       // Held.
     } else {
       const flying = phase === 'flying';
@@ -259,7 +256,7 @@ export function CameraRig({ children }: { children?: ReactNode }) {
     const passing = game.overhead ? 0 : delta;
     switches.guide.value = damp(switches.guide.value, phase === 'flying' && !auto ? 1 : 0, GUIDE_K, passing);
 
-    const rotorTarget = flight.onGround && phase !== 'flying' ? ROTOR_IDLE : 1;
+    const rotorTarget = flight.onGround && phase !== 'flying' && phase !== 'boot' ? ROTOR_IDLE : 1;
     flight.rotor = damp(flight.rotor, rotorTarget * switches.rotorSpeed.value, ROTOR_K, delta);
 
     // Not in the frame a page was opened in: that has set its own.
@@ -273,7 +270,7 @@ export function CameraRig({ children }: { children?: ReactNode }) {
     drag.gain = switches.lookSpeed.value;
     stepLean(delta);
     if (!VIEWS[view].orbit) stepSeatLook(delta, !RAILS);
-    const insists = placeCamera(rig.current, alpha, view, phase, game.chosen === null, passing);
+    const insists = phase === 'boot' ? poseInStudio(rig.current, camera.aspect) : placeCamera(rig.current, alpha, view, phase, game.chosen === null, passing);
 
     if (passed > 0) {
       passed--;
@@ -341,12 +338,8 @@ export function CameraRig({ children }: { children?: ReactNode }) {
     camera.fov = seat.fov;
     camera.updateProjectionMatrix();
     const beside = phase === 'page' && camera.aspect > 1 ? -SHEET : 0;
-    const over = phase !== 'boot' ? 0 : camera.aspect > 1 ? OVER_SIGNS.wide : OVER_SIGNS.tall;
-    const still = reducedMotion() || phase === 'boot';
-    across = still ? beside : damp(across, beside, ASIDE_K, delta);
-    up = still ? over : damp(up, over, ASIDE_K, delta);
+    across = reducedMotion() ? beside : damp(across, beside, ASIDE_K, delta);
     camera.projectionMatrix.elements[8] = -across;
-    camera.projectionMatrix.elements[9] = -up;
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   });
 

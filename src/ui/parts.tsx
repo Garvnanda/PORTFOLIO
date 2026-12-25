@@ -44,7 +44,7 @@ export function ProjectBody({ item, onSkill }: { item: number; onSkill?: (skill:
       <Words of={p.body} />
       <ul className="tags" aria-label="Skills used">
         {p.skills.map((s, i) => (
-          <li key={i}>{onSkill ? <button type="button" onClick={() => onSkill(s)}>{written(s, 'SKILL')}</button> : written(s, 'SKILL')}</li>
+          <li key={i}>{onSkill ? <button type="button" className="pill pill--less" onClick={() => onSkill(s)}>{written(s, 'SKILL')}</button> : written(s, 'SKILL')}</li>
         ))}
       </ul>
       <Links of={p.links} />
@@ -140,7 +140,7 @@ export function ContactList() {
       <ul className="contact">
         {CONTACT.map((c) => (
           <li key={c.label}>
-            <span>{c.label}</span>
+            <span>{SPELLED[c.label] ?? c.label}</span>
             {c.href ? <a href={c.href} {...outside(c.href)}>{written(c.value, 'Yours goes here')}</a> : <b>{written(c.value, 'Yours goes here')}</b>}
           </li>
         ))}
@@ -154,6 +154,9 @@ export function ContactList() {
     </>
   );
 }
+
+/** As they spell themselves. On the boards everything is in capitals. */
+export const SPELLED: Readonly<Record<string, string>> = { EMAIL: 'Email', GITHUB: 'GitHub', LINKEDIN: 'LinkedIn' };
 
 /** What a section is called when it is a heading and not a button. */
 export const TITLE: Readonly<Record<SectionId, string>> = {

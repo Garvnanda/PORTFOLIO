@@ -14,7 +14,7 @@ export interface Credit {
 
 export const CREDITS: readonly Credit[] = [
   {
-    what: 'AIRCRAFT',
+    what: 'Aircraft',
     title: 'EC 135',
     source: 'https://sketchfab.com/3d-models/ec-135-ec30f802c6ac43a8843948fbadb674d2',
     author: 'GRIP420',

@@ -25,10 +25,11 @@ Click a row of the board outside, a screen, a key, a lamp or a name in the bar t
 there. Space does whatever the prompt says, Escape goes back, the arrow keys turn pages.
 
 A loader comes first, for two or three seconds, and does all of the heavy work.
-Then the city, with the owner's name in lit letters across a bridge, and a strip of signs under it. The first
-asks Fly or Portfolio, and Portfolio is the plain page. After Fly, the second asks who flies, Fly yourself or
-Automated, and under which sky. AUTO DRIVE and MANUAL at the bottom right change it at
-any time. On AUTO DRIVE the yellow button at the foot of each page flies to the next, and the page there
+Then a studio: the owner's name across the window, the helicopter in front of it, and the projects going by
+behind it. Click one to read it. The round arrows, or the left and right keys, bring the helicopter back in another
+colour for another hour of the day, which is the hour the city will have. Fly goes on to who flies, Fly yourself or
+Automated, and the weather. Portfolio is the plain page. Auto drive and Manual at the bottom right change it at
+any time. On Auto drive the white button at the foot of each page flies to the next, and the page there
 opens by itself.
 
 Next to them, CAMERA has the three views, starting in the 1ST PERSON VIEW, and BEST VIEW, which picks for you, and SKY has DAY, DUSK, NIGHT;

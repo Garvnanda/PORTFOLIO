@@ -159,6 +159,7 @@ export function Helicopter() {
     dress(textures);
     return unpack(gltf.scene);
   }, [gltf, textures]);
+  const inside = useGame((s) => s.phase === 'boot');
   const outside = useGame((s) => s.view === 'third' || s.view === 'stand');
   const fanBlades = useMemo(() => geometry.fan.clone().translate(-FAN.x, -FAN.y, -FAN.z), [geometry]);
   const blades = useRef<Mesh>(null);
@@ -216,7 +217,8 @@ export function Helicopter() {
       <mesh geometry={geometry.glass} material={GLAZING} renderOrder={4} />
       <mesh ref={blades} geometry={geometry.rotor} material={BLADE_PAINT} renderOrder={3} />
       <mesh ref={disc} geometry={DISC} material={DISC_BLUR} position={[0, ROTOR.y, 0]} renderOrder={3} />
-      <points geometry={NAV} material={NAV_LIGHTS} renderOrder={3} />
+      {/* Not in the studio, where the light is somebody else's job. */}
+      <points geometry={NAV} material={NAV_LIGHTS} renderOrder={3} visible={!inside} />
       <group position={[FAN.x, FAN.y, FAN.z]} visible={outside}>
         <mesh ref={fan} material={BLADE_PAINT} geometry={fanBlades} />
         <mesh geometry={FAN_DISC} material={FAN_BLUR} renderOrder={3} />

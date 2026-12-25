@@ -3,7 +3,7 @@ import { DECK, PADS } from '../sim/pad';
 import { ISLAND, ISLANDS, RIVER_HALF, WATER_LEVEL } from '../sim/site';
 import { atmosphere } from './atmosphere';
 import { AVENUE, AVENUE_HALF, CITY, PAVEMENT, QUAY, STREET, STREET_HALF } from './city';
-import { CITY_LIGHT, cityUniforms, RIPPLE } from './glsl';
+import { CITY_LIGHT, cityUniforms } from './glsl';
 import { LAMPLIGHT } from './surface';
 import { switches } from './switches';
 import { DAY_SUN } from './themes';
@@ -164,11 +164,11 @@ const FRAGMENT = /* glsl */ `
   uniform vec3 fieldA;
   uniform vec3 fieldB;
   uniform float compound;
+  uniform float swell;
   varying vec3 vAt;
   varying vec2 vOwn;
   varying float vDepth;
   ${CITY_LIGHT}
-  ${RIPPLE}
   ${LAMPLIGHT.replace('uniform float lamps;', '')}
 
   float line(float d, float w) {
@@ -177,7 +177,16 @@ const FRAGMENT = /* glsl */ `
   }
 
   vec3 river(vec3 look) {
-    vec3 n = ripple(vAt.xz, vDepth);
+    float away = 1.0 - smoothstep(60.0, 900.0, vDepth);
+    vec2 p = vAt.xz;
+    vec2 a = noise2(p * 0.19 + clock * vec2(0.10, 0.22));
+    vec2 b = noise2(p * 0.83 + clock * vec2(-0.5, 0.35));
+    vec2 d = noise2(p * 2.9 + clock * vec2(0.9, -0.7));
+    vec2 e = noise2(p * vec2(5.1, 8.3) + clock * vec2(-0.8, 1.3));
+    vec2 tilt = (a - 0.5) * 0.05 + (b - 0.5) * 0.05 * (0.25 + 0.75 * away) + ((d - 0.5) * 0.09 + (e - 0.5) * 0.07) * (1.0 - smoothstep(30.0, 260.0, vDepth));
+    tilt *= swell;
+    // Long swell flattens to a mirror with distance, but never quite.
+    vec3 n = normalize(vec3(tilt.x * 0.5, 1.0, tilt.y));
     vec3 r = reflect(look, n);
     r.y = abs(r.y);
     float graze = 1.0 - max(dot(-look, n), 0.0);

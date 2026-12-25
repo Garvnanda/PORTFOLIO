@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { advance, useFrame } from '@react-three/fiber';
+import { advance, useFrame, useThree } from '@react-three/fiber';
 import { mostRefreshes, paceFor, probeFrame, resetProbe, type Probe } from '../sim/quality';
 import { useGame, type Tier } from '../store/useGame';
 import { useSettings } from '../store/useSettings';
@@ -67,6 +67,9 @@ export async function fit(refresh: number, frame: () => Promise<number>): Promis
 
 export function QualityProbe() {
   useEffect(() => runFrames(advance), []);
+  // A canvas that changes size is empty until something is drawn, and the browser may show that.
+  const size = useThree((s) => s.viewport.dpr);
+  useEffect(() => advance(performance.now() / 1000), [size]);
   useFrame(() => {
     began = performance.now();
   }, -1);

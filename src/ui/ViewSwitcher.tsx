@@ -5,6 +5,9 @@ import { TIMES, useSettings, WEATHERS } from '../store/useSettings';
 import { VIEWS, VIEW_ORDER } from '../scene/views';
 import './viewSwitcher.css';
 
+/** Named in capitals, for the panel. Here nothing is. */
+const said = (id: keyof typeof VIEWS): string => VIEWS[id].label.toLowerCase().replace('pov', 'POV');
+
 /**
  * Who is flying, the sky over the city, and the camera, a word each until somebody wants to
  * change it. Three views, named the way the owner names them, the first of which is where
@@ -45,7 +48,7 @@ export function ViewSwitcher() {
         sky <strong>{live ? 'live' : `${time}, ${weather}`}</strong>
       </button>
       <button type="button" className="views__open" popoverTarget="camera">
-        camera <strong>{chosen === null ? 'best view' : VIEWS[chosen].label}</strong>
+        camera <strong>{chosen === null ? 'best view' : said(chosen)}</strong>
       </button>
 
       <div id="sky" popover="auto" className="views__list views__sky" role="group" aria-label="Sky">
@@ -57,7 +60,7 @@ export function ViewSwitcher() {
         </button>
         {VIEW_ORDER.map((id) => (
           <button key={id} type="button" onClick={() => choose(id)} aria-pressed={id === chosen}>
-            {VIEWS[id].label}
+            {said(id)}
           </button>
         ))}
       </nav>
@@ -65,17 +68,17 @@ export function ViewSwitcher() {
   );
 }
 
-/** The hour, the weather, and LIVE. Also on the start screen, where the first of them is picked. */
-export function SkyChoices() {
+/** The hour, the weather, and LIVE. On the start screen the hour is what it is painted for, and picked by its arrows. */
+export function SkyChoices({ hours = true }: { hours?: boolean }) {
   const { time, weather, live } = useSettings();
   return (
     <>
-      {TIMES.map((t) => (
+      {hours && TIMES.map((t) => (
         <button key={t} type="button" aria-pressed={t === time} onClick={() => useSettings.setState({ time: t, live: false })}>
           {t}
         </button>
       ))}
-      <hr />
+      {hours && <hr />}
       {WEATHERS.map((w) => (
         <button key={w} type="button" aria-pressed={w === weather} onClick={() => useSettings.setState({ weather: w, live: false })}>
           {w}

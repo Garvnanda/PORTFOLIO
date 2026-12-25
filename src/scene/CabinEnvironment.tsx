@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useThree } from '@react-three/fiber';
 import { BackSide, Mesh, PMREMGenerator, Scene, ShaderMaterial, SphereGeometry, Vector3, type WebGLRenderTarget } from 'three';
+import { useGame } from '../store/useGame';
 import { TIMES, useSettings } from '../store/useSettings';
 import { THEMES } from './themes';
 
@@ -15,15 +16,18 @@ import { THEMES } from './themes';
 export function CabinEnvironment() {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
-  const hour = useSettings((s) => TIMES.indexOf(s.time));
+  const time = useSettings((s) => TIMES.indexOf(s.time));
+  const inside = useGame((s) => s.phase === 'boot');
+  const which = inside ? TIMES.length : time;
   const [maps, setMaps] = useState<readonly WebGLRenderTarget[]>([]);
 
   useEffect(() => {
     const pmrem = new PMREMGenerator(gl);
     const dome = new SphereGeometry(10, 32, 24);
-    const made = TIMES.map((time) => {
-      const t = THEMES[time];
+    const made = [...TIMES, 'studio' as const].map((time) => {
+      const t = THEMES[time === 'studio' ? 'day' : time];
       const material = new ShaderMaterial({
+        defines: time === 'studio' ? { STUDIO: '' } : {},
         side: BackSide,
         uniforms: {
           horizon: { value: t.horizon },
@@ -43,6 +47,15 @@ export function CabinEnvironment() {
           varying vec3 vDir;
           void main() {
             vec3 d = normalize(vDir);
+            #ifdef STUDIO
+              // What a photographer puts round a car: a ceiling of light, a strip down either side, and dark between.
+              vec3 room = vec3(0.10 + 0.10 * smoothstep(-0.4, 0.6, d.y));
+              room += 3.2 * smoothstep(0.62, 0.72, d.y) * smoothstep(0.80, 0.70, abs(d.x));
+              room += 2.4 * smoothstep(0.10, 0.04, abs(d.x + 0.80)) * smoothstep(0.62, 0.5, abs(d.y - 0.05)) * step(0.0, d.z + 0.4);
+              room += 1.5 * smoothstep(0.10, 0.04, abs(d.x - 0.86)) * smoothstep(0.55, 0.4, abs(d.y));
+              gl_FragColor = vec4(room, 1.0);
+              return;
+            #endif
             vec3 col = mix(horizon * 1.5, zenith, smoothstep(0.0, 0.6, d.y));
             col += mix(sun, vec3(1.0), 0.4) * halo * (0.25 * pow(max(dot(d, sunDir), 0.0), 6.0) + 2.0 * pow(max(dot(d, sunDir), 0.0), 120.0));
             float turn = atan(d.x, d.z);
@@ -71,8 +84,8 @@ export function CabinEnvironment() {
   }, [gl, scene]);
 
   useEffect(() => {
-    if (maps[hour]) scene.environment = maps[hour].texture;
-  }, [maps, hour, scene]);
+    if (maps[which]) scene.environment = maps[which].texture;
+  }, [maps, which, scene]);
 
   return null;
 }

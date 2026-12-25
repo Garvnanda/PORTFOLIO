@@ -9,6 +9,8 @@ import { destination, flyTo, useCockpit } from '../store/useCockpit';
 import { useGame } from '../store/useGame';
 import { hasRead, useLogbook } from '../store/useLogbook';
 import { useSettings } from '../store/useSettings';
+import { TITLE } from './parts';
+import { Arrow } from './Word';
 import './hud.css';
 
 /**
@@ -36,26 +38,26 @@ const MS_TO_FPM = 196.85;
  * `sim/input.ts`.
  */
 const KEYS = [
-  { key: 'W', code: 'KeyW', what: 'GO' },
-  { key: 'E', code: 'KeyE', what: 'UP' },
-  { key: 'A', code: 'KeyA', what: 'LEFT' },
-  { key: 'S', code: 'KeyS', what: 'BRAKE' },
-  { key: 'D', code: 'KeyD', what: 'RIGHT' },
-  { key: 'Q', code: 'KeyQ', what: 'DOWN' },
+  { key: 'W', code: 'KeyW', what: 'Go' },
+  { key: 'E', code: 'KeyE', what: 'Up' },
+  { key: 'A', code: 'KeyA', what: 'Left' },
+  { key: 'S', code: 'KeyS', what: 'Brake' },
+  { key: 'D', code: 'KeyD', what: 'Right' },
+  { key: 'Q', code: 'KeyQ', what: 'Down' },
 ] as const;
 type Key = (typeof KEYS)[number]['key'];
 
 /** What the instructor says, and which key it is about. */
 const SAYS: Record<Cue | 'on', readonly [Key, string]> = {
-  lift: ['E', 'HOLD TO LIFT OFF'],
-  climb: ['E', 'HOLD TO CLIMB'],
-  forward: ['W', 'HOLD TO FLY FORWARD'],
-  left: ['A', 'TURN LEFT'],
-  right: ['D', 'TURN RIGHT'],
-  slow: ['S', 'HOLD TO SLOW DOWN'],
-  over: ['W', 'GENTLY, UNTIL YOU ARE OVER THE H'],
-  down: ['Q', 'HOLD TO LAND'],
-  on: ['W', 'KEEP GOING, THROUGH THE RINGS'],
+  lift: ['E', 'Hold to lift off'],
+  climb: ['E', 'Hold to climb'],
+  forward: ['W', 'Hold to fly forward'],
+  left: ['A', 'Turn left'],
+  right: ['D', 'Turn right'],
+  slow: ['S', 'Hold to slow down'],
+  over: ['W', 'Gently, until you are over the H'],
+  down: ['Q', 'Hold to land'],
+  on: ['W', 'Keep going, through the rings'],
 };
 
 /** Which way each key pushes, for lighting it up. */
@@ -123,13 +125,13 @@ export function Hud() {
   // Reading, the settings and the start screen are different rooms.
   const stowed = phase === 'page' || phase === 'boot' || overhead;
   const next = destination();
-  const here = sectionAt(pad).label;
+  const here = TITLE[sectionAt(pad).id];
   const says = {
-    READ: `READ ${here}`,
-    NEXT: `${auto ? 'FLY TO' : 'TAKE OFF FOR'} ${sectionAt(next).label}`,
-    'OPEN NOW': `OPEN ${here} NOW`,
-    AUTOPILOT: `FLY ME TO ${here}`,
-    LAND: 'LAND IT FOR ME',
+    READ: `Read ${here}`,
+    NEXT: `${auto ? 'Fly to' : 'Take off for'} ${TITLE[sectionAt(next).id]}`,
+    'OPEN NOW': `Open ${here} now`,
+    AUTOPILOT: `Fly me to ${here}`,
+    LAND: 'Land it for me',
   } as const;
   const kept = KEPT_AT[pad];
 
@@ -138,19 +140,19 @@ export function Hud() {
       {strip && byHand && (
         <dl className="hud__strip">
           <div className="hud__item">
-            <dt>KTS</dt>
+            <dt>Knots</dt>
             <dd>
               <span ref={speed}>0</span>
             </dd>
           </div>
           <div className="hud__item">
-            <dt>ALT FT</dt>
+            <dt>Feet up</dt>
             <dd>
               <span ref={altitude}>0</span>
             </dd>
           </div>
           <div className="hud__item">
-            <dt>V/S FPM</dt>
+            <dt>Feet a minute</dt>
             <dd>
               <span ref={vspeed}>0</span>
             </dd>
@@ -181,7 +183,7 @@ export function Hud() {
       {phase === 'flying' && rings > 0 && (
         <section className="hud__board" aria-label="Seen on the way">
           <h2>
-            {here} <span>{caught} OF {rings}</span>
+            {here} <span>{caught} of {rings}</span>
           </h2>
           <ol>
             {kept.slice(0, rings).map((e, i) => (
@@ -213,7 +215,7 @@ export function Hud() {
             {radio}
             {landing && (
               <span>
-                {rings > 0 && `RINGS ${caught} OF ${rings}. `}YOUR BEST HERE {book.best[pad] ?? landing.score}
+                {rings > 0 && `Rings ${caught} of ${rings}. `}Your best here {book.best[pad] ?? landing.score}
               </span>
             )}
           </p>
@@ -229,36 +231,40 @@ export function Hud() {
         )}
         {phase === 'flying' && (
           <p className="hud__bound">
-            {auto ? 'FLYING TO' : 'YOU ARE FLYING TO'} <strong>{here}</strong> <span>{HOLDS[pad]}</span>
+            {auto ? 'Flying to' : 'You are flying to'} <strong>{here}</strong> <span>{HOLDS[pad]}</span>
           </p>
         )}
         {prompt !== null && (
-          <button type="button" className="hud__prompt" onClick={() => press('Space')}>
-            {!RAILS && <kbd>SPACE</kbd>} {says[prompt]}
+          <button type="button" className="pill hud__prompt" onClick={() => press('Space')}>
+            {says[prompt]}
+            {!RAILS && <kbd>Space</kbd>}
+            <i>
+              <Arrow />
+            </i>
           </button>
         )}
         {phase === 'landed' && onPad && prompt !== null && (
           <div className="hud__to">
             {prompt === 'NEXT' && (
-              <button type="button" className="hud__prompt hud__prompt--less" onClick={() => useGame.getState().open(sectionAt(pad).id)}>
-                READ {here} AGAIN
+              <button type="button" className="pill pill--less hud__prompt" onClick={() => useGame.getState().open(sectionAt(pad).id)}>
+                Read {here} again
               </button>
             )}
             {PADS.map((_, i) => sectionAt(i)).map(
               (s) =>
                 s.pad !== pad &&
                 !(prompt === 'NEXT' && s.pad === next) && (
-                  <button key={s.id} type="button" className="hud__prompt hud__prompt--less" onClick={() => flyTo(s.pad)}>
-                    GO TO {s.label}
-                    {hasRead(book, s.id) && <span> (READ)</span>}
+                  <button key={s.id} type="button" className="pill pill--less hud__prompt" onClick={() => flyTo(s.pad)}>
+                    {TITLE[s.id]}
+                    {hasRead(book, s.id) && <span>read</span>}
                   </button>
                 ),
             )}
           </div>
         )}
         {phase === 'flying' && auto && !RAILS && (
-          <button type="button" className="hud__prompt hud__prompt--less" onClick={() => useCockpit.setState(BY_HAND)}>
-            FLY IT YOURSELF
+          <button type="button" className="pill pill--less hud__prompt" onClick={() => useCockpit.setState(BY_HAND)}>
+            Fly it yourself
           </button>
         )}
       </div>

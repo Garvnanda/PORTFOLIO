@@ -19,16 +19,18 @@ with the same care as the sim.
 ## Functional requirements
 
 ### FR1 — Start screen
-- Says whose site this is. The name stands in the live city itself, in lit letters across a bridge, whole and
-  readable in every window, sky and weather, with the helicopter going round it. Role and one or two sentences
-  are on a strip of signs along the foot of the window. Nothing else lies over the picture
-- Two screens, which differ in the strip only. The first says what this is and asks Fly or Portfolio, which is the
-  plain page. The second has Fly yourself, Automated and the sky, and nothing else. Either of the two is the way in, and
-  the gesture that lets sound play. A phone, which has nothing to fly with, has one Start button. A link to the plain page is below
+- Says whose site this is: the name across the window, whole and readable in every window and hour, with the
+  helicopter in front of it. Role, one or two sentences and the links are small, round the edge
+- The projects go by behind the helicopter. A click on one opens it on the plain page
+- Two arrows change the hour of the day, and with it the colour, the helicopter's paint and the city to come.
+  The left and right keys do the same
+- Two screens. The first asks Fly or Portfolio, which is the plain page. The second has Fly yourself, Automated,
+  the hour and the weather, and nothing else. Either of the two is the way in, and the gesture that lets sound
+  play. A phone, which has nothing to fly with, has one Start button
+- Nothing glows, and nothing moves for nothing. With reduced motion nothing moves at all
 - A loader stands in front of it: a helipad with the blades going round over it, a bar, and the link to the
   plain page. Everything is loaded, compiled and gone through once behind it, so that nothing stalls after it:
   no frame of 0.1 s, on the first screen, on the way in, on the first page or at take-off
-- Says in one line what the city is
 - AUTO DRIVE starts with the first page open, beside the first pad. MANUAL starts in the seat on that pad
 
 ### FR2 — Flight

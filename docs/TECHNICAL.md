@@ -255,13 +255,19 @@ pad, from outside, from the seat, and the landing from beside the pad it is land
 by hand it goes back to the seat, in front of the board; after one by the autopilot it stands behind the
 aircraft with the terminal beyond it. With reduced motion there are no cuts.
 
-**The name on the bridge** (`scene/NameSign.tsx`) is the start screen's one piece of art, and three draw calls.
-The lit fronts, the tin and steel that hold them, and a sheet lying on the river in front, which looks the
-letters up in a picture of them along the line of sight mirrored in the same ripples as the river's own
-(`RIPPLE` in `scene/glsl.ts`). There is no second render of the scene, and the river everywhere else pays nothing.
-The camera sets its field of view by the width of the letters, so they fill the same part of any window.
+**The start screen** (`scene/stage.ts`, `Studio.tsx`, `ribbon.ts`) is drawn by the same renderer, with the same
+aircraft, in front of a hidden city. The backdrop is one quad whose shader draws a lighter middle between two
+round sides; the same shader once more, in front of everything and with the sides only, is the curtain into the
+city. The words are flat meshes from outlines in `lettering.ts`, 1.2 m behind the aircraft's middle, which is what
+puts the tail behind them. The band of projects is one mesh of 14 cards with one texture; its corners are worked
+out on the processor each frame, without allocating, so that a click finds the card that is seen. The lights are
+the city's own, set differently: another number of lights would compile every material again.
 
-**Words over the picture.** The start screen and the pages cover part of the window. The camera does not turn
+With no city to draw there is time for every pixel: `boot` runs at the resolution of the best tier on any computer,
+and goes to the measured one while the curtain is closed. A canvas that changes size is empty until it is drawn
+to, so `QualityProbe.tsx` draws at once.
+
+**Words over the picture.** The pages cover part of the window. The camera does not turn
 away to make room, which would lean every tower: the lens is shifted, by writing the two off-centre terms
 of the projection matrix each frame. Anything that projects or picks goes through that matrix, so clicks
 and the names over the roofs stay right.
@@ -334,8 +340,25 @@ A page is DOM: selectable, accessible, crisp. It is a sheet 62% of the window wi
 taller than wide it is the whole window, and then **nothing is drawn behind it**: the last frame is still
 right, and a phone has better things to do.
 
-Titles are `ui/Flaps.tsx`: plain letters in a row of cells, turned by an interval for under a second. A
-screen reader gets the words from the `aria-label` of whatever holds it.
+Titles are `ui/Word.tsx`: the capitals of `letters.ts` as one SVG, never wider than what holds them. A name
+with something in it that is not drawn is typed instead. A screen reader gets the words from the
+`aria-label` of whatever holds it.
+
+## Colour
+
+`palette.ts` is the only place a colour of the site is written, with two copies that cannot import it: the style
+in `index.html`, which has to be right before any script runs, and `public/favicon.svg`.
+`palette.test.ts` compares the first of them.
+
+An hour has two colours, `side` and `middle`. On the page they are `--side` and `--middle`, chosen by `data-hour`
+on `<html>` and registered with `@property`, so that everything using them fades from one hour to the next by
+itself. In the city they are `atmosphere.side`, mixed by `Lighting.tsx` with the rest of the light, and read by the
+pads, the boards and the letters on the roofs; the screens in the panel read `THEMES` when they are drawn. The
+helicopter gets its coat from `repaint` in `scene/stage.ts`.
+
+Everything else is paper, ink, slate and sun. Fine print and hairlines are `--soft` and `--line`, which are mixed
+out of whatever colour the writing around them has, so that a card needs nothing but a background and a colour.
+Cards go round paper, slate and sun: `cardOf` for what is drawn, `.card` for what is styled.
 
 A screen in the panel is a face of the model, textured from a canvas (`scene/Displays.tsx`), so it moves
 with the aircraft on the same frame and sits behind a real bezel. Do not put DOM on one with drei's

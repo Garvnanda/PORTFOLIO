@@ -21,9 +21,9 @@ const NEAREST = 70; // m. Closer than this the place itself is what there is to 
 const MARGIN = 0.9; // of half the frame
 const TOP = 112; // px, clear of the bar
 /** In flight there is the instructor under the bar, and a panel in either corner. */
-const TOP_FLYING = 196; // px
+const TOP_FLYING = 226; // px
 const TOP_CORNER = 330; // px
-const CORNER = 400; // px
+const CORNER = 470; // px
 /** Upright on a phone, the board of rings is all the way across. */
 const NARROW = 700; // px
 const TOP_NARROW = 262; // px

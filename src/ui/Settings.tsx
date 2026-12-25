@@ -6,6 +6,7 @@ import { sectionAt } from '../store/library';
 import { useLogbook } from '../store/useLogbook';
 import { QUALITIES, useSettings, type Settings as Values } from '../store/useSettings';
 import { Credits } from './Credits';
+import { TITLE } from './parts';
 import './panel.css';
 
 /**
@@ -24,30 +25,30 @@ export function Settings({ close }: { close: () => void }) {
   };
 
   return (
-    <section className="panel panel--settings" data-panel role="dialog" aria-label="Settings" onKeyDown={(e) => e.key === 'Escape' && close()}>
-      <h1 className="panel__title">SETTINGS</h1>
+    <section className="panel" data-panel role="dialog" aria-label="Settings" onKeyDown={(e) => e.key === 'Escape' && close()}>
+      <h1 className="panel__title">Settings</h1>
 
       <div className="switches">
-        <Switch ref={first} label="SOUND" on={settings.sound} onChange={(sound) => set({ sound })} />
-        <Switch label="SUBTITLES" on={settings.subtitles} onChange={(subtitles) => set({ subtitles })} />
-        {!RAILS && <Switch label="FLIGHT NUMBERS" on={settings.hud} onChange={(hud) => set({ hud })} />}
+        <Switch ref={first} label="Sound" on={settings.sound} onChange={(sound) => set({ sound })} />
+        <Switch label="Subtitles" on={settings.subtitles} onChange={(subtitles) => set({ subtitles })} />
+        {!RAILS && <Switch label="Flight numbers" on={settings.hud} onChange={(hud) => set({ hud })} />}
       </div>
 
-      <Choice name="QUALITY" value={settings.quality} options={QUALITIES} onPick={(quality) => set({ quality })} />
+      <Choice name="Quality" value={settings.quality} options={QUALITIES} onPick={(quality) => set({ quality })} />
       {!RAILS && (
         <>
-          <Choice name="CONTROL RESPONSE" value={settings.sensitivity} options={PRESET_LEVELS} onPick={(sensitivity) => set({ sensitivity })} />
-          <Choice name="AIRSPEED" value={settings.speed} options={PRESET_LEVELS} onPick={(speed) => set({ speed })} />
+          <Choice name="Control response" value={settings.sensitivity} options={PRESET_LEVELS} onPick={(sensitivity) => set({ sensitivity })} />
+          <Choice name="Airspeed" value={settings.speed} options={PRESET_LEVELS} onPick={(speed) => set({ speed })} />
         </>
       )}
 
       {flights > 0 && (
         <>
-          <h2 className="panel__sub">YOUR LANDINGS: {flights}</h2>
+          <h2 className="panel__sub">Your landings: {flights}</h2>
           <ol className="logbook">
             {best.map((score, i) => (
-              <li key={i}>
-                <span>{sectionAt(i).label}</span>
+              <li key={i} className="card">
+                <span>{TITLE[sectionAt(i).id]}</span>
                 <strong>{score ?? '-'}</strong>
               </li>
             ))}
@@ -56,8 +57,8 @@ export function Settings({ close }: { close: () => void }) {
       )}
 
       <Credits />
-      <button type="button" className="panel__close" onClick={close}>
-        CLOSE
+      <button type="button" className="pill pill--less panel__close" onClick={close}>
+        Close
       </button>
     </section>
   );
@@ -99,7 +100,7 @@ function Choice<T extends string>({
       {options.map((option) => (
         <label key={option}>
           <input type="radio" name={name} checked={value === option} onChange={() => onPick(option)} />
-          <span>{option.toUpperCase()}</span>
+          <span>{option}</span>
         </label>
       ))}
     </fieldset>

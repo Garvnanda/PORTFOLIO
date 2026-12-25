@@ -73,7 +73,7 @@ export function HoverAid() {
         <path className="hover-aid__self" d="M0 -9V9M-9 0H-4M9 0H4" />
       </svg>
       <p>
-        <span ref={height}>0</span> FT TO THE DECK
+        <span ref={height}>0</span> feet to the deck
       </p>
     </div>
   );

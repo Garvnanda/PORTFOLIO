@@ -6,72 +6,72 @@
   bottom: 18px;
   display: flex;
   align-items: stretch;
-  gap: 2px;
-  color: #d5d4cd;
-  font: 600 13px/1 var(--sign);
-  letter-spacing: 0.02em;
+  gap: 6px;
+  color: var(--paper);
+  font: 600 14px/1 var(--sign);
 }
 .views__who {
   display: flex;
+  padding: 3px;
+  border-radius: 99em;
+  background: var(--side);
 }
 .views button {
-  padding: 13px 14px;
+  padding: 13px 16px;
   border: 0;
-  background: rgb(10 12 14 / 78%);
+  border-radius: 99em;
+  background: var(--side);
   color: inherit;
   font: inherit;
-  letter-spacing: inherit;
-  text-transform: uppercase;
   white-space: nowrap;
   cursor: pointer;
 }
+.views button::first-letter {
+  text-transform: uppercase;
+}
+.views__who button {
+  padding: 10px 15px;
+}
 .views button:hover {
-  color: #ffc81e;
+  background: color-mix(in srgb, var(--paper) 18%, var(--side));
 }
-.views__who button[aria-pressed='true'] {
-  background: #ffc81e;
-  color: #14120c;
-}
-.views__open {
-  margin-left: 6px;
-  color: #a3a29b;
+.views button[aria-pressed='true'] {
+  background: var(--paper);
+  color: var(--ink);
 }
 .views__open strong {
-  margin-left: 0.5em;
-  color: #f6f3ea;
-  font-weight: 600;
+  display: inline-block;
+  margin-left: 0.4em;
+  font-weight: 400;
 }
 
 .views__list {
-  inset: auto 18px 66px auto;
+  inset: auto 18px 70px auto;
   margin: 0;
-  padding: 6px;
+  padding: 8px;
   border: 0;
-  background: #0f1113;
-  color: #d5d4cd;
+  background: var(--side);
+  color: inherit;
 }
 .views__list:popover-open {
   display: grid;
+  gap: 2px;
 }
 .views__list button {
-  background: none;
+  padding: 11px 16px;
   text-align: left;
 }
-.views__list button[aria-pressed='true'] {
-  box-shadow: inset 3px 0 #ffc81e;
-  color: #fff;
-}
 .views__list hr {
-  width: 100%;
-  margin: 4px 0;
+  width: calc(100% - 32px);
+  margin: 5px 16px;
   border: 0;
-  border-top: 1px solid #34383b;
+  border-top: 1px solid var(--line);
 }
 
 /* Mouse clicks leave focus on the button; only show a ring for keyboard use. */
 .views button:focus-visible {
-  outline: 2px solid #7fd0ff;
-  outline-offset: -2px;
+  outline: 2px solid var(--paper);
+  outline-offset: 2px;
 }
 
 @media (max-width: 700px) {
@@ -80,16 +80,19 @@
     bottom: 0;
     left: 0;
     padding-bottom: env(safe-area-inset-bottom);
-    background: rgb(10 12 14 / 78%);
-    font-size: 11.5px;
+    background: var(--side);
+    font-size: 13px;
   }
   .views button {
-    padding: 16px 11px;
-    background: none;
+    padding: 17px 11px;
   }
   .views__open {
     flex: 1;
     margin: 0;
+  }
+  /* Four of them do not fit with what they are set to. */
+  .views__who ~ .views__open strong {
+    display: none;
   }
   .views__list {
     inset: auto 0 54px;

@@ -5,6 +5,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { DECK as RISE, DECK_RADIUS, nearestPad, PAD_RADIUS, PADS } from '../sim/pad';
 import { flight } from '../sim/state';
 import { useGame } from '../store/useGame';
+import { SUN } from '../palette';
+import { atmosphere } from './atmosphere';
 import { hash, MeshBuilder } from './meshKit';
 import { BEAMS, beamUniforms } from './glsl';
 import { weather } from './surface';
@@ -33,7 +35,6 @@ const RED = '#5a1712';
 const WHITE = '#77797a';
 /** On the deck itself: fresh, because it is what somebody a street away is looking for. */
 const MARKING = '#cfd3d2';
-const AIMING = '#dc9a12';
 
 /** m, clear of the deck so the netting never shows above its edge on the approach. */
 const NET_REACH = 1.3;
@@ -72,7 +73,7 @@ function paintDeck(): CanvasTexture {
     ctx.stroke();
   };
   ring(R - 0.35, 0.6, MARKING);
-  ring(PAD_RADIUS, 0.85, AIMING);
+  ring(PAD_RADIUS, 0.85, SUN);
   ctx.fillStyle = MARKING;
   for (const x of [-1.55, 1.55]) ctx.fillRect((x - 0.42) * m, -2.7 * m, 0.84 * m, 5.4 * m);
   ctx.fillRect(-1.55 * m, -0.42 * m, 3.1 * m, 0.84 * m);
@@ -182,7 +183,11 @@ const DECK_PAINT = weather(new MeshStandardMaterial({ map: paintDeck(), roughnes
   scale: 3, stain: 0.5, gloss: 0.35, ...BEAMLIT,
   // Non-slip aggregate, finer than the texture. Close up in the hover it is what shows the deck
   // is moving under you; from where its grains are smaller than a pixel it is not there.
-  extra: 'diffuseColor.rgb *= 1.0 + 1.1 * (noise(at.xz * 46.0) - 0.5) * (1.0 - smoothstep(0.25, 0.9, length(fwidth(at.xz)) * 46.0));',
+  // Under the markings it is painted for the hour, like the start screen: what is dark in the texture takes that colour.
+  extra: `diffuseColor.rgb = mix(hue * (0.45 + 16.0 * diffuseColor.g), diffuseColor.rgb, smoothstep(0.09, 0.3, max(diffuseColor.r, diffuseColor.g)));
+    diffuseColor.rgb *= 1.0 + 1.1 * (noise(at.xz * 46.0) - 0.5) * (1.0 - smoothstep(0.25, 0.9, length(fwidth(at.xz)) * 46.0));`,
+  head: `${BEAMS}\n      uniform vec3 hue;`,
+  uniforms: { ...beamUniforms, hue: atmosphere.side },
 });
 const STRUCTURE = buildDecks();
 const COMPOUND = buildCompound();

@@ -1,40 +1,50 @@
+import { useEffect } from 'react';
 import { EDUCATION, EXPERIENCE, PROFILE, PROJECTS, SECTIONS, type SectionId } from '../content/portfolio';
 import { ENTRIES, written } from '../store/library';
 import { Awards, ContactList, ProjectBody, SkillGroups, Timeline, TITLE, Words } from './parts';
+import { Word } from './Word';
 import './skip.css';
 
 /**
- * Everything the cockpit holds, without the cockpit.
- *
- * Laid out like an approach plate, the one-page chart a pilot reads in ten seconds
- * before a landing, because that is exactly the reading this page is for: who, how
- * to reach them, then the detail in order. No Three, no store, no images above the
- * fold; it is its own chunk (see main.tsx).
+ * Everything the city holds, without the city: who, how to reach them, then the detail in
+ * order. It looks like the start screen it is reached from, in the colours of the hour that was
+ * up there. No Three, no store of its own; it is its own chunk (see main.tsx).
  */
 export default function SkipPage() {
+  // Whoever came for one part of it: the browser looked for that before it was there.
+  // `void`: Chrome answers with a promise, and React would call it on the way out.
+  useEffect(() => void document.getElementById(window.location.hash.slice(1))?.scrollIntoView(), []);
   return (
     <div className="plate">
       <header className="plate__head">
-        <div className="plate__who">
-          <h1>{ENTRIES.about[0].name}</h1>
-          <p>{ENTRIES.about[0].note}</p>
+        <nav aria-label="Elsewhere" className="plate__top">
+          <a className="pill pill--less" href="/">
+            Fly it instead
+          </a>
           {PROFILE.cv && (
-            <p>
-              <a href={PROFILE.cv}>CV (PDF)</a>
-            </p>
+            <a className="pill pill--less" href={PROFILE.cv}>
+              CV (PDF)
+            </a>
           )}
-        </div>
-        <nav aria-label="Contact" className="plate__contact">
-          <ContactList />
         </nav>
+        <h1 aria-label={ENTRIES.about[0].name}>
+          {ENTRIES.about[0].name.split(' ').map((word) => (
+            <Word key={word} text={word} />
+          ))}
+        </h1>
+        <div className="plate__foot">
+          <p>{ENTRIES.about[0].note}</p>
+          <nav aria-label="Contact" className="plate__contact">
+            <ContactList />
+          </nav>
+        </div>
       </header>
       <nav aria-label="On this page" className="plate__index">
         {SECTIONS.slice(0, -1).map((s) => (
-          <a key={s.id} href={`#${s.id}`}>
+          <a key={s.id} className="pill pill--less" href={`#${s.id}`}>
             {TITLE[s.id]}
           </a>
         ))}
-        <a href="/">Fly it instead</a>
       </nav>
 
       <main>
@@ -46,8 +56,10 @@ export default function SkipPage() {
         </Leg>
         <Leg id="projects">
           {PROJECTS.map((p, i) => (
-            <article key={i} className="project" id={`project-${i + 1}`}>
-              <h3>{ENTRIES.projects[i].name}</h3>
+            <article key={i} className="project card" id={`project-${i + 1}`}>
+              <h3 aria-label={ENTRIES.projects[i].name}>
+                <Word text={ENTRIES.projects[i].name} />
+              </h3>
               {p.image && <img src={p.image} alt="" loading="lazy" />}
               <ProjectBody item={i} />
             </article>
@@ -70,8 +82,10 @@ export default function SkipPage() {
 function Leg({ id, children }: { id: SectionId; children: React.ReactNode }) {
   return (
     <section className="leg" id={id} aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`}>{TITLE[id]}</h2>
-      <div className="leg__body">{children}</div>
+      <h2 id={`${id}-title`} aria-label={TITLE[id]}>
+        <Word text={TITLE[id]} />
+      </h2>
+      {children}
     </section>
   );
 }

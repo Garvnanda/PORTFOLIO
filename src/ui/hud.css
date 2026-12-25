@@ -3,10 +3,8 @@
   position: fixed;
   inset: 0;
   pointer-events: none;
-  color: #cfe6df;
+  color: var(--paper);
   font-family: var(--sign);
-  letter-spacing: 0.03em;
-  text-shadow: 0 1px 3px rgb(0 0 0 / 60%);
 }
 
 /* Fades with the camera tween, so the instruments leave as the panel arrives. */
@@ -24,8 +22,7 @@
   width: max-content;
   margin: 66px 18px 0;
   padding: 9px 16px;
-  /* Anything from noon to night behind it. */
-  background: rgb(6 10 13 / 55%);
+  background: var(--side);
 }
 
 .hud__item {
@@ -33,8 +30,8 @@
 }
 
 .hud__item dt {
-  color: #b4c8c5;
-  font-size: 10px;
+  color: var(--soft);
+  font-size: 11px;
 }
 
 .hud__item dd {
@@ -59,25 +56,22 @@
 .hud__radio,
 .hud__caption {
   margin: 0;
-  padding: 6px 14px;
-  background: rgb(6 10 13 / 62%);
-  font-size: 13px;
+  padding: 8px 16px;
+  background: var(--side);
+  font-size: 14px;
 }
-
 .hud__radio {
-  border-left: 2px solid #ffc81e;
-  color: #ffd79a;
+  background: var(--paper);
+  color: var(--ink);
 }
-
 .hud__radio strong {
   margin-right: 10px;
-  color: #ffc81e;
   font-size: 22px;
 }
 .hud__radio span {
   display: block;
-  color: #cfe6df;
-  font-size: 11px;
+  color: var(--soft);
+  font-size: 12px;
 }
 
 .hud__foot {
@@ -90,15 +84,15 @@
   gap: 10px;
 }
 
-/* Laid out as they are under the hand. The one to press next is yellow, one that is down is white. */
+/* Laid out as they are under the hand. The one to press next is yellow, one that is down is paper. */
 .hud__keys {
   display: grid;
   grid-template-columns: repeat(3, 52px) 18px 52px;
   gap: 5px;
   width: max-content;
   margin: 10px 18px 0;
-  padding: 10px 12px;
-  background: rgb(6 10 13 / 55%);
+  padding: 12px;
+  background: var(--side);
 }
 .hud__keys button {
   display: grid;
@@ -106,13 +100,11 @@
   gap: 3px;
   justify-items: center;
   padding: 7px 0 5px;
-  border: 1px solid rgb(255 255 255 / 30%);
-  border-radius: 5px;
-  background: rgb(255 255 255 / 8%);
-  color: #dbe6e6;
-  font: 600 9px/1 var(--sign);
-  letter-spacing: 0.04em;
-  text-shadow: none;
+  border: 0;
+  border-radius: 12px;
+  background: color-mix(in srgb, currentcolor 15%, transparent);
+  color: inherit;
+  font: 600 11px/1 var(--sign);
   cursor: pointer;
   pointer-events: auto;
   touch-action: none;
@@ -143,37 +135,34 @@
   font-weight: 700;
 }
 .hud__keys button[data-next='true'] {
-  border-color: #ffc81e;
-  background: #ffc81e;
-  color: #14120c;
+  background: var(--sun);
+  color: var(--ink);
 }
 .hud__keys button[data-down='true'] {
-  border-color: #fff;
-  background: #fff;
-  color: #14120c;
+  background: var(--paper);
+  color: var(--ink);
 }
 
+/* A yellow card, like the key it is about. */
 .hud__coach {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   margin: 0;
-  padding: 9px 16px 9px 10px;
-  background: rgb(6 10 13 / 74%);
-  color: #fff;
-  font-size: 17px;
+  padding: 9px 18px 9px 10px;
+  background: var(--sun);
+  color: var(--ink);
+  font-size: 18px;
   font-weight: 700;
   white-space: nowrap;
 }
 .hud .hud__coach kbd {
   min-width: 14px;
-  margin: 0;
-  padding: 5px 10px;
-  border-color: #ffc81e;
-  background: #ffc81e;
-  color: #14120c;
+  padding: 6px 11px;
+  border-radius: 9px;
+  background: var(--ink);
+  color: var(--sun);
   text-align: center;
-  text-shadow: none;
 }
 
 /* What the rings have put up so far, in the lines of the board it is on its way to. */
@@ -182,19 +171,17 @@
   top: 68px;
   right: 18px;
   width: min(330px, 30vw);
-  padding: 12px 14px 8px;
-  background: rgb(6 10 13 / 74%);
+  padding: 12px 16px 8px;
+  background: var(--side);
 }
 .hud__board h2 {
   display: flex;
   justify-content: space-between;
   margin: 0 0 6px;
-  color: #fff;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 700;
 }
 .hud__board h2 span {
-  color: #ffc81e;
   font-variant-numeric: tabular-nums;
 }
 .hud__board ol {
@@ -203,12 +190,13 @@
   list-style: none;
 }
 .hud__board li {
-  border-top: 1px solid rgb(255 255 255 / 16%);
+  border-top: 1px solid var(--line);
 }
 .hud__board i {
   display: block;
   height: 30px;
-  background: radial-gradient(circle at 9px 50%, transparent 5px, rgb(255 200 30 / 65%) 6px 7px, transparent 8px);
+  opacity: 0.6;
+  background: radial-gradient(circle at 9px 50%, transparent 5px, currentcolor 6px 7px, transparent 8px);
 }
 .hud__board button {
   display: block;
@@ -216,9 +204,8 @@
   padding: 8px 0 7px;
   border: 0;
   background: none;
-  color: #ffc81e;
+  color: inherit;
   font: 400 13px/1.35 var(--sign);
-  letter-spacing: 0;
   text-align: left;
   cursor: pointer;
   pointer-events: auto;
@@ -234,99 +221,63 @@
   font-size: 16px;
 }
 .hud__board button span {
-  color: #d5e0e0;
+  color: var(--soft);
 }
 .hud__board button:hover strong {
   text-decoration: underline;
 }
 .hud__board button:focus-visible {
-  outline: 2px solid #7fd0ff;
+  outline: 2px solid var(--paper);
   outline-offset: 2px;
 }
 
 .hud kbd {
-  padding: 2px 8px;
-  margin-right: 6px;
-  background: rgb(255 255 255 / 12%);
-  border: 1px solid rgb(255 255 255 / 35%);
-  border-radius: 3px;
+  padding: 0.35em 0.75em;
+  border-radius: 99em;
   font: inherit;
 }
 
-/* Yellow with black on it: what an airport points the way with. */
 .hud__prompt {
-  padding: 13px 20px 12px;
-  border: 0;
-  background: #ffc81e;
-  color: #14120c;
-  font: inherit;
-  font-size: 15px;
-  font-weight: 700;
-  text-shadow: none;
-  letter-spacing: inherit;
-  white-space: nowrap;
-  cursor: pointer;
+  font-size: 17px;
   pointer-events: auto;
 }
-
-.hud__prompt--less {
-  padding: 10px 14px 9px;
-  background: rgb(8 10 12 / 72%);
-  color: #ffc81e;
-  font-size: 13px;
+.hud__prompt kbd {
+  background: color-mix(in srgb, currentcolor 11%, transparent);
+  font-size: 0.78em;
 }
 .hud__to {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
-.hud__prompt--less span {
-  color: #b4c8c5;
+/* There is a city behind these, and not a colour. */
+.hud .pill--less {
+  background: var(--side);
+  color: var(--paper);
+  font-size: 14px;
 }
-.hud .hud__prompt kbd {
-  border-color: rgb(20 18 12 / 45%);
-  background: none;
-  font-size: 12px;
+.hud .pill--less:hover {
+  background: var(--paper);
+  color: var(--ink);
 }
-.hud__hint {
-  max-width: min(25em, 88vw);
-  margin: 0;
-  padding: 11px 18px;
-  background: rgb(6 10 13 / 72%);
-  color: #eef6f6;
-  font: 400 16px/1.45 var(--sign);
-  letter-spacing: 0;
+.pill--less span {
+  color: var(--soft);
 }
-
+.hud__hint,
 .hud__bound {
+  max-width: min(27em, 88vw);
   margin: 0;
-  padding: 9px 18px;
-  border-left: 3px solid #ffc81e;
-  background: rgb(6 10 13 / 72%);
-  color: #b4c8c5;
-  font-size: 12px;
+  padding: 12px 18px;
+  background: var(--side);
+  font: 400 16px/1.45 var(--sign);
 }
 .hud__bound strong {
-  color: #fff;
-  font-size: 15px;
+  font-weight: 700;
 }
 .hud__bound span {
   display: block;
-  color: #cfe6df;
-  font: 400 14px/1.4 var(--sign);
-  letter-spacing: 0;
-}
-
-.hud__prompt:hover {
-  background: #ffda66;
-}
-.hud__prompt--less:hover {
-  background: rgb(8 10 12 / 92%);
-}
-
-.hud__prompt:focus-visible {
-  outline: 2px solid #7fd0ff;
-  outline-offset: 2px;
+  color: var(--soft);
+  font-size: 14px;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -362,9 +313,13 @@
    clears the view buttons. */
 @media (max-width: 700px) {
   .hud__strip {
+    /* Under the board, and under who is teaching. */
     gap: 14px;
-    margin: 114px 12px 0;
+    margin: 234px 12px 0;
     padding: 8px 12px;
+  }
+  .hud__keys {
+    margin-inline: 12px;
   }
   .hud__item {
     min-width: 58px;

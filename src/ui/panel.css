@@ -1,170 +1,113 @@
-/* The list of stops and the settings: the two places the visitor stops flying to choose
-   something. Opaque enough to read over any of the four skies. */
+/* The settings: where the visitor stops flying to choose something. */
 .panel {
   position: fixed;
+  top: calc(var(--bar) + 8px);
+  right: 18px;
   z-index: 6;
   box-sizing: border-box;
-  max-height: calc(100dvh - 128px);
-  padding: 22px 26px;
+  width: min(410px, calc(100vw - 36px));
+  max-height: calc(100dvh - var(--bar) - 76px);
+  padding: 24px 26px;
   overflow-y: auto;
-  background: rgb(10 14 17 / 94%);
-  color: #cfe6df;
-  font: 13px/1.4 var(--sign);
-  letter-spacing: 0.06em;
-}
-.panel--board {
-  top: 50%;
-  left: 50%;
-  width: min(820px, 94vw);
-  transform: translate(-50%, -50%);
-}
-.panel--settings {
-  top: 58px;
-  right: 18px;
-  width: min(400px, calc(100vw - 36px));
+  background: var(--side);
+  color: var(--paper);
+  font: 400 14px/1.4 var(--sign);
 }
 .panel__title {
-  margin: 0 0 16px;
-  color: #ffc81e;
-  font-size: 17px;
-  font-weight: 600;
+  margin: 0 0 18px;
+  font-size: 22px;
+  font-weight: 750;
 }
 .panel__sub {
-  margin: 22px 0 4px;
-  color: #ffc81e;
-  font-size: 13px;
-  font-weight: 600;
+  margin: 24px 0 8px;
+  font-size: 15px;
+  font-weight: 650;
 }
 .panel button {
   font: inherit;
-  letter-spacing: inherit;
   cursor: pointer;
 }
 .panel :focus-visible,
 .choice input:focus-visible + span {
-  outline: 2px solid #7fd0ff;
-  outline-offset: 1px;
+  outline: 2px solid var(--paper);
+  outline-offset: 2px;
 }
 .panel__close {
   margin-top: 20px;
-  padding: 10px 0;
-  border: 0;
-  background: none;
-  color: #9fb8bd;
 }
-.panel__close:hover {
-  color: #ffffff;
+.panel .panel__close {
+  font-weight: 650;
 }
 
-/* --- Departure board --- */
-.board {
-  margin: 0 0 22px;
-  padding: 0;
-  list-style: none;
-}
-.board li {
-  border-top: 1px solid #263138;
-}
-.board li:last-child {
-  border-bottom: 1px solid #263138;
-}
-.board button {
-  display: grid;
-  grid-template-columns: 1.5em minmax(0, 1.6fr) 1.1fr 1.2fr 5em;
-  gap: 14px;
-  align-items: baseline;
-  width: 100%;
-  padding: 13px 8px;
-  border: 0;
-  background: none;
-  color: inherit;
-  text-align: left;
-}
-.board button:hover,
-.board button:focus-visible {
-  background: #17323a;
-  color: #ffffff;
-}
-.board__no {
-  color: #ffc81e;
-}
-.board__name small {
-  color: #9fb8bd;
-  font-size: 10px;
-}
-.board__stamp {
-  color: #9fb8bd;
-}
-.board__stamp[data-stamped='true'] {
-  color: #ffc81e;
-}
-
-/* --- Segmented choice, on native radios so the arrows already work --- */
+/* --- One of several, on native radios so the arrows already work --- */
 .choice {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px;
-  margin: 16px 0 0;
+  gap: 5px;
+  margin: 18px 0 0;
   padding: 0;
   border: 0;
 }
 .choice legend {
-  margin-bottom: 6px;
+  margin-bottom: 8px;
   padding: 0;
-  color: #9fb8bd;
-  font-size: 11px;
+  color: var(--soft);
 }
 .choice input {
   position: absolute;
   opacity: 0;
   pointer-events: none;
 }
-.choice span {
+.choice span,
+.switch {
   display: block;
-  padding: 8px 12px;
-  background: #1b2429;
-  font-size: 11px;
+  border: 0;
+  border-radius: 99em;
+  background: color-mix(in srgb, currentcolor 15%, transparent);
+  color: inherit;
   cursor: pointer;
 }
-.choice input:checked + span {
-  background: #ffc81e;
-  color: #14100a;
+.choice span {
+  padding: 8px 15px;
+}
+.choice span::first-letter {
+  text-transform: uppercase;
+}
+.choice input:checked + span,
+.switch[aria-checked='true'] {
+  background: var(--paper);
+  color: var(--ink);
 }
 
 /* --- Switches --- */
 .switches {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 2px;
-}
-.switch {
   display: flex;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.panel .switch {
+  display: flex;
+  gap: 9px;
   align-items: center;
-  padding: 11px 12px;
-  border: 0;
-  background: #1b2429;
-  color: inherit;
-  font-size: 11px !important;
-  text-align: left;
+  padding: 9px 16px 9px 12px;
 }
 .switch__light {
   flex: none;
-  width: 9px;
-  height: 9px;
+  box-sizing: border-box;
+  width: 13px;
+  height: 13px;
+  border: 2px solid currentcolor;
   border-radius: 50%;
-  background: #3b474d;
 }
 .switch[aria-checked='true'] .switch__light {
-  background: #ffc81e;
-  box-shadow: 0 0 8px #ffc81e;
+  border-width: 4px;
 }
 
 /* --- Logbook --- */
 .logbook {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 2px;
+  gap: 5px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -172,34 +115,11 @@
 .logbook li {
   display: grid;
   gap: 3px;
-  padding: 9px 6px;
-  background: #1b2429;
-  color: #9fb8bd;
-  font-size: 10px;
+  padding: 10px 4px;
+  font-size: 12px;
   text-align: center;
 }
 .logbook strong {
-  font-size: 20px;
-  font-weight: 600;
-}
-
-@media (max-width: 700px) {
-  .panel {
-    padding: 18px 16px;
-  }
-  .board button {
-    grid-template-columns: 1.5em 1fr auto;
-    row-gap: 2px;
-  }
-  .board__when,
-  .board__sky {
-    grid-column: 2;
-    color: #9fb8bd;
-    font-size: 11px;
-  }
-  .board__stamp {
-    grid-row: 1;
-    grid-column: 3;
-    text-align: right;
-  }
+  font-size: 22px;
+  font-weight: 700;
 }

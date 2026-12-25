@@ -70,7 +70,7 @@ const MATERIAL = new ShaderMaterial({
         p = vec3(p.x * c + p.z * s, p.y, p.z * c - p.x * s);
         n = vec3(n.x * c + n.z * s, n.y, n.z * c - n.x * s);
         float pulse = 0.8 + 0.2 * sin(clock * 5.0);
-        vec3 lamp = mix(vec3(1.0, 0.44, 0.02) * mix(0.5, mix(1.5, 1.0, day) * pulse, h.x), vec3(0.75, 1.3, 0.95), min(h.y * 3.0, 1.0));
+        vec3 lamp = mix(vec3(1.0, 0.56, 0.02) * mix(0.5, mix(1.5, 1.0, day) * pulse, h.x), vec3(1.2, 1.15, 1.05), min(h.y * 3.0, 1.0));
         float there = h.z * (1.0 - h.y);
         vLight = vec4(lamp * there, there);
       } else {

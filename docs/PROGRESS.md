@@ -15,25 +15,58 @@ owner for five things, and on nothing else:
 
 ---
 
-## 2026-12-26: a start screen that is a place
+## 2026-12-26: one palette for everything
 
-The owner about the start screen: "looks like an AI slop". It had a big name, a coloured tagline, a paragraph, a
-filled button and an outlined one, over a picture darkened on the left. All of that is gone.
+The owner liked the new start screen, and asked for the whole project in its colours.
 
-- **The name stands in the city.** `scene/NameSign.tsx`: lit letters on a lattice girder along the first bridge,
-  facing down the river, with the sunset and the towers behind them. They come on one after the other as the
-  loader leaves, and their light lies in the water, broken up by the river's own ripples. They stay there while flying.
-- **The camera is on the river**, a little to one side, drifting. The helicopter comes past in front of the
-  letters, goes round and returns over the top of them.
-- **One strip of signs** in black and yellow is all the HTML there is. Two screens and the same choices as before.
-- The river's ripples are finer near the camera, and what is mirrored in them is softer: it had hard-edged patches.
+- **One list of colours**, `palette.ts`. Before, the city had airport black and yellow, the pages white paper, the panel
+  mint and magenta, and the plain page a light and a dark version of its own.
+- **The hour's colour is on everything**: the bar, the pages, the settings, the buttons, the loader, the plain page, and
+  in the city the helicopter, the pads, the split-flap boards, the letters on the roofs by day and the screens in the
+  panel. Changing the hour fades all of it, and repaints the helicopter.
+- **Pages** come in as one of the start screen's two sides, with its round edge. Titles are its letters, and the
+  projects its cards, in the same three colours in the same order. The plain page opens on the same backdrop.
+- **Two shapes.** What is pressed is round, and the one to press next is white with an arrow. What is read has corners.
+- **Yellow means the way to go**: the rings, the pad on the map, the key to press next, the name it is bound for.
+- Capitals are for the boards and the panel, where the real thing has them. Buttons are written like sentences.
+- The names over the roofs were outlined text, which was hard to read by day. They are small labels now, and stay clear
+  of the panels in the corners.
+- Gone: `ui/Flaps.tsx`, a font of 60 kB for the roofs, and two sets of colours.
 
-**Numbers.** The sign took the worst view to 151,732 triangles, over the ceiling. Bars of three and four sides
-(lamp posts, cables, struts) no longer have end caps, which nobody can see: worst view 140,884 triangles and 56 draw
-calls. From the first screen into the air it holds 72 fps on the Intel laptop, and the longest frame is 28 ms.
+**Numbers.** Worst view of the flight: 136,906 triangles, 53 draw calls at most. On the Intel laptop 72 fps on the start
+screen and in the air, 70 to 72 while a page opens, and no frame longer than 21 ms after the loader.
 
-The tests now ask that the whole name is inside the window and above the strip, on a desktop and on a phone,
-and that the helicopter's lap clears the letters.
+**Checked** with 394 unit tests, all 57 browser tests, the production build, and pictures of every room at all three
+hours, on a desktop, a tablet, and a phone both ways up. Not yet seen by the owner.
+
+---
+
+## 2026-12-26: a start screen that is a studio
+
+The owner called the first start screen "AI slop", and did not like the second either, which had the name in lit
+letters on a bridge: "creative, not glowing, better animations", with three references. That one is gone, with its
+sign, its lap and its reflections. This one is a mix of the three references.
+
+- **Flat colour, one word, one object.** The name is as wide as the window, in capitals drawn for this. The real
+  helicopter hangs in front of it, its tail behind the letters, and follows the pointer a little.
+- **Three hours are three colours.** The arrows send the helicopter off over one side and bring it in from the
+  other in another coat of paint: blue for day, red for dusk, grey for night. The city has that hour, and that helicopter.
+- **The projects go by behind it** on a band, a card each. A click opens that project on the plain page, which now
+  goes to the part of it that a link names.
+- **The second screen says the hour** instead of the name. Rain falls down the backdrop, and haze takes its edges away.
+- **The way in is a curtain.** The two sides close on the studio and open on the city. What is written over the city
+  waits until it can be seen.
+- Entrances are letters rising from behind their own line. Nothing glows. With reduced motion all of it stands still.
+
+**Numbers.** Start screen: 26 draw calls, 35,330 triangles. Worst view of the flight: 137,926 triangles, 53 draw
+calls at most. On the Intel laptop it holds 72 fps through every swap, into the seat and into the air, and the longest
+frame after the loader is 21 ms.
+
+**Found on the way.** The plain page crashed when it was opened at one of its parts: this Chrome returns a promise from
+`scrollIntoView`, and React took it for something to call on the way out.
+
+**Checked** with 390 unit tests, all 57 browser tests, the production build, and pictures of both screens on a desktop,
+a wide one, a tablet, and a phone both ways up. Not yet seen by the owner.
 
 ---
 

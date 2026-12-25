@@ -5,6 +5,7 @@ import { fetchGlobalLogbook, type GlobalLogbook } from '../store/globalLogbook';
 import { useCockpit } from '../store/useCockpit';
 import { useGame } from '../store/useGame';
 import { useLogbook } from '../store/useLogbook';
+import { useSettings } from '../store/useSettings';
 import { awake, PANES, type Pane } from './aircraft';
 import { atmosphere } from './atmosphere';
 import {
@@ -140,7 +141,7 @@ const GAUGE_FACES = GAUGES.map(
           // Its shadow falls on the face a little below it, which is what lifts it off.
           vec2 s = q + vec2(0.03, 0.03);
           c *= 1.0 - 0.7 * (1.0 - smoothstep(wide, wide + 0.05, abs(s.x))) * step(-0.2, s.y) * step(s.y, 0.80);
-          c = mix(c, vec3(1.0, 0.42, 0.08), needle);
+          c = mix(c, vec3(1.0, 0.578, 0.013), needle);
           c = mix(c, vec3(0.02), 1.0 - smoothstep(0.11, 0.13, r));
           c *= 1.0 - 0.8 * smoothstep(0.90, 0.985, r);
           gl_FragColor = vec4(behindGlass(c), 1.0);
@@ -185,7 +186,7 @@ const stale = (): void => {
 export function Displays() {
   const landed = useGame((s) => s.phase === 'landed');
   useEffect(() => {
-    const stops = [useGame.subscribe(stale), useLogbook.subscribe(stale), useCockpit.subscribe((s, was) => s.hover === was.hover && stale())];
+    const stops = [useGame.subscribe(stale), useSettings.subscribe(stale), useLogbook.subscribe(stale), useCockpit.subscribe((s, was) => s.hover === was.hover && stale())];
     return () => stops.forEach((stop) => stop());
   }, []);
   // Best effort. Null (no API, a slow one, a broken one) draws nothing.

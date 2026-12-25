@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { PADS } from '../sim/pad';
 import { ENTRIES, sectionAt } from '../store/library';
 import { useGame } from '../store/useGame';
+import { TITLE } from './parts';
 import { Settings } from './Settings';
 import './bar.css';
 
@@ -27,18 +28,18 @@ export function Bar() {
       <nav aria-label="Portfolio">
         <ul>
           {PADS.map((_, i) => ({ ...sectionAt(i), at: i })).map((s) => (
-            <li key={s.id}>
+            <li key={s.id} className={phase === 'page' && pad === s.at ? 'bar__at' : undefined}>
               <button type="button" aria-current={phase === 'page' && pad === s.at ? 'page' : undefined} onClick={() => open(s.id)}>
-                {s.label}
+                {TITLE[s.id]}
               </button>
             </li>
           ))}
         </ul>
       </nav>
       <div className="bar__else">
-        <a href="/portfolio">PLAIN PAGE</a>
+        <a href="/portfolio">Plain page</a>
         <button ref={trigger} type="button" aria-expanded={settings} onClick={() => setOverhead(!settings)}>
-          SETTINGS
+          Settings
         </button>
       </div>
       {settings && (
