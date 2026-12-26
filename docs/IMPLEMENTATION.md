@@ -159,8 +159,7 @@ From the end of this phase, the site could go live at any moment.
 - [x] Static portfolio route — code-split, zero Three imports, <1s load
 - [x] Skip page keyboard navigable and screen-reader usable
 - [x] Mobile detection → separate on-rails build (look around, auto-flight)
-- [ ] Deploy to Vercel/Netlify with immutable asset headers — `vercel.json` is written;
-      needs the owner's `vercel login`
+- [x] Deploy to Vercel. Without the immutable asset headers: see `TECHNICAL.md`, "Hosting"
 - [x] Adaptive quality tiering, settled behind the loader
 - [ ] **The stranger test** (moved from Phase 2) — three people who have never
       seen it get the URL and no instructions. They fly, land, read a chapter.

@@ -4,14 +4,24 @@ Derived from `IMPLEMENTATION.md`. Update after every meaningful change.
 A phase is done only when its exit criterion passes.
 
 **Current phase:** Phases 3 to 7 are built, and the content of Phase 8 is in. The project is waiting on the
-owner for five things, and on nothing else:
+owner for four things, and on nothing else:
 
 1. **Read what it says**, and add what the resume does not have: a picture for each project, links for
    DevLens, BundleFlow and the live demos, and the tower's lines in `content/radio.ts`.
 2. **Fly it by hand.** The feel has never been signed off by a person (Phase 1's exit).
 3. **Listen to it.** The audio plays without errors, but nobody has heard it.
-4. **Deploy** — `vercel login`, then `vercel --prod`. Checked and ready on 2026-12-26; the CLI is logged out.
-5. **The stranger test**, once there is a URL.
+4. **The stranger test**. The site is on Vercel since 2026-12-26, from `main`.
+
+---
+
+## 2026-12-26: the first deploy, without its styles
+
+- The owner opened the site a minute after the first deploy and saw it with no styles: plain buttons, Times, the picture in a
+  strip at the top. The main stylesheet had answered 404 at that moment, and `vercel.json` said to keep everything under
+  `/assets/` for a year. Vercel says so for a 404 too, so the browser kept the 404. Found in the owner's Chrome: 404 in the
+  cache, 200 from the server.
+- The caching rules are gone, for `/audio/` as well, and the built files are in `/static/`, where nobody holds a 404.
+- The check before the deploy missed it: the stand-in for Vercel sent its 404s without those headers.
 
 ---
 

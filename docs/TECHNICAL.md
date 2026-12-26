@@ -69,14 +69,13 @@ No users, no auth, no PII. The client fires and forgets.
 
 ### Hosting
 
-Vercel or Netlify. Static output with long-cache immutable asset headers:
+Vercel. Static output, Brotli, and no `Cache-Control` of our own. Vercel's default is
+`max-age=0, must-revalidate`: a browser keeps every file and asks each time whether it is still good.
 
-```
-/assets/*  Cache-Control: public, max-age=31536000, immutable
-/index.html Cache-Control: no-cache
-```
-
-Brotli enabled.
+**Do not put `immutable` back on the built files.** Vercel puts the headers of `vercel.json` on a 404 as well.
+Whoever opens the site in the moment of a deploy, and is told 404 for one file, then keeps that 404 for a year,
+and no ordinary reload brings the file back. It happened on the first day, with the main stylesheet. The
+built files are in `/static/` and not in `/assets/` for the same reason: nobody holds a 404 from there.
 
 ---
 
