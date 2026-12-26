@@ -255,7 +255,7 @@ aircraft with the terminal beyond it. With reduced motion there are no cuts.
 aircraft, in front of a hidden city. The backdrop is one quad whose shader draws a lighter middle between two
 round sides; the same shader once more, in front of everything and with the sides only, is the curtain into the
 city. The words are flat meshes from outlines in `lettering.ts`, 1.2 m behind the aircraft's middle, which is what
-puts the tail behind them. The band of projects is one mesh of 14 cards with one texture; its corners are worked
+puts the tail behind them. The band of skills is one mesh of cards with one texture, each name set to the same width; its corners are worked
 out on the processor each frame, without allocating, so that a click finds the card that is seen. The lights are
 the city's own, set differently: another number of lights would compile every material again.
 
@@ -368,15 +368,20 @@ with the aircraft on the same frame and sits behind a real bezel. Do not put DOM
 **Throttle instrument texture updates to 10Hz, not 60Hz.** Nobody notices; you get
 frames back.
 
-**The panel is laid out by us, not by the model.** `layOut` in `scripts/build-aircraft.mjs` moves the pieces: three
-screens 20 cm wide where there were nine small ones, five gauges under them, the knobs on both sides of those and
-the keys between the screens, all set in two plates made there. From the seat a screen is some 220 px wide in a window of
-1536 × 730, so what is written on one is never smaller than 40 of its 768 px. The seat is as near to the panel as all
-three of them fit in the picture.
+**A screen in the panel is small, so nothing may soften it.** From the seat the main one is some 130 px of the display wide
+on a 1920 × 1080 laptop. Three things keep the writing on it as sharp as that allows: the canvases have twice the pixels of the
+drawing (one and a half times for those drawn at 10 Hz), the shader reads them a size finer than the distance asks for, in four
+places per pixel (`crisp`), and they leave no alpha in the picture so that `Effects.tsx` takes them from before the smoothing
+(FXAA and the glow). What is left is the number of pixels: tier `low` draws at 0.85 of the window. Titles
+can be read from the seat. For the rest a click on a screen opens its page or leans in to it: the city comes first.
+
+**The lower panel is one thing from the seat, and 160 from close to.** Up there its keys are a few pixels wide, so a click on any
+of it is a click on all of it (`DESK` in `scene/Cockpit.tsx`), and `lookDown` brings it close. `lookingDown` in `sim/look.ts` is what
+tells the two apart. A click that hits nothing, the stick and taking off all go back.
 
 **What is pressed is metal.** The model has one small grey picture for all 196 controls. `MACHINED` in `scene/aircraft.ts`
 makes each from its own measurements, which are in the pose texture (rows 3 to 5): knobs are knurled at the side and spun
-on top, keys are milled with a bright edge, levers are chromed, and the plates are brushed. Turned and brushed metal shines
+on top, keys are milled with a bright edge, levers are chromed, and the collars they come out of are brushed. Turned and brushed metal shines
 in streaks across the way the tool went, which is the one term `lamp` has for it. The shadow under each and the scale
 round a knob are quads in the same mesh as the lettering, so there is no draw call for them, and no shadow map. A key that
 goes in throws a smaller one.

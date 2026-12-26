@@ -1,22 +1,20 @@
 import type { ViewId } from '../scene/views';
-import type { FlownWith } from '../sim/input';
 import type { Time } from '../store/useSettings';
 
 /**
- * The story: what is told before setting off, and what the pilot says on the way. A key in what is said stands in
- * square brackets, and is drawn as one. It is about
+ * The story: what is told before setting off, and what the pilot says on the way. It is about
  * the city and the helicopter. About the owner it says nothing: `{words}` in curly brackets are
  * names and numbers out of `portfolio.ts`, filled in by `store/pilot.ts`.
  */
 
 /** Read before the first flight. */
 export const STORY = {
-  lead: 'A helicopter stands by the river with its engine running. There is a pilot in the right-hand seat. The left one is yours.',
+  lead: 'A helicopter stands by the river. There is a pilot in the right-hand seat. The left one is yours.',
   why: 'The city around it is {name}’s portfolio. It is not one long page. It is spread over four helipads, and at each stands a board as tall as a house. Your job is to get round all four.',
   todo: [
     { what: 'Get off the ground', how: 'The pilot can do the flying, or you can. You cannot crash, so try things.' },
-    { what: 'Find the four pads', how: 'About, Projects, Achievements and Experience. Their names stand over the roofs, and the order is up to you.' },
-    { what: 'Land and explore', how: 'On every pad you are asked what next: explore it, or fly on to another one.' },
+    { what: 'Find the four pads', how: 'About, Education and Experience, Projects, and Achievements. Their names stand over the roofs, and the order is up to you.' },
+    { what: 'Land and read', how: 'Every board opens into a page: what was made, how it works, and how well it did.' },
     { what: 'Play with the cockpit', how: '{controls} knobs, keys and switches, and every one of them does something. One puts out the lights of the whole city.' },
   ],
   end: 'There is no clock and no way to lose. Once all four are read, the city is yours to fly around in.',
@@ -31,59 +29,45 @@ export const SEATS: Readonly<Record<ViewId, { readonly name: string; readonly wh
 
 /** Who flies, and whether anybody says where to. */
 export const WAYS = [
-  { id: 'ride', auto: true, arrows: true, name: 'The pilot flies', what: 'Sit back. You are flown from pad to pad, and only say which to explore. Take over whenever you like.' },
-  { id: 'guided', auto: false, arrows: true, name: 'You fly, arrows show the way', what: 'Six keys, and the pilot teaches you them on the way up. Yellow arrows lead to the next pad.' },
-  { id: 'free', auto: false, arrows: false, name: 'You fly, and explore', what: 'The same six keys, no arrows, and nowhere you have to be. The city is open.' },
+  { id: 'ride', auto: true, arrows: true, name: 'The pilot flies', what: 'Sit back. You are flown to all four pads, and each one opens when you get there.' },
+  { id: 'guided', auto: false, arrows: true, name: 'You fly, arrows show the way', what: 'Yellow arrows run ahead of you to the next pad. Follow them, or do not.' },
+  { id: 'free', auto: false, arrows: false, name: 'You fly, and explore', what: 'No arrows and nowhere you have to be. The city is open.' },
 ] as const;
 export type Way = (typeof WAYS)[number];
 
-/** What it is flown with, as the keys lie on a keyboard. */
 export const KEYS = [
-  { key: 'Q', what: 'Down' },
-  { key: 'W', what: 'Forward' },
-  { key: 'E', what: 'Up' },
-  { key: 'A', what: 'Turn left' },
-  { key: 'S', what: 'Slower' },
-  { key: 'D', what: 'Turn right' },
-] as const satisfies readonly { key: FlownWith; what: string }[];
-export const OTHER_KEYS = [
-  { key: 'Space', what: 'Whatever makes sense just then: explore, fly on, or be set down' },
-  { key: 'Mouse', what: 'Drag to look round, wheel to lean in' },
-  { key: 'R', what: 'Practise a landing' },
+  { keys: ['W', 'S'], what: 'Forward, and slower' },
+  { keys: ['A', 'D'], what: 'Turn left, turn right' },
+  { keys: ['E', 'Q'], what: 'Up, and down' },
+  { keys: ['Mouse'], what: 'Drag to look round, wheel to lean in' },
+  { keys: ['Space'], what: 'Whatever makes sense just then: read, leave, or be set down' },
+  { keys: ['R'], what: 'Practise a landing' },
 ] as const;
 export const HANDS_OFF = 'Let go of everything and it hovers where it is.';
 
-/** What the pilot says. One or two short sentences at a time. */
+/** What the pilot says. One or two short sentences at a time, and never which key is next. */
 export const PILOT = {
   hello: { day: 'Good morning.', dusk: 'Good evening.', night: 'Good evening.' } as const satisfies Record<Time, string>,
   again: 'Good to have you back.',
-  ride: 'Make yourself comfortable. This first pad is About. Have a look round it, or tell me where to.',
-  guided: 'You have control. The arrows know the way.',
-  free: 'You have control. I will not say where to.',
-  /** The first flight by hand. Each stays up until every key in it has been used. */
-  lesson: [
-    'You have control. Hold [E], and we lift off.',
-    'There we go. Now hold [W], and we fly forward.',
-    'Hold [A] to turn left and [D] to turn right. Try them both.',
-    'Now [S], which slows us down, and [Q], which takes us lower.',
-  ],
-  learnt: { guided: 'That is all of it. Let go of everything and we hover. The yellow arrows lead to {place}.', free: 'That is all of it. Let go of everything and we hover. Where to is up to you.' },
+  ride: 'Make yourself comfortable. This first pad is About. I will open the board for you in a moment.',
+  guided: 'You have control. E takes us up and W takes us forward. The arrows know the way.',
+  free: 'You have control. E takes us up and W takes us forward. I will not say where to.',
   mine: 'I have control.',
   yours: 'You have control.',
   /** Leaving for each of the four, in the order of `PADS`. */
   leaving: [
     'Back to About, by the river where we started.',
-    'Projects is on a roof. It is the only one of the four that is.',
-    'Achievements has an island to itself, up the river.',
-    'Experience is down in the park.',
+    'Education and Experience share a roof. It is the only pad of the four that is on one.',
+    'Projects has an island to itself, up the river.',
+    'Achievements is down in the park.',
   ],
   ahead: 'What is there: {holds}.',
   near: 'There is the H. Over it, slowly, and then all the way down.',
   landed: [
     'About. Who built all this, and what with.',
+    'Education and Experience. The degree and the courses, and then the jobs.',
     'Projects. Pick a name off the board, or read the lot.',
-    'Achievements. Hackathons, all of them, and what was won. Do not skip this one.',
-    'Experience. The jobs, the degree and the courses, and how to get in touch.',
+    'Achievements. Hackathons, all of them, and what was won. How to get in touch is here too.',
   ],
   roof: 'Not a pad, this. But I have parked on worse.',
   /** Landed by hand: from this score up. */

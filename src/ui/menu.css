@@ -231,6 +231,37 @@
   text-underline-offset: 0.2em;
 }
 
+/* --- The keys, here and on the way in --- */
+.keys {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14em, 1fr));
+  gap: 0.7em 1.6em;
+  margin: 0 0 0.9em;
+}
+.keys div {
+  display: flex;
+  gap: 0.8em;
+  align-items: baseline;
+}
+.keys dt {
+  display: flex;
+  flex: none;
+  gap: 0.25em;
+  min-width: 4.6em;
+}
+.keys dd {
+  margin: 0;
+}
+.keys dt kbd {
+  min-width: 1em;
+  padding: 0.16em 0.55em;
+  border-radius: 0.5em;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 650;
+  text-align: center;
+}
 
 @media (max-width: 700px) {
   .menu {

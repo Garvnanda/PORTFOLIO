@@ -1,7 +1,7 @@
 import { BufferGeometry, ExtrudeGeometry, Float32BufferAttribute, Vector3, type Color } from 'three';
-import { AWARDS, AWARDS_LINE, EDUCATION, EXPERIENCE, PROFILE, PROJECTS, SKILLS, type SectionId } from '../content/portfolio';
+import { AWARDS, EDUCATION, EXPERIENCE, PLACES, PROFILE, PROJECTS, SKILLS, WON, type SectionId } from '../content/portfolio';
 import { setLine } from '../letters';
-import { awardRow, ENTRIES, sectionAt, written } from '../store/library';
+import { awardRow, ENTRIES, written } from '../store/library';
 import { HALL } from './city';
 import { outlines } from './lettering';
 import { hex, MeshBuilder } from './meshKit';
@@ -78,19 +78,16 @@ function list(rows: readonly Row[], notes: readonly string[], what: string, sect
 const BLANK: Row = { text: '', less: [0, 0], open: null };
 export const BOARDS: readonly (readonly Row[])[] = [
   about(),
-  list(PROJECTS.map((p, item) => ends(`${item + 1} ${ENTRIES.projects[item].name}`, written(p.year), { section: 'projects', item })), PROJECTS.map((p) => written(p.summary, 'One line on what it is')), 'projects', 'projects'),
-  [
-    { ...BLANK, text: AWARDS_LINE.toUpperCase(), open: { section: 'awards', item: 0 }, gold: true } as const,
-    // The page has all of them, the board the first five.
-    ...AWARDS.slice(0, ROWS - 1).map((_, item) => ends(...awardRow(item, COLUMNS), { section: 'awards', item })),
-  ],
   list(
     [
-      ...EXPERIENCE.map((p, item) => ends(ENTRIES.experience[item].name, written(p.when), { section: 'experience', item })),
       ...EDUCATION.map((p, item) => ends(ENTRIES.education[item].name, written(p.when), { section: 'education', item })),
+      ...EXPERIENCE.map((p, item) => ends(ENTRIES.experience[item].name, written(p.when), { section: 'experience', item })),
     ],
-    [...EXPERIENCE, ...EDUCATION].map((p) => written(p.where, 'Where it was')), 'here', 'experience',
+    [...EDUCATION, ...EXPERIENCE].map((p) => written(p.where, 'Where it was')), 'here', 'education',
   ),
+  list(PROJECTS.map((p, item) => ends(`${item + 1} ${ENTRIES.projects[item].name}`, written(p.year), { section: 'projects', item })), PROJECTS.map((p) => written(p.summary, 'One line on what it is')), 'projects', 'projects'),
+  // The page has all of them, the board as many as there is room for.
+  AWARDS.slice(0, ROWS).map((a, item) => ({ ...ends(...awardRow(item, COLUMNS), { section: 'awards', item }), gold: a.what === WON })),
 ].map((rows) => Array.from({ length: ROWS }, (_, i) => rows[i] ?? BLANK));
 
 // --- What it is built of ---------------------------------------------------
@@ -109,7 +106,7 @@ const PAVING = '#77746d';
 const BRONZE = '#231f1c';
 const METAL = '#7b8287';
 const TIMBER = '#7d5433';
-const LETTERS = 1.95; // m, the capitals
+const LETTERS = 1.95; // m, the capitals, or what the roof has room for
 const GLOWING = lit('#fff6ec', 0.74);
 /** Lit in front, and a metal can behind. */
 const LETTER = (_at: Vector3, n: Vector3): Color => (n.z > 0.9 ? GLOWING() : hex(BRONZE));
@@ -154,16 +151,17 @@ export function building(pad: number): BufferGeometry {
 
   // The name, in letters on a rail along the edge of the roof.
   const foot = TOP + 0.95;
-  const name = setLine(sectionAt(pad).label);
-  const k = LETTERS / 100;
+  const name = setLine(PLACES[pad].toUpperCase());
+  // Two names in one line are smaller, or they would be longer than the roof.
+  const k = Math.min(LETTERS / 100, (R - BOARD.x) / name.w);
   const length = name.w * k;
   b.within([BOARD.x, foot, -front + 1.2], [0, 0, 0], () => {
     for (const { d, x } of name.letters) b.add(new ExtrudeGeometry(outlines(d), { depth: 0.32 / k, bevelEnabled: false, curveSegments: 4 }).translate(x, 0, 0).scale(k, k, k), LETTER);
   });
   b.box([length + 0.6, 0.1, 0.12], [BOARD.x + length / 2, foot - 0.12, -front + 1.3], BRONZE);
   for (let x = 0.4; x < length; x += 2.6) {
-    b.tube([BOARD.x + x, TOP + 0.5, -front + 1.2], [BOARD.x + x, foot + LETTERS * 0.8, -front + 1.15], 0.05, BRONZE, 4);
-    b.tube([BOARD.x + x, TOP + 0.5, -front - 0.7], [BOARD.x + x, foot + LETTERS * 0.8, -front + 1.15], 0.04, BRONZE, 4);
+    b.tube([BOARD.x + x, TOP + 0.5, -front + 1.2], [BOARD.x + x, foot + k * 80, -front + 1.15], 0.05, BRONZE, 4);
+    b.tube([BOARD.x + x, TOP + 0.5, -front - 0.7], [BOARD.x + x, foot + k * 80, -front + 1.15], 0.04, BRONZE, 4);
   }
   // On the roof behind it, what every roof has.
   b.box([5, 1.5, 3], [R - 6, TOP + 1.3, -front - depth / 2 - 1], METAL);

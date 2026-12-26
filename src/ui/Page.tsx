@@ -1,6 +1,6 @@
 import { useEffect, useRef, type CSSProperties, type KeyboardEvent } from 'react';
 import { CHOICES } from '../content/cockpit';
-import { AWARDS_LINE, EDUCATION, EXPERIENCE, PAGES, PROFILE, PROJECTS, SKILLS, type SectionId } from '../content/portfolio';
+import { EDUCATION, EXPERIENCE, PAGES, PLACES, PROFILE, PROJECTS, SKILLS, type SectionId } from '../content/portfolio';
 import { RAILS } from '../device';
 import { ENTRIES, padOf, pageOf, written } from '../store/library';
 import { flyTo, useCockpit } from '../store/useCockpit';
@@ -10,6 +10,8 @@ import { Arrow, Word } from './Word';
 import './page.css';
 
 const TEXT_STEP = 0.14;
+/** A page is called what the place is. How to get in touch is the second one at the last of them. */
+const titleOf = (page: (typeof PAGES)[number]): string => (page === 'contact' ? TITLE.contact : PLACES[padOf(page)]);
 
 /**
  * What is kept at one of the four places, beside the place itself: the aircraft on its pad and
@@ -35,7 +37,7 @@ function Reading() {
   const page = pageOf(section);
   const before = PAGES[PAGES.indexOf(page) - 1];
   const after = PAGES[PAGES.indexOf(page) + 1];
-  const title = TITLE[page];
+  const title = titleOf(page);
   /** The last page is at the same place as the one before it: there is nowhere to fly to. */
   const flight = after && padOf(after) !== pad;
 
@@ -44,7 +46,7 @@ function Reading() {
   useEffect(() => {
     body.current?.focus({ preventScroll: true });
     body.current?.scrollTo(0, 0);
-    if (item > 0 || section === 'skills' || section === 'education') body.current?.querySelector('[data-marked="true"]')?.scrollIntoView();
+    if (item > 0 || section === 'skills' || section === 'experience') body.current?.querySelector('[data-marked="true"]')?.scrollIntoView();
   }, [section, item]);
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -74,12 +76,12 @@ function Reading() {
         <Content section={section} item={item} />
       </div>
       <footer className="page__foot">
-        {before ? <button type="button" className="pill pill--less" onClick={() => go(before)}>Back to {TITLE[before]}</button> : <span />}
+        {before ? <button type="button" className="pill pill--less" onClick={() => go(before)}>Back to {titleOf(before)}</button> : <span />}
         {after ? (
           <span>
-            {flight && <button type="button" className="pill pill--less" onClick={() => go(after)}>Open {TITLE[after]}</button>}
+            {flight && <button type="button" className="pill pill--less" onClick={() => go(after)}>Open {titleOf(after)}</button>}
             <button type="button" className="pill page__on" onClick={() => (flight ? flyTo(padOf(after)) : go(after))}>
-              {!flight ? 'Open' : auto ? 'Fly to' : 'Fly yourself to'} {TITLE[after]}
+              {!flight ? 'Open' : auto ? 'Fly to' : 'Fly yourself to'} {titleOf(after)}
               <i>
                 <Arrow />
               </i>
@@ -111,8 +113,8 @@ function Content({ section, item }: { section: SectionId; item: number }) {
           <p className="lead">{written(PROFILE.summary, 'One or two sentences on what you do go here.')}</p>
           <Words of={PROFILE.about} />
           <p className="ways">
-            <button type="button" className="pill" onClick={() => go('awards')}>{AWARDS_LINE}</button>
-            <button type="button" className="pill pill--less" onClick={() => go('projects')}>See the projects</button>
+            <button type="button" className="pill" onClick={() => go('projects')}>See the projects</button>
+            <button type="button" className="pill pill--less" onClick={() => go('awards')}>See the achievements</button>
             <button type="button" className="pill pill--less" onClick={() => go('contact')}>Get in touch</button>
             {PROFILE.cv && <a className="pill pill--less" href={PROFILE.cv} target="_blank" rel="noreferrer">Open the CV</a>}
           </p>
@@ -145,19 +147,15 @@ function Content({ section, item }: { section: SectionId; item: number }) {
         </>
       );
     case 'awards':
-      return (
-        <>
-          <p className="lead lead--won">{AWARDS_LINE}</p>
-          <Awards marked={item} onProject={(i) => go('projects', i)} />
-        </>
-      );
+      return <Awards marked={item} onProject={(i) => go('projects', i)} />;
     case 'experience':
     case 'education':
       return (
         <>
-          <Timeline of={EXPERIENCE} kind="Job" marked={section === 'experience' ? item : undefined} />
           <h2 className="also">{TITLE.education}</h2>
           <Timeline of={EDUCATION} kind="Study" marked={section === 'education' ? item : undefined} />
+          <h2 className="also">{TITLE.experience}</h2>
+          <Timeline of={EXPERIENCE} kind="Job" marked={section === 'experience' ? item : undefined} />
         </>
       );
     case 'contact':

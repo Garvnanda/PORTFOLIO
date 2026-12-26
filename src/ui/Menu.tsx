@@ -2,19 +2,17 @@ import { useEffect, useRef } from 'react';
 import { playSwitch } from '../audio/sound';
 import { CONTROLS } from '../content/cockpit';
 import { GROUPS } from '../content/discover';
+import { PLACES } from '../content/portfolio';
 import { SEATS, WAYS } from '../content/story';
 import { RAILS } from '../device';
 import { VIEW_ORDER } from '../scene/views';
-import { sectionAt } from '../store/library';
 import { HOW_MANY } from '../store/pilot';
 import { goLive, markOf, nameOf, pointOut, showRound, useCockpit } from '../store/useCockpit';
 import { useGame } from '../store/useGame';
 import { useLogbook } from '../store/useLogbook';
 import { QUALITIES, TIMES, useSettings, WEATHERS, type Settings as Values } from '../store/useSettings';
 import { Credits } from './Credits';
-import { HowToFly } from './Keys';
-import { TITLE } from './parts';
-import { SeatPicture } from './Seats';
+import { HowToFly, SeatPicture } from './Seats';
 import './menu.css';
 
 /**
@@ -134,7 +132,7 @@ export function Menu({ close }: { close: () => void }) {
           <ol className="logbook">
             {best.map((score, i) => (
               <li key={i} className="card">
-                <span>{TITLE[sectionAt(i).id]}</span>
+                <span>{PLACES[i]}</span>
                 <strong>{score ?? '-'}</strong>
               </li>
             ))}
@@ -201,4 +199,3 @@ function Choice<T extends string>({ name, value, options, say = (o) => o, onPick
     </fieldset>
   );
 }
-

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 import { loadAudio, startAudio } from '../audio/sound';
-import { AWARDS_LINE, CONTACT, PROFILE } from '../content/portfolio';
+import { CONTACT, PROFILE } from '../content/portfolio';
 import { RADIO } from '../content/radio';
 import { SEATS, STORY, WAYS, type Way } from '../content/story';
 import { RAILS } from '../device';
@@ -9,14 +9,13 @@ import { leave, makeRoom, repaint, stage, turnTo } from '../scene/stage';
 import { VIEW_ORDER } from '../scene/views';
 import { ENTRIES, written } from '../store/library';
 import { fill, HOW_MANY } from '../store/pilot';
-import { useCockpit } from '../store/useCockpit';
+import { showRound, useCockpit } from '../store/useCockpit';
 import { BOOT_STAGES, useGame } from '../store/useGame';
 import { TIMES, useSettings, type Time } from '../store/useSettings';
 import { holdBehind, liftLoader, setLoaded } from './loader';
-import { HowToFly } from './Keys';
 import { Sky } from './Menu';
 import { SPELLED } from './parts';
-import { SeatPicture } from './Seats';
+import { HowToFly, SeatPicture } from './Seats';
 import { Arrow, Word } from './Word';
 import './page.css';
 import './boot.css';
@@ -102,6 +101,7 @@ export function Boot() {
       const { enter: sitDown, choose } = useGame.getState();
       sitDown();
       choose(chosen);
+      if (chosen === 'first' && !RAILS) showRound(-1);
     });
   };
 
@@ -151,10 +151,7 @@ export function Boot() {
           </div>
           <div className="boot__foot">
             <div>
-              <p className="boot__role">
-                {ENTRIES.about[0].note}
-                <a href="/portfolio#awards">{AWARDS_LINE}</a>
-              </p>
+              <p className="boot__role">{ENTRIES.about[0].note}</p>
               <button ref={button} type="button" className="pill boot__enter" onClick={() => go(1)}>
                 <strong>Fly</strong>
                 <i>

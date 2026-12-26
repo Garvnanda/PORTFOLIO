@@ -15,6 +15,110 @@ owner for five things, and on nothing else:
 
 ---
 
+## 2026-12-26: blades that go round, and stand
+
+- **"Can you make the wings of helicopter really move instead of a circle moving, and still when helicopter is standing."** The
+  blurred disc is gone, on the tail as well. The four blades are always there, with a short smear behind each, which is what a
+  film would have. They turn at 16 rad/s and not the real 41: at 41 there are 33 degrees between two pictures, and the eye sees
+  blades jumping about in place of going round. It is 12.7 degrees now at 72 fps.
+- On the ground they run down in five seconds and stand, and the rotor is silent with them. They start with whatever lifts it. How
+  it flies has nothing to do with it: `flight.rotor` is for the eye and the ear only.
+- The story said the engine was running. It no longer does.
+
+---
+
+## 2026-12-26: a view button, and no hole over About
+
+- **"Adds a view button (1st person, 2nd or 3rd, best view)."** The fifth in the corner. The best view is what the menu calls
+  "Let the camera choose". An eye on the button's helicopter moves to where it is looked at from.
+- **"A huge gap between content and about."** On the plain page the names of the sections are as wide as the page, and About comes
+  right under them. From the addresses to the heading it was 190 px, half of it nothing.
+- In windows under 1240 px what the pilot says is above the buttons, and under 820 px the buttons go up the side.
+
+---
+
+## 2026-12-26: About, Education and Experience on cards
+
+- **"This is looking too white and plain, but the below achievements + projects look awesome."** On the plain page those three are
+  on yellow, paper and slate cards now, picked by the owner from pictures. Skills are as they were. On paper it is still a black
+  list on white.
+- The helicopter in front of a strip of skills was at the top for an hour, and sent back: "keep the garv nanda, as previous one".
+  The top is the name alone.
+
+---
+
+## 2026-12-26: a new order, four buttons in the corner, and which way a drag goes
+
+- **"You gave achievements very much priority."** The order is About, Education, Experience, Projects, Achievements, then Skills and
+  Contact, on the plain page, in the bar, on the lamps in the cockpit and round the helipads. Five topics and four pads: Education and
+  Experience share the roof (chosen by the owner), Projects has the island and Achievements the park. The city, the flights and
+  their tuning are what they were; only what the boards say has moved. What a visitor had read is forgotten once, as it is kept by number.
+- **"Add the buttons from the right bottom corner."** Hour, weather, sound and next helipad, always there, with the name sliding out
+  under the mouse (picked by the owner from two pictures, as were the four). The icons act out what they do. `ui/Tools.tsx`.
+- **"When I drag, the helicopter peeks in the opposite."** The picture went where the hand went for a while. Left and
+  right, and then up and down, were put back the same day: dragging right looks right, dragging down looks down, as before.
+
+72 fps in flight, 68 and up while the sky changes or the list opens (Intel UHD, tier `low`). 45 draw calls and 118k triangles.
+
+---
+
+## 2026-12-26: the old seat, the lower panel, and a question before the flight
+
+- **"The maximum view is blocked by the front screens, make it like the previous one."** The seat is back. In flight by hand it is
+  exactly where it was before both rounds. With the pilot flying it is there too, and on the pad 8 cm
+  further back, so that the name on the terminal and the keys of the lower panel are both in the picture (chosen by the owner). Leaning back and forth when
+  the controls change hands is gone, and the code for it.
+- **"Find a method to show the buttons below."** A click anywhere on the lower panel brings all of it close. A click beside it, the
+  stick or taking off goes back. From the seat its keys cannot be pressed by accident any more.
+- **"The information of buttons is still not there … a card at the start: do you want to get info about all this?"** In the seat,
+  every time: *Would you like a quick look at the cockpit buttons?* Yes is eight steps, one button at a time, each with its name, one
+  sentence, Next and Skip. No is flying at once. Nothing happens behind the question: the pilot's first page and first words
+  wait. *What do these do?* stays in the corner of the seat, on the pad and in the air, where everything holds still for it.
+
+Found on the way and fixed:
+
+- The view drifted two degrees in the first second after the start, as the rehearsal behind the loader left the head where it is in
+  flight. It is at rest from the first picture on now.
+- Coming back from the lower panel, the head stopped a few degrees short: the way back ended with the zoom and not with the head.
+- Close to the panel a frame took 19 ms, as the panel was painted first and then covered by its controls. The controls go first now:
+  14.6 ms.
+- The browser test of all 196 controls clicked while the head was still moving, which is why it failed once in a while on a busy
+  machine. It waits for it now.
+
+Measured on the owner's laptop (Intel UHD, tier `low`, 1904 x 905): 72 fps in flight, 63 to 72 in the tour. 44 draw calls and
+114k triangles at the end of that run.
+
+---
+
+## 2026-12-26: most of the last round taken back, by the owner's word
+
+The section under this one went further than what had been asked for. What the owner said, and what was done:
+
+- **"The flight experience is changed, I don't want that."** The keys on the screen, the lesson, the card with every place and
+  "Fly it myself" are gone, and the code for them with it (`ui/Keys.tsx`, `ui/keys.css`). Flying looks as it did before. On a
+  pad there is one button, *Press Space to explore this helipad*. With the pilot flying, the page also opens by itself, as it did.
+- **"I don't like the cockpit screens, undo them."** The panel has its nine screens again, where they were. The metal of the
+  buttons stays ("looks good, don't change them"). The screens are drawn with twice the pixels, sampled finer, and are no
+  longer smoothed with the rest of the picture. The seat was moved 18 cm nearer, which was taken back the same day (above).
+- **"5x hackathon winner: remove this line from everywhere."** It is one plain sentence in the text about the owner, and
+  nowhere else: not on the start screen, the board, the panel, the pages or in the description for search engines.
+- **"Give priority to winners, name all three as Winner."** Three winners first, on yellow, then the two runners-up. The board
+  has them in the same order.
+- **"I just want my skills, in short, every skill of the same length."** The band of the start screen carries twelve names, one
+  to a card, all set to one width. No groups and no awards there. The full list on the pages is as it was.
+
+Fixed on the way: in the bar, the name of the page that is open could not be read with the pointer on it.
+
+Measured (Intel UHD, 1904 × 905): 142,368 triangles at the worst of 32 places and at most 54 draw calls. 65 to 72 frames a second
+on every step from the start screen into the air, one frame of 35 ms on a change of view. The finer screens cost nothing that
+can be measured: with and without them it is 66 and 67 in the seat, 69 and 70 in flight. The three pictures of "where do you
+want to sit?" were taken again.
+
+Checked: 388 unit tests, the boundary check, types, lint and the production build. 60 of 61 browser tests in the full run. In the
+other one the very first click after the start did nothing; it passed three times out of three when run again, also under load.
+
+---
+
 ## 2026-12-26: a cockpit that can be read, controls that are taught, and achievements in front
 
 "Very good, I loved it", and then what was still wrong. Each of them, and what became of it:
@@ -50,6 +154,9 @@ shows round the edges of the one being flown to. The loader goes through all fiv
 
 Measured (Intel UHD, 1904 × 905): 140,498 triangles and 50 draw calls at the worst of 32 places, 72 frames a second in
 flight, no light more than before. The three pictures of "where do you want to sit?" were taken again.
+
+Checked: 391 unit tests and all 61 browser tests, the boundary check, types, lint and the production build. The one browser
+test that times its pictures now goes by itself before the rest. With two more browsers on the same GPU it measured them.
 
 ---
 

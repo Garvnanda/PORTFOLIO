@@ -1,5 +1,5 @@
 import {
-  AWARDS, CONTACT, EDUCATION, EXPERIENCE, PAGES, PROFILE, PROJECTS, SECTIONS, SKILLS, type Post, type SectionId,
+  AWARDS, CONTACT, EDUCATION, EXPERIENCE, PAGES, PROFILE, PROJECTS, SECTIONS, SKILLS, WON, type Post, type SectionId,
 } from '../content/portfolio';
 
 /**
@@ -47,7 +47,7 @@ export function awardRow(item: number, room: number): readonly [event: string, w
 }
 
 export const labelOf = (id: SectionId): string => SECTIONS.find((s) => s.id === id)!.label;
-/** What a place is called: the first of the sections kept there. */
+/** What a place opens with, and is called where there is little room: the first of the sections kept there. */
 export const sectionAt = (pad: number): (typeof SECTIONS)[number] => SECTIONS.find((s) => s.pad === pad)!;
 export const padOf = (id: SectionId): number => SECTIONS.find((s) => s.id === id)!.pad;
 /** The page a section is on. */
@@ -57,9 +57,9 @@ const count = (n: number, one: string, many = `${one}s`): string => (n ? `${n} $
 /** What there is at each of the four, short enough to go under its name. */
 export const HOLDS: readonly string[] = [
   ['profile', count(SKILL_LIST.length, 'skill')],
+  [count(EDUCATION.length, 'study', 'studies'), count(EXPERIENCE.length, 'job')],
   [count(PROJECTS.length, 'project')],
-  [count(AWARDS.length, 'award')],
-  [count(EXPERIENCE.length, 'job'), count(EDUCATION.length, 'study', 'studies'), 'how to get in touch'],
+  [count(AWARDS.filter((a) => a.what === WON).length, 'hackathon win'), count(AWARDS.filter((a) => a.what !== WON).length, 'runner-up place'), 'how to get in touch'],
 ].map((parts) => parts.filter(Boolean).join(', '));
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();

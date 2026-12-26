@@ -21,10 +21,6 @@ export interface Settings {
   hud: boolean;
   subtitles: boolean;
   sound: boolean;
-  /** The keys it is flown with stand on the window while somebody flies by hand. */
-  keys: boolean;
-  /** Has been taught them once. */
-  taught: boolean;
   sensitivity: PresetLevel;
   speed: PresetLevel;
 }
@@ -37,8 +33,6 @@ const DEFAULTS: Settings = {
   hud: false,
   subtitles: true,
   sound: true,
-  keys: true,
-  taught: false,
   sensitivity: DEFAULT_SENSITIVITY,
   speed: DEFAULT_SPEED,
 };
@@ -46,7 +40,7 @@ const DEFAULTS: Settings = {
 /** Storage is a trust boundary: it can hold an older build's shape, or a hand edit. */
 export function readSettings(saved: unknown): Settings {
   const s = (typeof saved === 'object' && saved !== null ? saved : {}) as Record<string, unknown>;
-  const flag = (key: 'hud' | 'subtitles' | 'sound' | 'live' | 'keys' | 'taught') =>
+  const flag = (key: 'hud' | 'subtitles' | 'sound' | 'live') =>
     typeof s[key] === 'boolean' ? (s[key] as boolean) : DEFAULTS[key];
   return {
     time: oneOf(s.time, TIMES, DEFAULTS.time),
@@ -56,8 +50,6 @@ export function readSettings(saved: unknown): Settings {
     hud: flag('hud'),
     subtitles: flag('subtitles'),
     sound: flag('sound'),
-    keys: flag('keys'),
-    taught: flag('taught'),
     sensitivity: oneOf(s.sensitivity, PRESET_LEVELS, DEFAULTS.sensitivity),
     speed: oneOf(s.speed, PRESET_LEVELS, DEFAULTS.speed),
   };

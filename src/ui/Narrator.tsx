@@ -1,31 +1,25 @@
 import { useEffect } from 'react';
 import { PILOT } from '../content/story';
 import { RAILS } from '../device';
-import { isAsked, type FlownWith } from '../sim/input';
 import { flight } from '../sim/state';
-import { sectionAt } from '../store/library';
 import { ahead, fill, forReading, HOW_MANY, verdict } from '../store/pilot';
 import { useCockpit } from '../store/useCockpit';
 import { useGame } from '../store/useGame';
 import { useLogbook } from '../store/useLogbook';
 import { useSettings } from '../store/useSettings';
-import { TITLE } from './parts';
 
 /**
  * The pilot, who tells the story as it goes: where this is, where it is going, what is there, and
  * what else there is to try when nobody is doing anything. Says one thing at a time, and nothing
- * twice in a flight. Whoever flies by hand for the first time is taught it, a key or two at a time,
- * and the next is not mentioned before the last has been used. The words are `content/story.ts`. Renders nothing: `ui/Hud.tsx` writes it down.
+ * twice in a flight. The words are `content/story.ts`. Renders nothing: `ui/Hud.tsx` writes it down.
  */
 
-/** Four times a second, so that a key which was only tapped is seen. Nothing here is per frame. */
-const TICK_MS = 250;
+/** Twice a second is as fast as anybody starts a sentence. Nothing here is per frame. */
+const TICK_MS = 500;
 const TELL_AFTER = 7; // s into a flight, what there is at the other end
 const NEAR = 95; // m
 /** s with nobody touching anything, before the first thing to try, and between those after it. */
 const QUIET = 28;
-/** ms, which is until it has been done. */
-const UNTIL_DONE = 120_000;
 /** s a control goes on being lit after it has been talked about. */
 const LIT = 9;
 
@@ -44,36 +38,6 @@ export function Narrator() {
     const say = (text: string, id?: number) => queue.push({ text, id });
     const now = (text: string) => (queue = [{ text }]);
 
-    /** How far the first flight by hand has got, and which keys of this step have been used. */
-    let step = 0;
-    let hello = '';
-    const used = new Set<string>();
-    const teaching = () => !RAILS && !useSettings.getState().taught && !useCockpit.getState().auto;
-    /** They can fly, or have shown that they can. */
-    const taught = () => {
-      const { caption } = useGame.getState();
-      if (PILOT.lesson.some((line) => caption?.endsWith(line))) useGame.setState({ caption: null });
-      useSettings.setState({ taught: true });
-    };
-    const teach = () => {
-      const { phase, caption, pad } = useGame.getState();
-      for (const [, key] of PILOT.lesson[step].matchAll(/\[(\w)\]/g)) if (isAsked(flight, key as FlownWith)) used.add(key);
-      // Off the ground is off the ground, whoever lifted it.
-      const done = step === 0 ? phase === 'flying' : used.size === PILOT.lesson[step].split('[').length - 1;
-      if (done) {
-        used.clear();
-        step++;
-        if (step === PILOT.lesson.length) {
-          taught();
-          const { arrows } = useCockpit.getState();
-          return now(fill(PILOT.learnt[arrows ? 'guided' : 'free'], { place: TITLE[sectionAt(pad).id] }));
-        }
-      }
-      const line = hello + PILOT.lesson[step];
-      if (done || caption === null) useGame.getState().say(line, UNTIL_DONE);
-      hello = '';
-    };
-
     const stops = [
       useGame.subscribe((s, was) => {
         // Behind the loader it is all gone through once, and nobody is there to hear it.
@@ -81,17 +45,14 @@ export function Narrator() {
         const { auto, arrows } = useCockpit.getState();
         if (was.phase === 'boot') {
           const back = useLogbook.getState().read.some(Boolean);
-          const hi = `${PILOT.hello[useSettings.getState().time]} ${back ? PILOT.again : ''}`.trim();
-          if (teaching()) return void (hello = `${hi} `);
-          now(hi);
+          now(`${PILOT.hello[useSettings.getState().time]} ${back ? PILOT.again : ''}`.trim());
           say(auto ? PILOT.ride : arrows ? PILOT.guided : PILOT.free);
         } else if (s.phase === 'flying') {
           flown = 0;
           told = neared = false;
           queue = [];
-          if ((auto || arrows) && !teaching()) say(PILOT.leaving[s.pad]);
+          if (auto || arrows) say(PILOT.leaving[s.pad]);
         } else if (s.phase === 'landed' && was.phase === 'flying') {
-          if (teaching()) taught();
           if (!s.onPad) now(PILOT.roof);
           else if (auto) now(PILOT.landed[s.pad]);
           // Its mark is on its way: it is given in the same frame, after this.
@@ -100,21 +61,14 @@ export function Narrator() {
             now(lastGrade ? verdict(lastGrade.score) : PILOT.landed[pad]);
             if (lastGrade) say(PILOT.landed[pad]);
           });
-        } else if (s.phase === 'page') {
-          queue = [];
-          useGame.setState({ caption: null });
-        }
+        } else if (s.phase === 'page') queue = [];
         else if (!finished && useLogbook.getState().read.every(Boolean)) {
           finished = true;
           say(PILOT.all);
         }
       }),
       useCockpit.subscribe((s, was) => {
-        if (s.auto !== was.auto && useGame.getState().phase === 'flying' && useGame.getState().ready.displays) {
-          // Said at once: whatever was being told was for the other of the two.
-          useGame.setState({ caption: null });
-          now(s.auto ? PILOT.mine : PILOT.yours);
-        }
+        if (s.auto !== was.auto && useGame.getState().phase === 'flying' && useGame.getState().ready.displays) now(s.auto ? PILOT.mine : PILOT.yours);
         // Worked: it need not be pointed at any more.
         if (s.worked !== was.worked && s.shown && s.tour === null && s.worked === s.shown.id) useCockpit.setState({ shown: null });
       }),
@@ -133,14 +87,10 @@ export function Narrator() {
       const dt = TICK_MS / 1000;
       if (shown && tour === null && (lit += dt) > LIT) useCockpit.setState({ shown: null });
       if (!shown) lit = 0;
-      if (tour !== null) return void (queue = []);
+      if (tour !== null) return; // What there was to say keeps.
 
-      if (phase === 'flying') flown += dt;
-      if (teaching()) {
-        if (phase === 'flying' && step > 1 && !flight.onGround && flight.distToPad < NEAR) taught();
-        else return teach();
-      }
       if (phase === 'flying') {
+        flown += dt;
         if (!told && flown > TELL_AFTER && (auto || arrows)) {
           told = true;
           say(ahead(pad));

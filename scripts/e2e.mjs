@@ -11,11 +11,11 @@ import { existsSync, readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { build, preview } from 'vite';
 import { CONTROLS as COCKPIT } from '../src/content/cockpit.ts';
-import { TOUR } from '../src/content/discover.ts';
-import { PAGES, PROJECTS, SECTIONS, SKY_AT } from '../src/content/portfolio.ts';
+import { ASK, LOWER_PANEL, TOUR } from '../src/content/discover.ts';
+import { PLACES as NAMES, PROJECTS, SECTIONS, SKY_AT } from '../src/content/portfolio.ts';
 import { STORY, WAYS } from '../src/content/story.ts';
 import { PADS } from '../src/sim/pad.ts';
-import { headBack, SEAT, VIEWS } from '../src/scene/views.ts';
+import { SEAT, VIEWS } from '../src/scene/views.ts';
 
 const CHROME = [
   process.env.CHROME,
@@ -72,6 +72,9 @@ function pilot(page) {
       await page.locator('.boot__ways button', { hasText: WAYS.find((w) => w.id === way).name }).click();
       await self.phase('landed');
       await page.waitForFunction(() => !document.querySelector('.boot'), null, { timeout: 5000 });
+      // In the seat it is asked whether to be shown the buttons.
+      const no = page.locator('.tour button', { hasText: ASK.no });
+      if (await no.count()) await no.click();
     },
     /** Flown by the pilot, with the first page read and closed: on the pad, and asked where to. */
     async driven() {
@@ -80,10 +83,13 @@ function pilot(page) {
       await page.keyboard.press('Escape');
       await self.phase('landed');
     },
-    /** Landed, and the offer to explore the place taken up. */
+    /** Landed, and the place opened: by key for whoever flew here, and by itself for whoever was flown. */
     async explore(section) {
-      await page.waitForSelector('text=to explore this helipad', { timeout: 40000 });
-      await self.key('Space');
+      await self.phase('landed', 40000);
+      if (await self.byHand()) {
+        await page.waitForSelector('text=to explore this helipad');
+        await self.key('Space');
+      }
       await self.reading(section);
     },
     /** The word across the start screen, all of it in the window and over what can be pressed. */
@@ -253,10 +259,10 @@ test('start: says whose site it is, tells the story, asks where to sit and who f
   const f = await p.flight();
   ok(f.onGround && f.pos.x === 0 && f.pos.z === 0 && f.pos.y < 3, 'the aircraft is not at the place the page belongs to');
   await p.page.keyboard.press('Escape');
-  await p.page.waitForSelector('text=to fly to Projects');
+  await p.page.waitForSelector('text=Fly to Education');
 });
 
-test('start: the awards and the skills go by behind the aircraft, and a click on one opens it', async (p) => {
+test('start: the skills go by behind the aircraft, and a click on one opens them', async (p) => {
   await p.page.waitForSelector('.boot[data-ready=true]');
   await p.wait(2500);
   // At the left there is nothing in front of them.
@@ -269,7 +275,7 @@ test('start: the awards and the skills go by behind the aircraft, and a click on
     if ((await p.page.evaluate(() => document.querySelector('.boot')?.style.cursor).catch(() => '')) === 'pointer') await p.page.mouse.click(x + (i % 2), y);
     await p.wait(250);
   }
-  await p.page.waitForURL(/\/portfolio#(award-\d|skills)$/, { timeout: 5000 });
+  await p.page.waitForURL(/\/portfolio#skills$/, { timeout: 5000 });
   await p.page.waitForSelector('.plate');
   const top = await p.page.evaluate(() => document.querySelector(window.location.hash).getBoundingClientRect().top);
   ok(top > -50 && top < 400, `what was clicked is ${top} px down the page`);
@@ -300,6 +306,7 @@ test('loader: in front until all of it has been gone through once, and after it 
   await calm('taking off', () => p.key('Space'), 1500);
   ok((await p.game()).phase === 'flying', 'not in the air');
 }, {
+  alone: true,
   init: () => {
     window.__gap = 0;
     let last = 0;
@@ -320,7 +327,7 @@ test('loader: in front until all of it has been gone through once, and after it 
   },
 });
 
-test('start: you fly means in the seat with the controls, and only the keys on the screen', async (p) => {
+test('start: you fly means in the seat with the controls, and nothing in front of the city', async (p) => {
   await p.boot();
   ok((await p.byHand()) && (await p.game()).view === 'first', 'should be in the seat, with the controls');
   await p.page.waitForSelector('text=You have control');
@@ -330,69 +337,98 @@ test('start: you fly means in the seat with the controls, and only the keys on t
   await p.phase('landed');
   await p.key('KeyE', 2500);
   await p.wait(700);
-  const shown = await p.page.evaluate(() => [...document.querySelectorAll('.hud button')].filter((b) => b.checkVisibility({ visibilityProperty: true, opacityProperty: true })).map((b) => b.textContent));
-  ok(shown.length === 8 && shown.slice(0, 6).map((name) => name[0]).join('') === 'QWEASD', `in the air there is ${shown}`);
-  await p.page.click('.card-hud >> text=Hide');
-  await p.page.waitForSelector('.hud >> text=/^Keys$/');
-  ok((await p.page.locator('.card-hud').count()) === 0, 'the keys do not go away');
+  const shown = await p.page.evaluate(() => [...document.querySelectorAll('.hud button:not(.tools *)')].filter((b) => b.checkVisibility({ visibilityProperty: true, opacityProperty: true })).map((b) => b.textContent));
+  ok(shown.join() === ASK.later, `in the air there is ${shown}`);
 });
 
-test('lesson: one key at a time, each until it has been used, and never a second time', async (p) => {
+test('rotor: the blades stand while it stands, and go round while it flies', async (p) => {
   await p.boot();
-  const asked = () => p.page.evaluate(() => [...document.querySelectorAll('.hud__voice kbd')].map((k) => k.textContent).join(''));
-  const until = (keys) => p.page.waitForFunction((k) => [...document.querySelectorAll('.hud__voice kbd')].map((e) => e.textContent).join('') === k, keys, { timeout: 5000 });
-  await until('E');
-  await p.wait(1000);
-  ok((await asked()) === 'E', 'did not wait for it');
-  await p.key('KeyE', 2200);
-  await until('W');
-  ok((await p.page.locator('.keys [data-asked=true]').textContent()).startsWith('W'), 'the key itself is not pointed out');
-  await p.page.keyboard.down('KeyW');
-  await p.page.waitForSelector('.keys [data-key=W][data-on=true]', { timeout: 2000 });
-  await p.wait(400);
-  await p.page.keyboard.up('KeyW');
-  await until('AD');
-  // With the pointer it is the same.
-  const [x, y] = await p.page.locator('.keys [data-key=A]').boundingBox().then((b) => [b.x + b.width / 2, b.y + b.height / 2]);
-  const before = (await p.flight()).heading;
-  await p.page.mouse.move(x, y);
-  await p.page.mouse.down();
+  await p.page.evaluate(() => window.__cockpit.state.setState({ auto: false }));
+  await p.page.waitForFunction(() => window.__flight.rotor === 0, null, { timeout: 12000, polling: 100 });
+  await p.page.keyboard.down('KeyE');
+  await p.page.waitForFunction(() => window.__flight.pos.y > 8, null, { timeout: 8000, polling: 50 });
+  await p.page.keyboard.up('KeyE');
+  ok((await p.flight()).rotor > 0.8, `up in the air at ${(await p.flight()).rotor.toFixed(2)} of its speed`);
+  await p.page.keyboard.down('KeyQ');
+  await p.page.waitForFunction(() => window.__flight.onGround, null, { timeout: 12000, polling: 50 });
+  await p.page.keyboard.up('KeyQ');
+  await p.page.waitForFunction(() => window.__flight.rotor === 0, null, { timeout: 12000, polling: 100 });
+});
+
+test('corner: the hour, the weather, the sound and the view by a click each, and the next helipad off a list', async (p) => {
+  await p.boot();
+  const set = () => p.page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.tool[data-now]')].map((e) => [e.textContent.trim().split(' ')[0], e.dataset.now])));
+  const kept = () => p.page.evaluate(() => JSON.parse(localStorage.getItem('flight-settings')).state);
+  const tool = (name) => p.page.locator('.tool', { hasText: name });
+  const was = await set();
+  for (const name of ['Sky', 'Weather', 'Sound']) {
+    await tool(name).click();
+    ok((await set())[name] !== was[name], `${name} changed nothing`);
+    await p.wait(450);
+    const { width } = await tool(name).locator('span').boundingBox();
+    ok(width > 90, `${name} does not say its name: ${width} px`);
+  }
+  for (const _ of [1, 2]) await tool('Sky').click();
+  ok((await set()).Sky === was.Sky, 'the hour does not come round again');
+  const { time, weather, sound } = await kept();
+  ok(time === was.Sky && weather !== was.Weather && sound === (was.Sound === 'off'), `kept ${time}, ${weather}, ${sound}`);
+  // From the seat through the other two to the best one, and round again.
+  const views = [];
+  for (let i = 0; i < 4; i++) {
+    await tool('View').click();
+    views.push(await p.page.evaluate(() => `${window.__game.getState().chosen}/${document.querySelectorAll('.tool')[3].dataset.now}`));
+    if (i === 1) ok((await p.game()).view === 'third', 'it says 3rd person and shows something else');
+  }
+  ok(views.join() === 'heli/2nd person,third/3rd person,null/best,first/1st person', `the views go ${views}`);
+  // Along the row: the one under the mouse opens, the others move up, and none is skipped.
+  const { x, y, width } = await tool('Next helipad').boundingBox();
+  const under = [];
+  for (let at = 10; at < 340; at += 5) {
+    await p.page.mouse.move(x + width - at, y + 20);
+    await p.page.evaluate(() => new Promise(requestAnimationFrame));
+    under.push(await p.page.evaluate(() => [...document.querySelectorAll('.tool')].findIndex((e) => e.matches(':hover'))));
+  }
+  const run = under.filter((n, i) => n !== under[i - 1]).join('');
+  ok('43210'.startsWith(run) && run.length > 2, `from right to left the mouse was on ${run}`);
+  const list = p.page.locator('.tools__pads');
+  await tool('Next helipad').click();
+  await p.page.waitForSelector('.tools__pads[data-open=true]');
   await p.wait(700);
-  await p.page.mouse.up();
-  ok((await p.flight()).heading > before + 0.1, 'the key on the screen turns nothing');
-  ok((await asked()) === 'AD', 'went on after half of it');
-  await p.key('KeyD', 500);
-  await until('SQ');
-  await p.key('KeyS', 500);
-  await p.key('KeyQ', 500);
-  await p.page.waitForSelector('text=Let go of everything and we hover');
-  await p.page.reload();
-  await p.boot();
-  await p.wait(1500);
-  ok((await asked()) === '', 'taught all over again');
+  ok((await list.locator('button').allTextContents()).map((t) => t.replace('you are here', '')).join() === NAMES.join(), 'not the four, in order');
+  await p.page.keyboard.press('Escape');
+  await p.page.waitForSelector('.tools__pads[data-open=false]', { state: 'attached' });
+  await tool('Next helipad').click();
+  await list.locator('button', { hasText: 'Projects' }).click();
+  await p.phase('flying');
+  ok((await p.game()).pad === 2 && (await list.getAttribute('data-open')) === 'false', 'not off to Projects');
+  // The keys still fly it, and none of them works a button.
+  await p.page.waitForFunction(() => window.__flight.pos.y > 6, null, { timeout: 8000, polling: 50 });
+  await p.key('KeyW', 500);
+  ok(await p.page.evaluate(() => document.activeElement === document.body), 'a button kept the keyboard');
 });
 
-test('landing: asks what next, and every one of the answers does it', async (p) => {
+test('landing: one button to explore the place, and with the pilot flying it opens by itself', async (p) => {
   await p.boot('ride');
-  await p.page.waitForSelector('.choices');
-  ok((await p.page.locator('.choices h2').textContent()) === 'About', 'does not say where this is');
-  await p.page.locator('.choices button', { hasText: 'Achievements' }).click();
+  const offer = p.page.locator('.hud__prompt', { hasText: 'Press Space to explore this helipad' });
+  await offer.click(); // It need not be waited for.
+  await p.reading('about');
+  await p.key('Space');
+  await p.page.click('text=Fly to Education');
   await p.phase('flying');
-  ok((await p.page.locator('.choices').count()) === 0, 'still asks in the air');
+  ok((await offer.count()) === 0, 'offered in the air');
   await p.phase('landed', 40000);
-  ok((await p.game()).pad === 2, 'went somewhere else');
-  await p.explore('awards');
+  await offer.waitFor({ timeout: 3000 });
+  await p.page.waitForFunction(() => window.__game.getState().phase === 'page', null, { timeout: 5000 });
+  ok((await p.game()).section === 'education', 'opened something else');
+}, { slow: true });
+
+test('landing: flown by hand it waits for the key', async (p) => {
+  await p.boot();
+  await p.page.waitForSelector('.hud__prompt >> text=to explore this helipad');
+  await p.wait(9000);
+  ok((await p.game()).phase === 'landed', 'opened by itself');
   await p.key('Space');
-  await p.page.waitForSelector('.choices >> text=Explore it again');
-  await p.page.click('.choices >> text=Explore it again');
-  await p.reading('awards');
-  await p.key('Space');
-  await p.page.waitForSelector('text=to fly to Experience');
-  await p.page.locator('.choices button', { hasText: 'Projects' }).click();
-  await p.phase('flying');
-  ok((await p.game()).pad === 1, 'does not go where it was told');
-  await p.page.click('text=Fly it myself');
-  ok(await p.byHand(), 'did not hand it over');
+  await p.reading('about');
 }, { slow: true });
 
 test('free: nobody says where to, nothing steers, and there are no arrows', async (p) => {
@@ -424,13 +460,14 @@ const PLACES = [0, 1, 2, 3].map((pad) => SECTIONS.find((s) => s.pad === pad));
 test('bar: every place opens in flight, and closing it leaves you standing there', async (p) => {
   await p.start();
   await p.put(0, 90, -200, { speed: 30 });
-  for (const { id, label } of PAGES.map((id) => SECTIONS.find((s) => s.id === id))) {
+  const all = SECTIONS.filter((s) => s.id !== 'skills');
+  for (const { id, label, pad } of all) {
     await p.page.click(`.bar nav >> text=${label}`);
     await p.reading(id);
-    ok((await p.page.locator('.page h1').getAttribute('aria-label')).toUpperCase() === label, `${label} has the wrong heading`);
+    ok((await p.page.locator('.page h1').getAttribute('aria-label')) === (id === 'contact' ? 'Contact' : NAMES[pad]), `${label} has the wrong heading`);
     ok((await p.page.locator('.bar [aria-current=page]').textContent()).toUpperCase() === label, `${label} is not marked in the bar`);
   }
-  ok((await p.page.locator('.bar nav button').count()) === PAGES.length, 'the bar is not all of the pages');
+  ok((await p.page.locator('.bar nav button').count()) === all.length, 'the bar is not all there is');
   await p.page.keyboard.press('Escape');
   await p.phase('landed');
   await p.wait(1400);
@@ -471,7 +508,7 @@ test('places: a name over the roofs flies there, can be flown by hand, and opens
   await p.wait(400);
   const names = p.page.locator('.places button[data-on=true]');
   ok((await names.count()) >= 1, 'no names in sight from the first pad');
-  await names.filter({ hasText: 'EXPERIENCE' }).click();
+  await names.filter({ hasText: 'ACHIEVEMENTS' }).click();
   await p.phase('flying');
   await p.wait(3500);
   const up = await p.flight();
@@ -484,7 +521,7 @@ test('places: a name over the roofs flies there, can be flown by hand, and opens
   await p.wait(200);
   ok(!(await p.byHand()), 'SPACE did not give it back');
   await p.key('Space');
-  await p.reading('experience');
+  await p.reading('awards');
   await p.wait(200);
   ok((await p.flight()).pos.z === PADS[3].z, 'the aircraft is not where the page belongs');
 });
@@ -496,7 +533,7 @@ test('manual: chosen at the start, and flown from pad to pad by key along the ar
   await p.reading('about');
   await p.key('Space');
   await p.phase('landed');
-  await p.page.waitForSelector('text=TAKE OFF FOR PROJECTS');
+  await p.page.waitForSelector('text=TAKE OFF FOR EDUCATION');
   await p.key('Space');
   await p.phase('flying');
   // Thinking better of it on the way up must not spoil the next one.
@@ -505,7 +542,7 @@ test('manual: chosen at the start, and flown from pad to pad by key along the ar
   await p.reading('about');
   await p.page.keyboard.press('Escape');
   await p.phase('landed');
-  await p.page.waitForSelector('text=TAKE OFF FOR PROJECTS');
+  await p.page.waitForSelector('text=TAKE OFF FOR EDUCATION');
   await p.key('Space');
   await p.phase('flying');
   // By itself, for whoever asked to go.
@@ -539,7 +576,7 @@ test('manual: SPACE sets it down for whoever is over the pad, and any key takes 
 
 test('who flies: changed on the way, both ways, without a jump', async (p) => {
   await p.driven();
-  await p.page.evaluate(() => window.__cockpit.state.setState((s) => ({ choice: { ...s.choice, destination: 'EXPERIENCE' } })));
+  await p.page.evaluate(() => window.__cockpit.state.setState((s) => ({ choice: { ...s.choice, destination: 'ACHIEVEMENTS' } })));
   await p.key('Space');
   await p.phase('flying');
   await p.wait(6500);
@@ -606,11 +643,11 @@ test('page: from one part to the next, by button and by arrow', async (p) => {
   await p.reading('skills');
   ok(await p.page.locator('.page >> text=Skills').first().isVisible(), 'no skills under ABOUT');
   await p.page.keyboard.press('ArrowRight');
-  await p.reading('projects');
+  await p.reading('education');
   await p.page.keyboard.press('ArrowRight');
-  await p.reading('awards');
-  await p.page.click('.page__foot >> text=BACK TO PROJECTS');
   await p.reading('projects');
+  await p.page.click('.page__foot >> text=BACK TO EDUCATION');
+  await p.reading('education');
   await p.page.click('.page__on');
   await p.phase('flying');
   ok((await p.game()).pad === 2, 'flying somewhere else');
@@ -722,14 +759,19 @@ test('views: all three, dragging, and coming back to centre', async (p) => {
   await p.put(0, 60, 60);
   await p.wait(200);
   const rest = await yaw();
+  // Straight ahead is half a turn, where the number goes from one end of its range to the other.
+  const turned = async () => { const by = (await yaw()) - rest; return Math.atan2(Math.sin(by), Math.cos(by)); };
   await p.page.mouse.move(400, 300);
   await p.page.mouse.down();
+  const tilt = () => p.page.evaluate(() => window.__cockpit.look.pitch);
   await p.page.mouse.move(700, 300, { steps: 6 });
   await p.wait(100);
-  ok(Math.abs((await yaw()) - rest) > 0.3, 'dragging did not turn the head');
+  ok((await turned()) < -0.3, 'dragging right does not look right');
+  await p.page.mouse.move(700, 400, { steps: 6 });
+  ok((await tilt()) < -0.1, 'dragging down does not look down');
   await p.page.mouse.up();
   await p.wait(4500);
-  near(await yaw(), rest, 0.03, 'view did not recentre');
+  near(await turned(), 0, 0.03, 'view did not recentre');
 });
 
 // --- Cockpit --------------------------------------------------------------
@@ -742,12 +784,12 @@ for (let from = 0; from < PIECES.length; from += QUARTER) {
   const pieces = PIECES.slice(from, from + QUARTER);
   test(`cockpit: ${pieces.length} controls from ${from + 1} are where the pointer finds them, and answer a click`, async (p) => {
     await p.boot();
-    const { dx, dy, dz, pitch: down } = VIEWS.first;
+    const { dx, dy, dz } = VIEWS.first;
+    const down = await p.page.evaluate(() => -window.__cockpit.lens.pitch); // on the pad, at rest
     const settle = () =>
-      p.page.evaluate(async () => {
+      p.page.evaluate(async (down) => {
         // Some of them ask for something that the next frame does.
         for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
-        window.__cockpit.switches.guide.value = 0; // sitting back
         const game = window.__game.getState();
         // Back on the first pad, whatever the last one did.
         const f = window.__flight;
@@ -757,11 +799,13 @@ for (let from = 0; from < PIECES.length; from += QUARTER) {
         game.choose('first');
         game.setOverhead(false);
         game.show('projects');
-        window.__cockpit.state.setState({ hold: true, auto: true, page: 'index', group: 0, project: 0, career: 0, card: 'award', award: -1 });
+        window.__cockpit.state.setState({ hold: true, auto: true, page: 'index', group: 0, project: 0, career: 0 });
         // Seat and lens controls move the aim of everything after them.
         for (const k of ['seatHeight', 'seatReach', 'seatSide', 'fieldOfView']) window.__cockpit.switches[k].value = 0;
         window.__cockpit.state.setState((s) => ({ amount: { ...s.amount, seatHeight: 0, seatReach: 0, seatSide: 0, fieldOfView: 0 } }));
-      });
+        // Back from the air, the head takes a second to come up to the board again.
+        for (let i = 0; i < 300 && Math.abs(window.__cockpit.lens.pitch + down) > 0.0005; i++) await new Promise(requestAnimationFrame);
+      }, down);
     await settle();
     const wrong = [];
     const look = (yaw, pitch, zoom) =>
@@ -769,7 +813,10 @@ for (let from = 0; from < PIECES.length; from += QUARTER) {
         ([yaw, pitch, zoom]) => {
           // Held there: left alone, the head drifts back to straight ahead.
           clearInterval(window.__held);
-          window.__held = setInterval(() => Object.assign(window.__cockpit.look, { yaw, pitch, zoom }), 2);
+          window.__held = setInterval(() => {
+            window.__cockpit.resetLook(); // Taking off turns it ahead again, which would pull at it in every frame.
+            Object.assign(window.__cockpit.look, { yaw, pitch, zoom });
+          }, 2);
           return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done))));
         },
         [yaw, pitch, zoom],
@@ -777,7 +824,7 @@ for (let from = 0; from < PIECES.length; from += QUARTER) {
     const snapshot = () =>
       p.page.evaluate(() => {
         const { state, switches } = window.__cockpit;
-        const { clock: _c, driven: _d, drifted: _r, flashed: _f, guide: _g, ...rest } = switches;
+        const { clock: _c, driven: _d, drifted: _r, flashed: _f, ...rest } = switches;
         const { phase, section, item } = window.__game.getState();
         return JSON.stringify([{ ...state.getState(), hover: null, worked: null, answer: '' }, rest, { ...localStorage }, phase, section, item]);
       });
@@ -785,13 +832,8 @@ for (let from = 0; from < PIECES.length; from += QUARTER) {
       const { label, act } = COCKPIT[id];
       const middle = min.map((v, i) => (v + max[i]) / 2);
       const [x, y, z] = [middle[0] - SEAT.x - dx, middle[1] - SEAT.y - dy, middle[2] - SEAT.z - dz];
-      let aim = 0;
-      let away = z;
-      for (let i = 0; i < 4; i++) {
-        aim = Math.max(Math.atan2(y, Math.hypot(x, away)) + down, -0.83); // as far as a neck goes
-        away = z - headBack(0, -aim);
-      }
-      await look(Math.atan2(-x, -away), aim, aim < -0.82 ? 1 : 0.3);
+      const aim = Math.max(Math.atan2(y, Math.hypot(x, z)) + down, -1); // as far as a neck goes
+      await look(Math.atan2(-x, -z), aim, aim < -0.99 ? 1 : 0.3);
       let at;
       // A bent lever's middle can be thin air; anywhere on it will do.
       let found = false;
@@ -800,8 +842,11 @@ for (let from = 0; from < PIECES.length; from += QUARTER) {
         await p.page.mouse.move(at[0] + ox - 1, at[1] + oy);
         await p.page.mouse.move(at[0] + ox, at[1] + oy);
         found = (await p.page.evaluate(() => window.__cockpit.state.getState().hover)) === `c${id}`;
-        if (found) break;
         await p.page.evaluate(() => new Promise(requestAnimationFrame)); // a busy machine may owe us one
+        // Found, and still there a frame later: on a busy machine the head is not always where it was asked to be.
+        const now = found && (await p.place(middle));
+        if (now && Math.hypot(now[0] - at[0], now[1] - at[1]) < 1) break;
+        found = false;
       }
       if (!found) {
         const over = await p.page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e?.tagName === 'CANVAS' ? 'nothing' : e?.className || e?.tagName; }, at);
@@ -811,7 +856,7 @@ for (let from = 0; from < PIECES.length; from += QUARTER) {
       const before = await snapshot();
       await p.page.mouse.down();
       await p.page.mouse.up();
-      if (LASTING.some((k) => k in act) && (await snapshot()) === before) wrong.push(`${label} did nothing`);
+      if (LASTING.some((k) => k in act) && (await snapshot()) === before) wrong.push(`${label} did nothing at ${at.map(Math.round)}, and is now at ${(await p.place(middle)).map(Math.round)}`);
       if (act.open && (act.item ?? 0) < (act.open === 'projects' ? PROJECTS.length : 99) && (await p.game()).phase !== 'page') wrong.push(`${label} opened nothing`);
       await settle();
       if (act.run === 'view' || act.run === 'centre') {
@@ -827,17 +872,17 @@ const PANE = (n) => AIRCRAFT.screens[n].at;
 test('cockpit: a click on an instrument leans in to it, and a second leans back', async (p) => {
   await p.boot();
   const zoom = () => p.page.evaluate(() => window.__cockpit.look.zoom);
-  await p.page.mouse.click(...(await p.place(PANE(2))));
+  await p.page.mouse.click(...(await p.place(PANE(5))));
   await p.wait(900);
   ok((await zoom()) < 0.8, 'did not lean in');
-  await p.page.mouse.click(...(await p.place(PANE(2))));
+  await p.page.mouse.click(...(await p.place(PANE(5))));
   await p.wait(900);
   near(await zoom(), 1, 0.05, 'did not lean back');
 });
 
 test('cockpit: the strip of lamps opens the section that is pointed at', async (p) => {
   await p.boot();
-  const { at, w } = AIRCRAFT.screens[3];
+  const { at, w } = AIRCRAFT.screens[8];
   const n = 4;
   await p.page.mouse.click(...(await p.place([at[0] + ((n + 0.5) / SECTIONS.length - 0.5) * w, at[1], at[2]])));
   await p.reading(SECTIONS[n].id);
@@ -932,7 +977,7 @@ test('landing: with Q held all the way, and off the pad, both score lower but ne
   await p.land(90, -48);
   const g = await p.game();
   ok(g.grade === null && !g.onPad && g.prompt === 'AUTOPILOT', `down in the street it says ${g.prompt}`);
-  await p.page.click('text=to be flown to About');
+  await p.page.click('text=Fly me to About');
   await p.phase('flying');
   await p.phase('landed');
   ok((await p.game()).onPad && !(await p.byHand()), 'was not flown back to the pad');
@@ -942,7 +987,7 @@ test('landing: by hand on another pad, it is that one that opens', async (p) => 
   await p.start();
   await p.land(-149, 240);
   const g = await p.game();
-  ok(g.pad === 3 && g.section === 'experience' && g.prompt === 'READ', `on pad ${g.pad + 1}, showing ${g.section}`);
+  ok(g.pad === 3 && g.section === 'awards' && g.prompt === 'READ', `on pad ${g.pad + 1}, showing ${g.section}`);
 });
 
 test('landing: lifting off again returns to flying', async (p) => {
@@ -1188,13 +1233,21 @@ test('menu: starts at night without numbers, also for whoever was here before it
 });
 
 // --- Finding out what is what ---------------------------------------------
-test('discover: shown round the cockpit, one thing at a time, and working it goes on to the next', async (p) => {
-  await p.boot();
-  await p.page.click('text=Show me the cockpit');
+test('discover: asked in the seat every time, shown round one thing at a time, and working it goes on to the next', async (p) => {
+  await p.page.locator('.boot__enter').first().click();
+  for (let i = 0; i < 2; i++) await p.page.locator('.page__on').click();
+  await p.page.locator('.boot__ways button').nth(1).click();
+  await p.page.waitForSelector(`text=${ASK.yes}`);
+  await p.page.click(`text=${ASK.yes}`);
   for (const [i, { id, says }] of TOUR.entries()) {
     await p.page.waitForSelector(`text=${says}`);
-    await p.page.waitForSelector('.mark[data-on=true]', { state: 'attached' });
     await p.wait(1300); // for the head to get there
+    if (id === LOWER_PANEL) {
+      ok((await p.page.evaluate(() => window.__cockpit.look.pitch)) < -0.4, 'does not look at the lower panel');
+      await p.page.locator('.tour button').last().click();
+      continue;
+    }
+    await p.page.waitForSelector('.mark[data-on=true]', { state: 'attached' });
     const { mark, card, over } = await p.page.evaluate(() => {
       const { x, y } = document.querySelector('.mark').getBoundingClientRect();
       const { top } = document.querySelector('.tour').getBoundingClientRect();
@@ -1213,6 +1266,71 @@ test('discover: shown round the cockpit, one thing at a time, and working it goe
   }
   await p.page.waitForFunction(() => window.__cockpit.state.getState().tour === null);
   ok((await p.page.locator('.tour').count()) === 0, 'the card stayed');
+  await p.page.reload();
+  await p.page.waitForSelector('.boot[data-ready=true]');
+  await p.page.locator('.boot__enter').first().click();
+  for (let i = 0; i < 2; i++) await p.page.locator('.page__on').click();
+  await p.page.locator('.boot__ways button').nth(1).click();
+  await p.page.waitForSelector(`text=${ASK.no}`);
+});
+
+test('discover: flying is an answer too, and in the air everything waits to be explained', async (p) => {
+  await p.boot();
+  const tour = () => p.page.evaluate(() => window.__cockpit.state.getState().tour);
+  await p.page.click(`text=${ASK.later}`);
+  ok((await tour()) === 0, 'explains nothing');
+  await p.key('KeyE', 2500);
+  ok((await tour()) === null && (await p.game()).phase === 'flying', 'goes on talking to whoever has taken off');
+  await p.key('KeyW', 1500);
+  await p.page.click(`text=${ASK.later}`);
+  await p.wait(300);
+  const a = await p.flight();
+  await p.wait(1200);
+  const b = await p.flight();
+  near(Math.hypot(a.pos.x - b.pos.x, a.pos.y - b.pos.y, a.pos.z - b.pos.z), 0, 0.01, 'went on without them');
+  await p.page.keyboard.press('Escape');
+  ok((await tour()) === null, 'Escape does not end it');
+  await p.page.click(`text=${ASK.later}`);
+  await p.key('KeyW', 600);
+  ok((await tour()) === null, 'does not let go of the stick');
+});
+
+test('discover: with the pilot flying, the first page waits for the answer', async (p) => {
+  await p.page.locator('.boot__enter').first().click();
+  for (let i = 0; i < 2; i++) await p.page.locator('.page__on').click();
+  await p.page.locator('.boot__ways button').first().click();
+  await p.page.waitForSelector(`text=${ASK.no}`);
+  await p.wait(9000);
+  ok((await p.game()).phase === 'landed', 'opened behind the question');
+  await p.page.click(`text=${ASK.no}`);
+  await p.reading('about', 10000);
+}, { slow: true });
+
+test('cockpit: a click on the lower panel comes close to it, and one beside it or taking off goes back', async (p) => {
+  await p.boot();
+  const down = () => p.page.evaluate(() => window.__cockpit.look.pitch < -0.4);
+  const LOWER = [0.02, 1.62, -2.72];
+  // On the pad at rest from the first picture on: the head does not drift after the start.
+  const first = await p.page.evaluate(() => window.__cockpit.lens.pitch);
+  await p.wait(700);
+  near(await p.page.evaluate(() => window.__cockpit.lens.pitch), first, 0.0005, 'the view drifts after the start');
+  const before = await p.page.evaluate(() => JSON.stringify(window.__cockpit.state.getState().amount));
+  await p.page.mouse.click(...(await p.place(LOWER)));
+  await p.wait(1100);
+  ok(await down(), 'did not come close');
+  // All of it is in the picture: its four corners, in what the bar leaves of the window.
+  for (const at of [[-0.15, 1.64, -2.77], [0.14, 1.64, -2.77], [-0.15, 1.56, -2.18], [0.04, 1.56, -2.18]]) {
+    const [x, y] = await p.place(at);
+    ok(x > 20 && x < 1260 && y > 40 && y < 715, `a corner of it is at ${Math.round(x)}, ${Math.round(y)}`);
+  }
+  await p.page.mouse.click(1240, 300);
+  await p.wait(1100);
+  ok(!(await down()), 'does not go back');
+  ok((await p.page.evaluate(() => JSON.stringify(window.__cockpit.state.getState().amount))) === before, 'something was worked from afar');
+  await p.page.mouse.click(...(await p.place(LOWER)));
+  await p.wait(1100);
+  await p.key('KeyE', 1500);
+  ok(!(await down()) && (await p.game()).phase === 'flying', 'takes off looking at the floor');
 });
 
 test('discover: a tip says what a control is for, the count goes up once, and the menu finds any of them', async (p) => {
@@ -1327,7 +1445,7 @@ test('phone: flies itself, reads, and goes on by touch alone', async (p) => {
   await p.page.locator('.page__on', { hasText: 'Start' }).tap(); // It does not ask who flies, with nothing to fly with.
   await p.phase('landed');
   ok((await p.game()).view === 'heli', 'forgot which view it was asked for');
-  await p.page.locator('.choices__first').tap();
+  await p.page.locator('.hud__prompt').tap();
   await p.reading('about');
   await p.wait(700); // for it to have slid in
   const box = await p.page.locator('.page').boundingBox();
@@ -1337,11 +1455,9 @@ test('phone: flies itself, reads, and goes on by touch alone', async (p) => {
   await p.page.locator('.page__head button').tap();
   await p.phase('landed');
   await p.wait(1200);
-  await p.page.locator('.choices__first').tap();
+  await p.page.locator('.hud__prompt').tap();
   await p.phase('flying');
-  await p.phase('landed', 40000);
-  await p.page.locator('.choices__first').tap();
-  await p.reading('projects');
+  await p.explore('education');
   ok((await p.flight()).pos.y > 30, 'was not taken to the roof');
 }, { context: PHONE });
 
@@ -1360,6 +1476,8 @@ for (const [name, context] of [['desktop', {}], ['phone', PHONE]]) {
     ok(!facts.canvas && facts.js === 0, 'the skip page loaded the simulator');
     ok(facts.h1 === 1 && facts.lang === 'en', 'document structure');
     ok(!facts.wide && facts.tall, 'should scroll down and never sideways');
+    const order = await page.evaluate(() => [...document.querySelectorAll('.leg')].map((e) => e.id).join());
+    ok(order === 'about,education,experience,projects,awards,skills', order);
     await page.click('text=Fly it instead');
     await page.click('.boot a[href="/portfolio"]');
     await page.waitForSelector('.plate');
@@ -1409,6 +1527,8 @@ async function runCase({ name, run, options }) {
   console.log(`${problem ? 'FAIL' : 'ok  '} ${name} (${((Date.now() - started) / 1000).toFixed(0)}s)${problem ? `\n       ${problem}` : ''}`);
 }
 
+// What times its pictures goes first and by itself: with two others on the same GPU it would be timing them.
+for (const c of queue.filter((c) => c.options.alone)) await runCase(queue.splice(queue.indexOf(c), 1)[0]);
 await Promise.all(
   Array.from({ length: PARALLEL }, async () => {
     for (let c = queue.shift(); c; c = queue.shift()) await runCase(c);

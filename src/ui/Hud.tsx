@@ -1,24 +1,19 @@
 import { useEffect, useRef } from 'react';
-import { PILOT } from '../content/story';
-import { AWARDS_LINE, SECTIONS } from '../content/portfolio';
+import { ASK } from '../content/discover';
+import { PLACES } from '../content/portfolio';
 import { RAILS } from '../device';
 import { press } from '../sim/input';
-import { PADS } from '../sim/pad';
 import { flight } from '../sim/state';
-import { HOLDS, sectionAt } from '../store/library';
-import { destination, goTo, showRound, useCockpit } from '../store/useCockpit';
+import { destination, showRound, useCockpit } from '../store/useCockpit';
 import { useGame } from '../store/useGame';
-import { useLogbook } from '../store/useLogbook';
 import { useSettings } from '../store/useSettings';
-import { Keys, spell } from './Keys';
-import { TITLE } from './parts';
+import { Tools } from './Tools';
 import { Arrow } from './Word';
 import './hud.css';
 
 /**
- * As little as there can be in front of a city: what can be done just now, always in the same
- * corner, and what the pilot is saying. On the ground that is a question, what next, and flying by
- * hand it is the keys. The numbers are for whoever asks for them in the menu.
+ * As little as there can be in front of a city: the one thing there is to do here, what the
+ * pilot is saying, and in the other corner the few things people reach for. The numbers are for whoever asks for them in the menu.
  *
  * They are written straight to the DOM on a 10Hz interval, not through React state and not per
  * frame. Nobody can read a digit that changes 60 times a second, and rendering one costs frames
@@ -42,12 +37,13 @@ export function Hud() {
   const caption = useGame((s) => s.caption);
   const phase = useGame((s) => s.phase);
   const pad = useGame((s) => s.pad);
+  const seated = useGame((s) => s.view === 'first');
   const overhead = useGame((s) => s.overhead);
   const strip = useSettings((s) => s.hud);
   const subtitles = useSettings((s) => s.subtitles);
   const auto = useCockpit((s) => s.auto);
   const touring = useCockpit((s) => s.tour !== null);
-  const keys = useSettings((s) => s.keys);
+  useCockpit((s) => s.choice.destination); // The prompt names the next place.
   const numbers = strip && !auto && phase === 'flying';
 
   useEffect(() => {
@@ -68,8 +64,16 @@ export function Hud() {
 
   // Reading, the menu and the start screen are different rooms.
   const stowed = phase === 'page' || phase === 'boot' || overhead;
-  const here = TITLE[sectionAt(pad).id];
-  const byHand = phase === 'flying' && !auto;
+  const here = PLACES[pad];
+  const says = {
+    READ: RAILS ? 'Explore this helipad' : <span>Press <kbd>Space</kbd> to explore this helipad</span>,
+    NEXT: `${auto ? 'Fly to' : 'Take off for'} ${PLACES[destination()]}`,
+    'OPEN NOW': `Open ${here} now`,
+    AUTOPILOT: `Fly me to ${here}`,
+    LAND: 'Set it down for me',
+  };
+  // In the middle of the air it is an offer nobody has asked for. Space still takes it.
+  const offered = prompt !== null && !touring && !(phase === 'flying' && prompt === 'AUTOPILOT');
 
   return (
     <div className={stowed ? 'hud hud--stowed' : 'hud'} inert={stowed}>
@@ -97,97 +101,25 @@ export function Hud() {
       )}
 
       <div className="hud__voice" role="status">
-        {subtitles && !touring && caption !== null && <p key={caption}><span>{spell(caption)}</span></p>}
+        {subtitles && !touring && caption !== null && <p key={caption}><span>{caption}</span></p>}
       </div>
 
       <div className="hud__foot">
-        {phase === 'landed' && prompt !== null && !touring && <Choices key={pad} />}
-        {phase === 'flying' && auto && (
-          <>
-            <button type="button" className="pill hud__prompt" onClick={() => press('Space')}>
-              Open {here} now
-              <i>
-                <Arrow />
-              </i>
-            </button>
-            {!RAILS && (
-              <button type="button" className="pill pill--less hud__prompt" onClick={() => useCockpit.setState({ auto: false, hold: false })}>
-                Fly it myself
-              </button>
-            )}
-          </>
-        )}
-        {byHand && !touring && !RAILS && (keys ? (
-          <section className="card-hud" aria-label="The keys it is flown with">
-            <Keys said={caption ?? ''} />
-            <button type="button" className="space" onClick={() => press('Space')}>
-              <kbd>Space</kbd>
-              {prompt === 'LAND' ? 'Set it down for me' : `Fly me to ${here}`}
-            </button>
-            <p>
-              Let go and it hovers.
-              <button type="button" onClick={() => useSettings.setState({ keys: false })}>Hide</button>
-            </p>
-          </section>
-        ) : (
-          <button type="button" className="pill pill--less hud__prompt" onClick={() => useSettings.setState({ keys: true })}>
-            Keys
+        {offered && (
+          <button type="button" className="pill hud__prompt" onClick={() => press('Space')}>
+            {says[prompt]}
+            <i>
+              <Arrow />
+            </i>
           </button>
-        ))}
+        )}
+        {seated && !touring && !RAILS && (
+          <button type="button" className="pill pill--less hud__prompt" onClick={() => showRound()}>
+            {ASK.later}
+          </button>
+        )}
       </div>
+      {!touring && <Tools />}
     </div>
-  );
-}
-
-/**
- * What next, asked on every landing and before the first take-off: explore what is kept here, or
- * go on to another of the four. Space is the first of them, whichever that is.
- */
-function Choices() {
-  const { pad, onPad } = useGame.getState();
-  const prompt = useGame((s) => s.prompt);
-  const seated = useGame((s) => s.view === 'first');
-  const auto = useCockpit((s) => s.auto);
-  const untouched = useLogbook((s) => s.tried.length === 0);
-  const read = useLogbook((s) => s.read);
-  useCockpit((s) => s.choice.destination); // It says where Space goes.
-  const explored = prompt === 'NEXT';
-  const to = explored ? destination() : pad;
-  const id = sectionAt(pad).id;
-  const says = { READ: 'to explore this helipad', NEXT: `to ${auto ? 'fly to' : 'take off for'} ${TITLE[sectionAt(to).id]}`, AUTOPILOT: `to be flown to ${TITLE[id]}` };
-  const what = says[prompt as keyof typeof says] ?? '';
-  return (
-    <section className="card-hud choices" aria-label="What next">
-      <p>{onPad ? 'You are at' : PILOT.roof}</p>
-      {onPad && <h2>{TITLE[id]}</h2>}
-      {onPad && <p className="choices__what">{id === 'awards' ? AWARDS_LINE : HOLDS[pad]}</p>}
-      <button type="button" className="choices__first" onClick={() => press('Space')}>
-        {RAILS ? <span>{what.slice(3)}</span> : <span>Press <kbd>Space</kbd> {what}</span>}
-        <Arrow />
-      </button>
-      <h3>{explored ? 'Or' : 'Or go straight to'}</h3>
-      <ul>
-        {explored && (
-          <li>
-            <button type="button" onClick={() => goTo(pad)}>Explore it again</button>
-          </li>
-        )}
-        {PADS.map((_, i) => i !== pad && i !== to && (
-          <li key={i}>
-            <button type="button" onClick={() => goTo(i)}>
-              {TITLE[sectionAt(i).id]}
-              {read[SECTIONS.indexOf(sectionAt(i))] && <em>explored</em>}
-            </button>
-          </li>
-        ))}
-        {/* Until something in the cockpit has been tried, nobody knows that it can be. */}
-        {seated && untouched && !RAILS && (
-          <li>
-            <button type="button" onClick={() => showRound()}>Show me the cockpit</button>
-          </li>
-        )}
-      </ul>
-      {!auto && !RAILS && <p>Or hold <kbd>E</kbd> and lift off yourself.</p>}
-    </section>
   );
 }

@@ -1,4 +1,4 @@
-import { AWARDS, CONTACT, PHONE, PROJECTS, SKILLS, type Link, type Post, type SectionId } from '../content/portfolio';
+import { AWARDS, CONTACT, PHONE, PROJECTS, SKILLS, WON, type Link, type Post, type SectionId } from '../content/portfolio';
 import { ENTRIES, written } from '../store/library';
 
 /**
@@ -64,7 +64,7 @@ export function Awards({ marked, onProject }: { marked?: number; onProject?: (it
       {AWARDS.map((a, i) => {
         const item = PROJECTS.findIndex((p) => p.name === a.project);
         return (
-          <li key={a.event} id={onProject ? undefined : `award-${i + 1}`} className="card" data-marked={i === marked}>
+          <li key={a.event} id={onProject ? undefined : `award-${i + 1}`} className="card" data-won={a.what === WON} data-marked={i === marked}>
             <h3>{a.what}</h3>
             <p>
               <strong>{a.event}</strong>
@@ -115,7 +115,11 @@ export function Timeline({ of, kind, marked }: { of: readonly Post[]; kind: stri
           <div>
             <h3>{written(p.what, `${kind} ${i + 1}`)}</h3>
             <p className="where">{written(p.where, 'Where it was goes here.')}</p>
-            <Words of={p.body} />
+            {p.body.length > 0 && (
+              <div className="what">
+                <Words of={p.body} />
+              </div>
+            )}
           </div>
         </li>
       ))}

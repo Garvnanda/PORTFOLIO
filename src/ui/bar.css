@@ -69,7 +69,7 @@
   background: color-mix(in srgb, currentcolor 18%, transparent);
 }
 /* What is being read, and what is open. */
-.bar .bar__at button,
+.bar nav .bar__at button,
 .bar .bar__menu[aria-expanded='true'] {
   background: var(--paper);
   color: var(--ink);

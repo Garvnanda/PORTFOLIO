@@ -64,16 +64,15 @@ export const VIEWS = {
   /**
    * In the seat.
    *
-   * Half the window and half the panel: what there is to read is on the board outside and
-   * on the three screens, and neither may hide the other. As near to the panel as a head can
-   * get with all three still in the picture, so that they are read from here and not leant in to.
+   * Sitting back, on the pad as in the air: most of the window is the city, and under the
+   * screens is the upper half of the lower panel. All of that one is a click on it away.
    */
   first: {
     label: '1ST PERSON VIEW',
     dx: 0.2,
-    dy: 0.02,
-    dz: -0.21,
-    pitch: 5 * DEG,
+    dy: 0.03,
+    dz: 0.06,
+    pitch: 10 * DEG,
     rollGain: 1,
     orbit: false,
   },
@@ -122,21 +121,6 @@ export const VIEWS = {
     orbit: false,
   },
 } as const satisfies Record<string, View>;
-
-/** Flying by hand is done sitting back a little, with more of the city over the panel. Added to the seat's own numbers. */
-export const HANDS_ON = { dz: 0.05, pitch: 4 * DEG } as const;
-
-/** m the head goes back to look at what is under it. */
-const CHIN_UP = 0.27;
-
-/**
- * How far the head is back from where it reads, in metres. Looking down at the pedestal does
- * it too: from the reading place its last rows are straight below the chin.
- *
- * @param byHand 0 to 1. @param down how far below its rest the head is turned, rad.
- */
-export const headBack = (byHand: number, down: number): number =>
-  Math.max(HANDS_ON.dz * byHand, CHIN_UP * Math.min(1, Math.max(0, (down - 0.3) / 0.35)));
 
 /** The ones to pick from, and the one that is nobody's: a camera on a stand by the pad. */
 export type CameraId = keyof typeof VIEWS;

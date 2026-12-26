@@ -1,9 +1,8 @@
+import { PLACES } from '../content/portfolio';
 import { places } from '../scene/PlaceNames';
-import { sectionAt } from '../store/library';
 import { goTo, useCockpit } from '../store/useCockpit';
 import { useGame } from '../store/useGame';
 import { PADS } from '../sim/pad';
-import { TITLE } from './parts';
 import './places.css';
 
 /** What is where: a name over each of the four places, and a click sets off for it. */
@@ -29,7 +28,7 @@ export function Places() {
             goTo(i);
           }}
         >
-          {TITLE[sectionAt(i).id]}
+          {PLACES[i]}
           <em />
         </button>
       ))}

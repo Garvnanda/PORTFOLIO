@@ -1,12 +1,11 @@
 import { createRef, useEffect, useMemo, useRef } from 'react';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import {
-  Box3, BufferGeometry, CanvasTexture, Float32BufferAttribute, LinearMipmapLinearFilter, Matrix4, Ray, ShaderMaterial, Vector3,
-  type Intersection, type Mesh, type PerspectiveCamera, type Raycaster,
+  Box3, BufferGeometry, CanvasTexture, CustomBlending, Float32BufferAttribute, LinearMipmapLinearFilter, Matrix4, OneMinusSrcAlphaFactor, Ray, ShaderMaterial, SrcAlphaFactor, Vector3, ZeroFactor, type Intersection, type Mesh, type PerspectiveCamera, type Raycaster,
 } from 'three';
 import { CONTROLS } from '../content/cockpit';
 import { SECTIONS } from '../content/portfolio';
-import { drag, leanTo, lens, lookAhead } from '../sim/look';
+import { drag, leanTo, lens, look, lookAhead, lookingDown } from '../sim/look';
 import { markOf, operate, readPane, standing, turns, useCockpit } from '../store/useCockpit';
 import { useGame } from '../store/useGame';
 import { useLogbook } from '../store/useLogbook';
@@ -14,7 +13,7 @@ import { useSettings } from '../store/useSettings';
 import { MADE, MATERIALS, PANES, pose, POSE_GLSL, POSE_WIDTH, poseMap, SHAPES } from './aircraft';
 import { frameClock } from './frameClock';
 import { switches } from './switches';
-import { headBack, SEAT, VIEWS } from './views';
+import { SEAT, VIEWS } from './views';
 
 /**
  * The hands-on half of the cockpit: finding what the pointer is over, working it, and moving
@@ -64,7 +63,7 @@ SHAPES.forEach((s, i) => {
   pose.set([...(s.kind === 'toggle' ? new Vector3(...s.pivot) : middle(i)).toArray(), 0], column(4));
   pose.set([...s.size.map((v) => v / 2), 0], column(5));
 });
-// And the plates, which are made and never move.
+// And the collars of the levers, which are made and never move.
 pose.set([0, 0, 1, 0], (POSE_WIDTH * 2 - 1) * 4);
 pose.set([...PANES[0].normal, 0], (POSE_WIDTH * 3 - 1) * 4);
 pose.set([0.5, 0, 0, MADE.plate], (POSE_WIDTH * 4 - 1) * 4);
@@ -124,6 +123,13 @@ const BOXES = [
     return new Box3().setFromPoints([at.clone().add(up).add(across), at.clone().sub(up).sub(across)]).expandByScalar(0.0005);
   }),
 ];
+/** m, over everything on the lower panel and under everything on the other. */
+const LOWER = 1.7;
+const onLower = BOXES.map((b) => b.max.y < LOWER);
+/** The panel that the lower ones are in. From up there all of it is one thing: something to come closer to. */
+const DESK = BOXES.length;
+BOXES.push(BOXES.filter((_, i) => onLower[i]).reduce((all, b) => all.union(b), new Box3()));
+const fromAfar = (): boolean => !lookingDown() && look.zoom > 0.9;
 const _inverse = new Matrix4();
 const _ray = new Ray();
 const _hit = new Vector3();
@@ -135,7 +141,7 @@ function pick(this: Mesh, caster: Raycaster, hits: Intersection[]): void {
   _ray.copy(caster.ray).applyMatrix4(_inverse);
   let best = -1;
   let distance = Infinity;
-  for (let i = 0; i < BOXES.length; i++) {
+  for (let i = 0; i < DESK; i++) {
     if (!_ray.intersectBox(BOXES[i], _hit)) continue;
     const d = _hit.distanceTo(_ray.origin);
     if (d < distance) {
@@ -143,11 +149,16 @@ function pick(this: Mesh, caster: Raycaster, hits: Intersection[]): void {
       best = i;
     }
   }
+  // It stands on a slope, so its box is over some of what is on it: only where there is nothing else.
+  if (best < 0 ? _ray.intersectBox(BOXES[DESK], _hit) : onLower[best] && fromAfar()) {
+    if (best < 0) distance = _hit.distanceTo(_ray.origin);
+    best = DESK;
+  }
   if (best >= 0) hits.push({ distance, point: _ray.at(distance, new Vector3()).applyMatrix4(this.matrixWorld), object: this, instanceId: best });
 }
 
 /** The strip along the top of the panel: one lamp for each section, by where along it the pointer is. */
-const STRIP = 3; // in PANES
+const STRIP = 8; // in PANES
 const lampAt = (e: ThreeEvent<MouseEvent>): number => {
   const p = PANES[STRIP];
   const x = _hit.copy(e.point).applyMatrix4(_inverse.copy(e.eventObject.matrixWorld).invert()).x;
@@ -159,12 +170,13 @@ const setCursor = (): void => {
 };
 
 function point(index: number, lamp = 0): void {
+  if (index === DESK && !fromAfar()) index = -1; // Close to, it is only what the keys are in.
   const control = index < count ? index : -1;
   if (pointed !== control) moving = true;
   pointed = control;
   drag.busy = index >= 0;
   setCursor();
-  const hover = index < 0 ? null : index < count ? `c${SHAPES[index].id}` : index - count === STRIP ? `s${lamp}` : `p${index - count}`;
+  const hover = index < 0 ? null : index === DESK ? 'd0' : index < count ? `c${SHAPES[index].id}` : index - count === STRIP ? `s${lamp}` : `p${index - count}`;
   if (useCockpit.getState().hover !== hover) useCockpit.setState({ hover });
 }
 
@@ -173,14 +185,18 @@ function closeUp(x: number, y: number, z: number, h: number, w: number): void {
   const eye = VIEWS.first;
   const dx = x - SEAT.x - eye.dx - switches.seatSide.value;
   const dy = y - SEAT.y - eye.dy - switches.seatHeight.value;
-  const reach = z - SEAT.z - eye.dz + switches.seatReach.value;
-  // Where the head will be depends on how far down it ends up looking, so go round once.
-  const near = Math.atan2(dy, Math.hypot(dx, reach)) + eye.pitch;
-  const dz = reach - headBack(switches.guide.value, -near);
+  const dz = z - SEAT.z - eye.dz + switches.seatReach.value;
   const flat = Math.hypot(dx, dz);
   const half = Math.max(h, w / lens.aspect) / 2 / Math.hypot(flat, dy);
-  leanTo(Math.atan2(-dx, -dz), Math.atan2(dy, flat) + eye.pitch, half / 0.7 / Math.tan(lens.fov / 2));
+  // Never quite as wide as sitting back is: that would be the end of leaning in.
+  leanTo(Math.atan2(-dx, -dz), Math.atan2(dy, flat) - lens.pitch, Math.min(half / 0.7 / Math.tan(lens.fov / 2), 0.95));
 }
+/**
+ * All of the lower panel. Its near end is right under the chin and its far end is not, so what is
+ * in the middle of the picture is nearer than its middle, and it is looked at a little from the
+ * left, or it would stand askew.
+ */
+const lookDown = (): void => closeUp(-0.09, 1.6, -2.4, 0.5, 0.4);
 const inspect = (index: number): void => closeUp(...PANES[index].at, PANES[index].h, PANES[index].w);
 
 // --- Pointing one out: `pointOut` in `store/useCockpit.ts`.
@@ -198,8 +214,9 @@ function showOne(): void {
   moving = true;
   // Back from the last one. Or a second look at the same one would be a look away from it.
   if (leaning) lookAhead();
-  leaning = marked >= 0 && shown!.near;
+  leaning = shown?.near ?? false;
   if (!leaning) return;
+  if (marked < 0) return lookDown();
   const { x, y, z } = MIDDLES[marked];
   closeUp(x, y, z, ROOM, ROOM);
 }
@@ -278,7 +295,11 @@ function work(e: ThreeEvent<MouseEvent>, way: 1 | -1): void {
   const index = e.instanceId;
   if (index === undefined || e.delta > DRAG || turned) return;
   e.stopPropagation();
-  if (index < count) actuate(index, e.nativeEvent.shiftKey ? -1 : way);
+  if (index === DESK) {
+    if (!fromAfar()) return;
+    lookDown();
+    point(-1);
+  } else if (index < count) actuate(index, e.nativeEvent.shiftKey ? -1 : way);
   else if (index - count === STRIP) useGame.getState().open(SECTIONS[lampAt(e)].id);
   else if (!readPane(index - count)) inspect(index - count);
 }
@@ -351,9 +372,9 @@ function letter(): { geometry: BufferGeometry; material: ShaderMaterial } {
       if (mark.length < 3) h = w = Math.min(wide, tall) * 0.94;
       at.addScaledVector(axis, deep / 2 + 0.0002);
     } else {
-      // There is room on the front panel, and it is read from further away.
+      // Larger on the front panel, which is read from further away: as wide as the strip of metal it stands on.
       const front = s.kind === 'knob' && s.pivot[1] > ABOVE_THE_SHELF;
-      w = front ? 0.037 : s.kind === 'rotary' ? 0.03 : s.kind === 'vent' ? 0.02 : 0.0165;
+      w = front ? 0.026 : s.kind === 'rotary' ? 0.03 : s.kind === 'vent' ? 0.02 : 0.0165;
       h = w / (CELL_W / CELL_H);
       const reach = s.kind === 'vent' ? 0.03 : s.kind === 'toggle' ? 0.0125 : (Math.max(wide, tall) / 2) * 1.38 + h * (front ? 0.42 : 0.6);
       at.copy(new Vector3(...s.pivot)).addScaledVector(axis, s.kind === 'toggle' ? 0.0012 : -deep / 2 + 0.0012).addScaledVector(up, reach);
@@ -377,6 +398,12 @@ function letter(): { geometry: BufferGeometry; material: ShaderMaterial } {
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
+    // Written over, the picture keeps no alpha: `Effects.tsx` leaves that alone, and the names stay sharp.
+    blending: CustomBlending,
+    blendSrc: SrcAlphaFactor,
+    blendDst: OneMinusSrcAlphaFactor,
+    blendSrcAlpha: ZeroFactor,
+    blendDstAlpha: OneMinusSrcAlphaFactor,
     uniforms: { map: { value: map }, poseMap: { value: poseMap } },
     vertexShader: /* glsl */ `
       ${POSE_GLSL}
@@ -437,7 +464,7 @@ function letter(): { geometry: BufferGeometry; material: ShaderMaterial } {
           #include <colorspace_fragment>
           return;
         }
-        float ink = texture2D(map, vUv).a;
+        float ink = texture2D(map, vUv, -0.8).a;
         // On is lit yellow, and the rest is white: a little dull for as long as nobody has tried it. So the panel lights up as it is explored.
         vec3 c = vOn > 0.75 ? vec3(1.0, 0.60, 0.05) : vec3(0.94, 0.92, 0.88) * mix(0.72, 1.0, vKnown);
         gl_FragColor = vec4(c * 0.82 + vState.x * 0.4 + vState.z, ink);
@@ -477,6 +504,8 @@ export function Cockpit({ geometry, visible }: { geometry: BufferGeometry; visib
       onPointerOut: () => held < 0 && point(-1),
       onPointerDown: grab,
       onClick: (e: ThreeEvent<MouseEvent>) => work(e, 1),
+      // Beside it: that was enough of the lower panel.
+      onPointerMissed: () => lookingDown() && look.zoom < 0.99 && lookAhead(),
       onContextMenu: (e: ThreeEvent<MouseEvent>) => {
         e.nativeEvent.preventDefault();
         work(e, -1);
@@ -486,7 +515,8 @@ export function Cockpit({ geometry, visible }: { geometry: BufferGeometry; visib
   );
   return (
     <>
-      <mesh ref={cabin} name="controls" geometry={geometry} material={MATERIALS.controls} raycast={pick} renderOrder={-2} frustumCulled={false} visible={visible} {...events} />
+      {/* Before the panel behind them. Close to, painting that first and then covering it took 4 ms. */}
+      <mesh ref={cabin} name="controls" geometry={geometry} material={MATERIALS.controls} raycast={pick} renderOrder={-3} frustumCulled={false} visible={visible} {...events} />
       <mesh geometry={LETTERING.geometry} material={LETTERING.material} renderOrder={-1} frustumCulled={false} visible={visible} />
     </>
   );

@@ -11,8 +11,8 @@
  *    the person in them
  *  - finds every knob, key and lever in the cockpit mesh and numbers it (`_PART`), so the
  *    site can move, light and click each one while they stay one draw call
- *  - lays the front panel out again round three large screens. As it was modelled it had nine
- *    small ones, and from the seat nobody could read a word on them
+ *  - makes the keys stand out and the knobs short enough to see their names behind, so that they
+ *    are things to press and turn and not a picture of them
  *  - takes the sticks, collectives and pedals off the seats they were modelled with, so they
  *    can move
  *  - works out how much sky each vertex can see and stores it as vertex colour. That is the
@@ -29,30 +29,9 @@ const SRC = 'assets-src/ec135/x/';
 const OUT = 'public/models/aircraft.glb';
 const LENGTH = 12.2; // m, nose to tail
 
-// The plane of the front panel: X to the right, `UP` along it, `OUT` of it, from its middle.
-const OUT_OF = new Vector3(0, Math.sin((14 * Math.PI) / 180), Math.cos((14 * Math.PI) / 180));
-const UP = new Vector3(0, OUT_OF.z, -OUT_OF.y);
-const MIDDLE = new Vector3(0, 1.92, -2.852);
-const onPanel = (x, u, out) => MIDDLE.clone().addScaledVector(UP, u).addScaledVector(OUT_OF, out).setX(x);
-
-/** What is there to read, on glass: middle and size, m. The numbers are those of the frames they had, and `content/cockpit.ts` knows them by those. */
-const GLASS = 0.0035; // m it lies behind the lip of its hole
-const SCREENS = [
-  { id: 301, x: -0.234, u: 0.0145, w: 0.2, h: 0.1417 },
-  { id: 298, x: 0, u: 0.0145, w: 0.2, h: 0.1417 },
-  { id: 299, x: 0.234, u: 0.0145, w: 0.2, h: 0.1417 },
-  { id: 297, x: 0, u: 0.1205, w: 0.668, h: 0.036 },
-];
-const GAUGES = [-2, -1, 0, 1, 2].map((i) => ({ x: i * 0.0695, u: -0.1165, w: 0.0662, h: 0.0662 }));
-/** Two plates of metal: the frame of all four, and what the gauges and the knobs are set in. x, u, m. */
-const PLATES = [
-  { x0: -0.348, x1: 0.348, u0: -0.07, u1: 0.1455, face: 0.004, holes: SCREENS },
-  { x0: -0.348, x1: 0.348, u0: -0.16, u1: -0.0735, face: 0, holes: GAUGES },
-];
 /** How much further out a key stands than it was modelled. */
 const TALLER = 2.4;
 const LONGEST = 0.0135; // m, of a knob
-const WALL = -0.0098; // m, just off what the panel is screwed to
 
 const gltf = JSON.parse(readFileSync(SRC + 'scene.gltf', 'utf8'));
 const bin = readFileSync(SRC + 'scene.bin');
@@ -319,114 +298,6 @@ function splitLevers() {
 }
 
 /**
- * Puts the pieces of the panel where they are to be. The first number of each is the one that
- * goes there; the others are what sits on it, and go along. Pieces that are not wanted any more
- * are returned.
- */
-function layOut(g, piece) {
-  const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
-  const members = [];
-  piece.forEach((id, i) => (members[id] ??= []).push(i));
-  const p = new Vector3();
-  const read = (i) => {
-    p.fromArray(g.position, i * 3).sub(MIDDLE);
-    return [p.x, p.dot(UP), p.dot(OUT_OF)];
-  };
-  const box = (id) => {
-    const [min, max] = [[9, 9, 9], [-9, -9, -9]];
-    for (const i of members[id]) read(i).forEach((v, c) => { min[c] = Math.min(min[c], v); max[c] = Math.max(max[c], v); });
-    return { mid: min.map((v, c) => (v + max[c]) / 2), size: max.map((v, c) => v - min[c]), foot: min[2] };
-  };
-  /** @param foot where its underside is to be, out of the panel. @param size how much larger, or [w, h] in m. */
-  const put = (ids, x, u, foot, size = 1) => {
-    const b = box(ids[0]);
-    const [kx, ku] = Array.isArray(size) ? [size[0] / b.size[0], size[1] / b.size[1]] : [size, size];
-    for (const id of ids) for (const i of members[id]) {
-      const [px, pu, po] = read(i);
-      onPanel(x + (px - b.mid[0]) * kx, u + (pu - b.mid[1]) * ku, foot + po - b.foot).toArray(g.position, i * 3);
-    }
-  };
-
-  const LOWER = PLATES[1].face;
-  range(136, 140).forEach((id, i) => put([id, 125 + i * 2, 126 + i * 2], GAUGES[i].x, GAUGES[i].u, LOWER + 0.003 - box(id).size[2], 1.15));
-  for (const [ids, x] of [[[143, 144], -0.2095], [[141, 142], 0.2095]]) put(ids, x, -0.1165, -0.012);
-  for (const [ids, x, u] of [[[91, 292], -0.319, -0.104], [[92, 293], -0.319, -0.1425], [[90, 291], 0.267, -0.104], [[89, 290], 0.267, -0.1425]]) put(ids, x, u, LOWER);
-  for (const [id, x, u] of [[95, -0.267, -0.104], [96, -0.267, -0.1425], [93, 0.319, -0.104], [94, 0.319, -0.1425]]) put([id], x, u, LOWER, 1.25);
-  // Three that stood on a plate of their own join the row on the shelf below.
-  for (const [ids, x] of [[[73, 74], -0.122], [[72, 71], -0.1], [[75, 76], -0.078]]) put(ids, x, box(77).mid[1], box(77).foot);
-
-  // Two columns of keys, between the screens.
-  const FACE = PLATES[0].face;
-  const KEY = [0.021, 0.0122]; // m
-  const column = (ids, x, from) => ids.forEach((id, i) => put([id], x, from - i * 0.0154, FACE, KEY));
-  column([307, 308, 309, 310, 311], -0.117, 0.0785);
-  column([303, 304, 305, 306], -0.117, -0.0052);
-  column([312, 313, 315, 314, 316], 0.117, 0.0785);
-  put([295], 0.117, -0.0105, FACE, [0.021, 0.02]);
-  put([296], 0.117, -0.0375, FACE, [0.021, 0.02]);
-
-  // As many of the screws as there are corners.
-  const corners = [
-    ...[-0.3425, 0.3425].flatMap((x) => [0.1405, -0.0645].map((u) => [x, u, FACE])),
-    ...[-0.117, 0.117].map((x) => [x, 0.0935, FACE]),
-    ...[-0.3425, 0.3425].flatMap((x) => [-0.079, -0.1545].map((u) => [x, u, LOWER])),
-  ];
-  corners.forEach(([x, u, face], i) => put([97 + i], x, u, face - 0.0006, 0.85));
-  return new Set([135, 294, 297, 298, 299, 300, 301, 302, ...range(97 + corners.length, 124)]);
-}
-
-/** The two plates, made here: flat metal with holes in it, and a lip round every hole. */
-function plates(g, part) {
-  const LIP = 0.0016; // m
-  const FINE = 0.03; // m, or there would be nowhere to put the soft shadows
-  const add = (corners, n) => {
-    const first = g.position.length / 3;
-    for (const q of corners) {
-      g.position.push(q.x, q.y, q.z);
-      g.normal.push(n.x, n.y, n.z);
-      g.uv.push(0, 0);
-      g.part.push(part);
-    }
-    g.index.push(first, first + 1, first + 2, first, first + 2, first + 3);
-  };
-  const cut = (values) => {
-    const sorted = [...new Set(values.map((v) => +v.toFixed(5)))].sort((a, b) => a - b);
-    return sorted.flatMap((v, i) => {
-      if (i === sorted.length - 1) return [v];
-      const steps = Math.ceil((sorted[i + 1] - v) / FINE);
-      return Array.from({ length: steps }, (_, k) => v + ((sorted[i + 1] - v) * k) / steps);
-    });
-  };
-  /** Round a rectangle, from one height to another: the four sides of a hole, or of the plate itself. */
-  const around = ([x0, x1, u0, u1], from, [a0, a1, b0, b1], to) => {
-    const ring = [[x0, u0, a0, b0], [x1, u0, a1, b0], [x1, u1, a1, b1], [x0, u1, a0, b1]];
-    ring.forEach(([x, u, a, b], i) => {
-      const [x2, u2, a2, b2] = ring[(i + 1) % 4];
-      const quad = [onPanel(x, u, from), onPanel(x2, u2, from), onPanel(a2, b2, to), onPanel(a, b, to)];
-      add(quad, quad[1].clone().sub(quad[0]).cross(quad[3].clone().sub(quad[0])).normalize());
-    });
-  };
-  const grown = ([x0, x1, u0, u1], by) => [x0 - by, x1 + by, u0 - by, u1 + by];
-  for (const { x0, x1, u0, u1, face, holes } of PLATES) {
-    const open = holes.map(({ x, u, w, h }) => [x - w / 2, x + w / 2, u - h / 2, u + h / 2]);
-    const wide = open.map((o) => grown(o, LIP));
-    const outer = [x0, x1, u0, u1];
-    const [xs, us] = [cut([x0, x1, ...wide.flatMap((o) => [o[0], o[1]])]), cut([u0, u1, ...wide.flatMap((o) => [o[2], o[3]])])];
-    for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < us.length - 1; j++) {
-      const [x, u] = [(xs[i] + xs[i + 1]) / 2, (us[j] + us[j + 1]) / 2];
-      if (wide.some((o) => x > o[0] && x < o[1] && u > o[2] && u < o[3])) continue;
-      add([onPanel(xs[i], us[j], face), onPanel(xs[i + 1], us[j], face), onPanel(xs[i + 1], us[j + 1], face), onPanel(xs[i], us[j + 1], face)], OUT_OF);
-    }
-    around(grown(outer, LIP), face - LIP, outer, face);
-    around(grown(outer, LIP), WALL, grown(outer, LIP), face - LIP);
-    open.forEach((o, i) => {
-      around(wide[i], face, o, face - LIP);
-      around(o, face - LIP, o, face - LIP - GLASS);
-    });
-  }
-}
-
-/**
  * Every piece of the cockpit mesh, sorted into controls. The numbers are piece numbers in
  * this one source file, read off a labelled render of it.
  */
@@ -441,11 +312,9 @@ function describeCockpit(g) {
   };
   /** Moves with the control it sits on: white pointers, and the rotaries' dials. */
   const riders = [...range(145, 183), ...range(190, 193), ...range(206, 209), 283, 284, 285, ...range(288, 293)];
-  const screens = [317, 136, 137, 138, 139, 140];
+  const screens = [301, 302, 135, 298, 300, 299, 317, 297, 136, 137, 138, 139, 140];
 
   const piece = components(g);
-  const gone = layOut(g, piece);
-  g.index = g.index.filter((_, k) => !gone.has(piece[g.index[k - (k % 3)]]));
   const pieces = [];
   const at = (i) => new Vector3().fromArray(g.position, i * 3);
   piece.forEach((id, i) => {
@@ -508,29 +377,36 @@ function describeCockpit(g) {
     }
   }
   for (const [id, owner] of sitsOn) control.set(id, control.get(owner));
-  // The rings the levers stand in are of the metal of the plates.
+  // The rings the levers stand in are metal as well.
   for (const id of kinds.toggle) control.set(id === 71 ? 72 : id - 1, controls.length);
 
   // A screen's glass is the deepest level of its frame that faces the crew.
-  const glass = SCREENS.map(({ id, x, u, w, h }) => ({ id, at: list(onPanel(x, u, PLATES[0].face - 0.0016 - GLASS)), normal: list(OUT_OF), w, h }));
+  const glass = [];
   for (const id of screens) {
     const p = pieces[id];
     // Round ones are cut into slivers, the largest of which is on their rim.
     const n = id >= 136 && id <= 140 ? p.axis.clone().normalize() : p.faces.reduce((m, f) => (f.area > m.area ? f : m)).n;
     const level = (f) => f.points[0].dot(n);
     const facing = p.faces.filter((f) => f.n.dot(n) > 0.995 && f.area > 1e-6);
+    const flat = id === 297;
     const deepest = Math.min(...facing.map(level));
-    const pane = facing.filter((f) => level(f) < deepest + 0.0008);
+    const pane = facing.filter((f) => flat || level(f) < deepest + 0.0008);
     const right = new Vector3(0, 1, 0).cross(n).normalize();
     const up = n.clone().cross(right);
-    let [x0, x1, y0, y1] = [9, -9, 9, -9];
-    for (const f of pane) for (const q of f.points) {
-      x0 = Math.min(x0, q.dot(right)); x1 = Math.max(x1, q.dot(right));
-      y0 = Math.min(y0, q.dot(up)); y1 = Math.max(y1, q.dot(up));
+    // The twin frame has two panes; split them by height.
+    const heights = pane.map((f) => (f.points[0].dot(up) + f.points[1].dot(up) + f.points[2].dot(up)) / 3);
+    const half = (Math.min(...heights) + Math.max(...heights)) / 2;
+    const sets = id === 298 ? [pane.filter((_, i) => heights[i] > half), pane.filter((_, i) => heights[i] <= half)] : [pane];
+    for (const set of sets) {
+      let [x0, x1, y0, y1] = [9, -9, 9, -9];
+      for (const f of set) for (const q of f.points) {
+        x0 = Math.min(x0, q.dot(right)); x1 = Math.max(x1, q.dot(right));
+        y0 = Math.min(y0, q.dot(up)); y1 = Math.max(y1, q.dot(up));
+      }
+      const centre = right.clone().multiplyScalar((x0 + x1) / 2).addScaledVector(up, (y0 + y1) / 2)
+        .addScaledVector(n, Math.max(...set.map(level)));
+      glass.push({ id, at: list(centre), normal: list(n), w: +(x1 - x0).toFixed(4), h: +(y1 - y0).toFixed(4) });
     }
-    const centre = right.clone().multiplyScalar((x0 + x1) / 2).addScaledVector(up, (y0 + y1) / 2)
-      .addScaledVector(n, Math.max(...pane.map(level)));
-    glass.push({ id, at: list(centre), normal: list(n), w: +(x1 - x0).toFixed(4), h: +(y1 - y0).toFixed(4) });
   }
   return {
     controls,
@@ -573,7 +449,6 @@ for (const [name, g] of Object.entries(groups)) {
 }
 
 mergeCrew();
-plates(groups.controls, cockpit.controls.length + 1);
 
 // How much sky each vertex sees. The rotor turns and the glass lets light through: neither blocks.
 {

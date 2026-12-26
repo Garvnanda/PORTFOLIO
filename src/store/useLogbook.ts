@@ -55,8 +55,8 @@ export const useLogbook = create<Logbook>()(
     name: 'flight-logbook',
     storage: createJSONStorage(() => safeStorage),
     merge: (saved) => readLogbook(saved),
-    // There is a section more than there was, in the middle, and what has been read is kept by number.
-    version: 1,
+    // The sections have changed places, and what has been read is kept by number.
+    version: 2,
     migrate: (saved) => ({ ...readLogbook(saved), read: empty().read }),
   }),
 );

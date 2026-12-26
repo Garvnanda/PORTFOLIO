@@ -1,7 +1,7 @@
 # PORTFOLIO
 
-A portfolio laid out as a city. A helicopter flies you between its four places: About, Projects,
-Achievements and Experience.
+A portfolio laid out as a city. A helicopter flies you between its four places: About, Education and
+Experience, Projects, and Achievements.
 
 Start at [`docs/START_HERE.md`](docs/START_HERE.md). Build rules are in
 [`CLAUDE.md`](CLAUDE.md); current state is in [`docs/PROGRESS.md`](docs/PROGRESS.md).
@@ -25,8 +25,8 @@ Click a row of the board outside, a screen, a key, a lamp or a name in the bar t
 there. Space does whatever the prompt says, Escape goes back, the arrow keys turn pages.
 
 A loader comes first, for two or three seconds, and does all of the heavy work.
-Then a studio: the owner's name across the window, the helicopter in front of it, and the awards and skills
-going by behind it. Click one to read it. The round arrows, or the left and right keys, bring the helicopter back in another
+Then a studio: the owner's name across the window, the helicopter in front of it, and twelve skills
+going by behind it. Click one to read about them. The round arrows, or the left and right keys, bring the helicopter back in another
 colour for another hour of the day, which is the hour the city will have. It starts at night. Portfolio is the plain page.
 
 Fly goes through three short sheets: the story, where to watch from (1st, 2nd or 3rd person, with a picture of each)
@@ -40,12 +40,14 @@ There is a pilot in the right-hand seat, who tells the rest of the story as you 
 behind Menu, at the top right: who flies, the view, the sky (DAY, DUSK, NIGHT; CLEAR, HAZE, RAIN; or LIVE for the real
 time and weather outside), sound, subtitles, flight numbers, picture quality, the keys, and a list of the whole cockpit.
 
-On every pad you are asked what next, on a card at the bottom left: Space explores it, and the other places are beside
-that. Once it has been explored, Space goes on to the next.
+On every pad there is one button at the bottom left: press Space to explore this helipad. With the pilot flying, the
+page also opens by itself after a moment. Once it has been read, Space goes on to the next.
+
+At the bottom right are five small buttons: the hour, the weather, the sound, the view, and a list of the helipads to fly to next.
+Drag to look round: right looks right, and down looks down.
 
 To fly by hand: W go, S brake and back, A/D turn, E/Q up and down (Shift/Ctrl also work), or drag the stick. Let go and
-it hovers. The first time, the pilot teaches these one at a time. They stand at the bottom left while you fly, light up as
-they are used, can be held with the mouse, and go away with Hide. Space gives it back to the pilot, and over a pad has it
+it hovers. The keys are listed on the way in, and under Menu. Space gives it back to the pilot, and over a pad has it
 set down for you. R is a landing to practise.
 
 ## Content
@@ -55,8 +57,8 @@ and the boards on the terminals, the cockpit, the pages, the search and the plai
 can be any length. Images and a CV go in `public/`. What is still `PLACEHOLDER` shows as a neutral
 stand-in ("PROJECT 1"), never as the word.
 
-The facts in it are from the resume. `AWARDS` have a helipad and a page of their own, `AWARDS_LINE` is the
-headline over them, and each goes with a project by its name. What a project measured is written in its text. `public/resume.pdf` is the CV behind OPEN THE CV: replace that file when the resume changes.
+The facts in it are from the resume. `AWARDS` have a helipad and a page of their own, winners first, and
+each goes with a project by its name. `SHOWN_SKILLS` are what goes by on the start screen. What a project measured is written in its text. `public/resume.pdf` is the CV behind OPEN THE CV: replace that file when the resume changes.
 
 `SKY_AT` in the same file is for LIVE: everybody sees the sky over New Delhi, and nobody is asked where they
 are. Set to `null`, it asks each visitor for their own rough position.
@@ -74,8 +76,9 @@ says how to turn it on.
 
 Every knob, switch, key and screen works: point for what it is and what it is for, click to work it, drag a knob
 or a lever, right-click or Shift-click to go back a step, scroll to lean in. What each one does is a line in
-`src/content/cockpit.ts`, and what it says about itself is one in `src/content/discover.ts`. Show me the cockpit goes
-round the eight best ones, and the menu counts how many of the 196 have been tried.
+`src/content/cockpit.ts`, and what it says about itself is one in `src/content/discover.ts`. A click on the lower panel
+brings it close, and a click beside it goes back. In the seat you are asked first whether you want a quick look at the
+buttons: eight short steps. *What do these do?* in the corner shows them later. The menu counts how many of the 196 have been tried.
 
 The story and the pilot's lines are in `src/content/story.ts`.
 

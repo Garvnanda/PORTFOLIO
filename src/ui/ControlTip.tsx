@@ -1,12 +1,12 @@
 import { useEffect, useRef } from 'react';
-import { CONTROLS, GLASS_LABELS, GLASS_SAYS, LEVER_HINTS, LEVER_LABELS } from '../content/cockpit';
-import { SAYS } from '../content/discover';
+import { CAREER_SCREEN, CONTROLS, GLASS_LABELS, GLASS_SAYS, LEVER_HINTS, LEVER_LABELS } from '../content/cockpit';
+import { DESK_SAYS, SAYS } from '../content/discover';
 import { SECTIONS } from '../content/portfolio';
 import { RAILS } from '../device';
 import { LEVERS, PANES } from '../scene/aircraft';
-import { labelOf } from '../store/library';
+import { CAREER, ENTRIES, labelOf } from '../store/library';
 import { HOW_MANY } from '../store/pilot';
-import { nameOf, onCard, reading, turns, useCockpit } from '../store/useCockpit';
+import { nameOf, reading, turns, useCockpit } from '../store/useCockpit';
 import { useGame } from '../store/useGame';
 import { hasRead, useLogbook } from '../store/useLogbook';
 import { useSettings } from '../store/useSettings';
@@ -77,9 +77,11 @@ function control(id: number): Words {
 }
 
 function glass(index: number): Words {
+  const { project, career, group } = useCockpit.getState();
+  const { section } = useGame.getState();
   const { id } = PANES[index];
-  const shown = index === 0 ? labelOf(useGame.getState().section) : index === 1 ? onCard().name.toUpperCase() : '';
-  return { name: GLASS_LABELS[id], state: shown, says: GLASS_SAYS[id] ?? '', hint: shown ? 'Click to read it' : 'Click to lean in' };
+  const shown = [labelOf(section), null, ENTRIES.skills[group].name, ENTRIES.projects[project].name, CAREER[career].name][index];
+  return { name: index === 4 ? CAREER_SCREEN : GLASS_LABELS[id], state: shown?.toUpperCase() ?? '', says: shown ? '' : GLASS_SAYS[id] ?? '', hint: shown ? 'Click to read it' : 'Click to lean in' };
 }
 
 function lamp(index: number): Words {
@@ -92,4 +94,6 @@ function lever(index: number): Words {
   return { name: LEVER_LABELS[kind], state: '', says: '', hint: LEVER_HINTS[kind] };
 }
 
-const KIND = { c: control, p: glass, s: lamp, l: lever } as const;
+const desk = (): Words => ({ name: 'LOWER PANEL', state: '', says: DESK_SAYS, hint: 'Click to see it close' });
+
+const KIND = { c: control, p: glass, s: lamp, l: lever, d: desk } as const;

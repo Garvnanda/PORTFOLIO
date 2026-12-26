@@ -139,6 +139,9 @@
 .page .also {
   margin: 2.2em 0 1.2em;
 }
+.page__head + .also {
+  margin-top: 0;
+}
 
 .about h2:first-child {
   font-size: 2.6em;
@@ -210,42 +213,40 @@
   margin: -0.6em 0 1.8em;
 }
 
-/* What there is to be proud of, and it may look it: the line itself, and the newest across all of the page. */
-.page .lead--won {
-  max-width: none;
-  margin-bottom: 0.5em;
-  color: var(--sun);
-  font-size: min(3.2em, 11cqw);
-  font-weight: 800;
-  line-height: 1.05;
-  letter-spacing: -0.03em;
-}
 .awards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(15em, 1fr));
+  grid-template-columns: repeat(6, 1fr);
   gap: 0.7em;
 }
 .awards li {
   display: flex;
   flex-direction: column;
-  padding: 1.7em 1.8em 1.6em;
+  grid-column: span 3;
+  padding: 1.5em 1.5em 1.4em;
 }
-.awards li:first-child {
-  grid-column: 1 / -1;
+/* The winners in one row, and the runners-up in the next. */
+.awards li[data-won='true'] {
+  grid-column: span 2;
+}
+@container (max-width: 34em) {
+  .awards li[data-won] {
+    grid-column: 1 / -1;
+  }
 }
 .awards h3 {
-  margin-bottom: auto;
+  margin-bottom: 0;
   padding-bottom: 0.7em;
-  font-size: min(2.3em, 11cqw);
+  font-size: min(2.2em, 11cqw);
   font-weight: 800;
   line-height: 1;
   letter-spacing: -0.03em;
 }
-.awards li:first-child h3 {
-  font-size: min(4.4em, 10.5cqw);
-}
 .page .awards p {
   margin: 0;
+}
+/* What it was won with, along the foot of every card in the row. */
+.awards li p:last-child {
+  margin-top: auto;
 }
 .awards strong {
   display: block;

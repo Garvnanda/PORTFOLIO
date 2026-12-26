@@ -28,7 +28,7 @@ export const CHOICES = {
   city: ['NORMAL', 'RUSH HOUR', 'SMALL HOURS', 'POWER CUT'],
   ears: ['NORMAL', 'HEADSET', 'DOORS OFF'],
   textSize: ['NORMAL', 'LARGE', 'LARGER'],
-  destination: ['NEXT UNREAD', 'ABOUT', 'PROJECTS', 'ACHIEVEMENTS', 'EXPERIENCE'],
+  destination: ['NEXT UNREAD', 'ABOUT', 'EDUCATION', 'PROJECTS', 'ACHIEVEMENTS'],
   quality: ['AUTO', 'HIGH', 'MEDIUM', 'LOW'],
   sensitivity: ['LOW', 'MEDIUM', 'HIGH'],
   speed: ['LOW', 'MEDIUM', 'HIGH'],
@@ -69,14 +69,12 @@ export type Command =
   | 'overhead' | 'fullScreen' | 'leave';
 /** Lists a knob steps through: the sections, and what is in them. */
 export type List = 'section' | 'item' | 'project' | 'career' | 'group';
-/** What the centre screen can have on it. */
-export type Card = 'award' | 'project' | 'career' | 'group';
 export type CduPage = 'index' | 'find' | 'stops' | 'weather' | 'time' | 'data';
 
 export type Act =
   | { readonly open: SectionId; readonly item?: number }
   | { readonly turn: List }
-  | { readonly show: Card; readonly to: number }
+  | { readonly show: 'project' | 'career' | 'group'; readonly to: number }
   | { readonly skill: number }
   | { readonly flip: readonly SwitchName[] }
   | { readonly dial: SwitchName; readonly from: number; readonly to: number; readonly unit?: string }
@@ -119,10 +117,10 @@ export const CONTROLS: Readonly<Record<number, Control>> = {
   89: pick('MAP RANGE', 'RANGE', 'range'),
   94: pick('WEATHER', 'WEATHER', 'weather'),
   87: turn('PROJECT ON THE CENTRE SCREEN', 'PROJ', 'project'),
-  88: turn('JOB OR STUDY ON THE CENTRE SCREEN', 'CAREER', 'career'),
-  ...Object.fromEntries([303, 304, 305, 306].map((id, i) => [id, { label: `SKILL GROUP ${i + 1}`, mark: `S${i + 1}`, act: { show: 'group', to: i } } as Control])),
+  88: turn('JOB OR STUDY ON THE LOWER SCREEN', 'CAREER', 'career'),
+  ...Object.fromEntries([303, 304, 305, 306].map((id, i) => [id, { label: `SKILL GROUP ${i + 1}`, mark: `SET ${i + 1}`, act: { show: 'group', to: i } } as Control])),
   ...Object.fromEntries([307, 308, 309, 310, 311].map((id, i) => [id, { label: `SHOW PROJECT ${i + 1}`, mark: `P${i + 1}`, act: { show: 'project', to: i } } as Control])),
-  ...Object.fromEntries([312, 313, 315, 314, 316].map((id, i) => [id, { label: `SHOW ACHIEVEMENT ${i + 1}`, mark: `A${i + 1}`, act: { show: 'award', to: i } } as Control])),
+  ...Object.fromEntries([312, 313, 315, 314, 316].map((id, i) => [id, { label: `SHOW JOB OR STUDY ${i + 1}`, mark: `C${i + 1}`, act: { show: 'career', to: i } } as Control])),
   295: run('OPEN THE CV', 'CV', 'cv'),
   296: run('READ THIS SECTION ALOUD', 'SAY', 'aloud'),
 
@@ -246,18 +244,22 @@ export const CONTROLS: Readonly<Record<number, Control>> = {
 
 /** The glass itself, by piece number. Clicking a portfolio screen reads it; clicking an instrument leans in. */
 export const GLASS_LABELS: Readonly<Record<number, string>> = {
-  301: 'MAIN SCREEN', 298: 'CENTRE SCREEN', 299: 'MAP SCREEN',
-  317: 'COMPUTER SCREEN', 297: 'SECTIONS', 136: 'AIRSPEED GAUGE', 137: 'HEIGHT GAUGE', 138: 'HORIZON', 139: 'CLIMB GAUGE', 140: 'WIND GAUGE',
+  301: 'MAIN SCREEN', 302: 'FLIGHT SCREEN', 135: 'SKILLS SCREEN', 298: 'PROJECTS SCREEN', 300: 'COMPASS SCREEN', 299: 'MAP SCREEN',
+  317: 'COMPUTER SCREEN', 297: 'SECTIONS', 136: 'AIRSPEED GAUGE', 137: 'HEIGHT GAUGE', 138: 'CLIMB GAUGE', 139: 'ROTOR GAUGE', 140: 'WIND GAUGE',
 };
+/** The twin frame is one piece of the aircraft and two screens. */
+export const CAREER_SCREEN = 'CAREER SCREEN';
 
 /** And what the instruments among them tell whoever does not fly helicopters. */
 export const GLASS_SAYS: Readonly<Record<number, string>> = {
+  302: 'Which way up we are. Pale is sky, dark is ground. How fast is on the left, and how high on the right.',
+  300: 'Which way we are heading. The yellow needle points to where we are going.',
   299: 'You are the arrow in the middle. The yellow dot is where we are going.',
   317: 'The computer. Everything on it is worked with the keys round it.',
   136: 'How fast we are going forward.',
   137: 'How high we are above the river.',
-  138: 'Which way up we are. Pale is sky, dark is ground.',
-  139: 'Whether we are going up or down, and how fast.',
+  138: 'Whether we are going up or down, and how fast.',
+  139: 'How fast the rotor turns.',
   140: 'How hard the wind pushes, and from which side.',
 };
 
@@ -280,8 +282,8 @@ export const CDU_PAGES: Readonly<Record<CduPage, CduLayout>> = {
   index: {
     title: 'INDEX',
     lines: [
-      go('ABOUT', { open: 'about' }), go('PROJECTS', { open: 'projects' }), go('SKILLS', { open: 'skills' }),
-      go('ACHIEVEMENTS', { open: 'awards' }), go('EXPERIENCE', { open: 'experience' }), go('CONTACT', { open: 'contact' }),
+      go('ABOUT', { open: 'about' }), go('EXPERIENCE', { open: 'experience' }), go('PROJECTS', { open: 'projects' }),
+      go('ACHIEVEMENTS', { open: 'awards' }), go('SKILLS', { open: 'skills' }), go('CONTACT', { open: 'contact' }),
       go('SEARCH', { page: 'find' }), go('PLACES', { page: 'stops' }), go('WEATHER', { page: 'weather' }), go('TIME', { page: 'time' }), go('DATA', { page: 'data' }), go('CV', { run: 'cv' }),
     ],
   },

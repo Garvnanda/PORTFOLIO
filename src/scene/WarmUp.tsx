@@ -19,7 +19,7 @@ const frames = async (count: number): Promise<void> => {
 };
 
 /** One a frame, and all of them are drawn afresh when somebody sits down. */
-const SCREENS = 5;
+const SCREENS = 9;
 
 /**
  * Everything the first minute can bring, once, behind the loader: the seat with its screens
@@ -47,7 +47,7 @@ async function rehearse(live: () => boolean): Promise<void> {
     }
     curtain.down = false;
 
-    useCockpit.setState({ auto: false });
+    useCockpit.setState({ auto: false, tour: -1 });
     setState({ phase: 'landed', view: 'first' });
     await frames(SCREENS + 3);
     setState({ overhead: true });
@@ -65,7 +65,7 @@ async function rehearse(live: () => boolean): Promise<void> {
     frameClock.gap = (pace - 0.5) * refresh;
   } finally {
     curtain.down = false;
-    useCockpit.setState({ auto });
+    useCockpit.setState({ auto, tour: null });
     setState(before);
     setLoaded(1);
   }

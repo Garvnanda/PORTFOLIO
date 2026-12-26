@@ -1,12 +1,12 @@
 import { expect, test } from 'vitest';
 import { ShapeGeometry } from 'three';
-import { SECTIONS } from '../content/portfolio';
+import { PLACES, SECTIONS } from '../content/portfolio';
 import { drawn, setLine } from '../letters';
 import { ENTRIES } from '../store/library';
 import { TIMES } from '../store/useSettings';
 import { outlines } from './lettering';
 
-const SAID = [ENTRIES.about[0].name, ...TIMES, ...SECTIONS.map((s) => s.label)].map((t) => t.toUpperCase());
+const SAID = [ENTRIES.about[0].name, ...TIMES, ...SECTIONS.map((s) => s.label), ...PLACES].map((t) => t.toUpperCase());
 
 test('every letter the start screen, the roofs and the titles have to say is drawn', () => {
   expect([...new Set(SAID.join(''))].filter((l) => !drawn(l))).toEqual([]);
@@ -14,7 +14,7 @@ test('every letter the start screen, the roofs and the titles have to say is dra
 
 test('every letter stands on the line, and keeps to its own room', () => {
   for (const line of [...SAID, 'BCDEFGHIJKLMNOPRSTUVWXYZA']) {
-    const { letters, w } = setLine([...line].filter(drawn).join(''));
+    const { letters, w } = setLine([...line].filter((l) => drawn(l) && l !== '+').join(''));
     let last = -Infinity;
     for (const { d, x } of letters) {
       expect(x).toBeGreaterThan(last);

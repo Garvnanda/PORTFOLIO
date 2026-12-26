@@ -1,12 +1,12 @@
 import { useEffect } from 'react';
-import { AWARDS_LINE, EDUCATION, EXPERIENCE, PROFILE, PROJECTS, type SectionId } from '../content/portfolio';
+import { EDUCATION, EXPERIENCE, PROFILE, PROJECTS, type SectionId } from '../content/portfolio';
 import { ENTRIES, written } from '../store/library';
 import { Awards, ContactList, ProjectBody, SkillGroups, Timeline, TITLE, Words } from './parts';
 import { Word } from './Word';
 import './skip.css';
 
 /** In the order of the page. How to get in touch is at the top of it. */
-const LEGS: readonly SectionId[] = ['awards', 'about', 'projects', 'skills', 'experience', 'education'];
+const LEGS: readonly SectionId[] = ['about', 'education', 'experience', 'projects', 'awards', 'skills'];
 
 /**
  * Everything the city holds, without the city: who, how to reach them, then the detail in
@@ -36,11 +36,7 @@ export default function SkipPage() {
           ))}
         </h1>
         <div className="plate__foot">
-          <p>
-            {ENTRIES.about[0].note}
-            <br />
-            <a className="won-line" href="#awards">{AWARDS_LINE}</a>
-          </p>
+          <p>{ENTRIES.about[0].note}</p>
           <nav aria-label="Contact" className="plate__contact">
             <ContactList />
           </nav>
@@ -55,13 +51,15 @@ export default function SkipPage() {
       </nav>
 
       <main>
-        <Leg id="awards">
-          <p className="lead lead--won">{AWARDS_LINE}</p>
-          <Awards />
-        </Leg>
         <Leg id="about">
           <p className="lead">{written(PROFILE.summary, 'One or two sentences on what you do go here.')}</p>
           <Words of={PROFILE.about} />
+        </Leg>
+        <Leg id="education">
+          <Timeline of={EDUCATION} kind="Study" />
+        </Leg>
+        <Leg id="experience">
+          <Timeline of={EXPERIENCE} kind="Job" />
         </Leg>
         <Leg id="projects">
           {PROJECTS.map((p, i) => (
@@ -74,14 +72,11 @@ export default function SkipPage() {
             </article>
           ))}
         </Leg>
+        <Leg id="awards">
+          <Awards />
+        </Leg>
         <Leg id="skills">
           <SkillGroups />
-        </Leg>
-        <Leg id="experience">
-          <Timeline of={EXPERIENCE} kind="Job" />
-        </Leg>
-        <Leg id="education">
-          <Timeline of={EDUCATION} kind="Study" />
         </Leg>
       </main>
     </div>

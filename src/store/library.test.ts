@@ -19,7 +19,7 @@ test('what is not written yet has a stand-in, never the word itself', () => {
 });
 
 test('each place says what is kept there', () => {
-  expect(HOLDS).toEqual(['profile, 3 skills', '2 projects', '5 awards', '1 job, 1 study, how to get in touch']);
+  expect(HOLDS).toEqual(['profile, 3 skills', '1 study, 1 job', '2 projects', '3 hackathon wins, 2 runner-up places, how to get in touch']);
 });
 
 test('a search finds every word typed, wherever it is written, names first', () => {

@@ -98,7 +98,8 @@ function onPointerDown(e: PointerEvent): void {
  * convention is pinned by a test rather than by squinting at a screenshot:
  * dragging right looks right, dragging up looks up, which is the direct
  * mapping a flight sim uses rather than the inverted grab-the-world one a map
- * viewer does.
+ * viewer does. The owner had that one for a day (2026-12-26), whole and for up and down only, and
+ * asked for this one back.
  *
  * Looking right is a *negative* yaw — the camera's Y rotation runs the other
  * way — which is exactly the kind of thing that gets "fixed" backwards later.
@@ -123,6 +124,10 @@ function onPointerUp(): void {
   dragging = false;
 }
 
+/** rad below straight ahead, from where the head is down at the lower panel and not up at the screens. */
+const DOWN = 0.35;
+export const lookingDown = (): boolean => look.pitch < -DOWN;
+
 /** Back to looking straight ahead. Called on view change. */
 export function resetLook(): void {
   look.yaw = 0;
@@ -138,7 +143,9 @@ export function stepLean(dt: number): void {
   look.yaw += (lean.yaw - look.yaw) * k;
   look.pitch += (lean.pitch - look.pitch) * k;
   look.zoom += (lean.zoom - look.zoom) * k;
-  if (lean.zoom < 1 || look.zoom < 0.995) return;
+  // From down at the lower panel the lens has a short way back, and the head a long one.
+  const off = Math.max(Math.abs(look.yaw - lean.yaw), Math.abs(look.pitch - lean.pitch));
+  if (lean.zoom < 1 || look.zoom < 0.995 || off > 0.002) return;
   look.zoom = 1;
   lean.on = false;
 }

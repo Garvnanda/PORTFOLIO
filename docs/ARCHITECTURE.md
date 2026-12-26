@@ -146,6 +146,7 @@ The aircraft is a real model; the world it flies over is generated from code at 
 | `scene/Levers.tsx` | The stick, collective and pedals: they follow the flight, and can be dragged. The pilot's hands go with them, and the pilot looks about |
 | `scene/Arrows.tsx` | The way to the next pad for whoever flies by hand: eight arrows on the way, and a beam that stands on the pad |
 | `content/story.ts`, `ui/Narrator.tsx` | What the pilot says, and when |
+| `ui/Tools.tsx` | The five buttons at the bottom right: hour, weather, sound, view, next helipad |
 | `content/discover.ts`, `ui/Tour.tsx`, `ui/ControlTip.tsx` | What every control is for: in a tip, in the menu, and shown round |
 | `scene/cameras.ts`, `CameraRig.tsx` | Every shot, which of them is on, and the frame loop |
 | `scene/Displays.tsx`, `instruments.ts` | What the screens and round gauges show |
@@ -156,7 +157,7 @@ The aircraft is a real model; the world it flies over is generated from code at 
 | `scene/terminalPlan.ts` | The terminal: what its board says, and what the building is made of. Tested |
 | `scene/Terminal.tsx` | Its flaps, its glass and its stone, and clicking a row |
 | `scene/stage.ts`, `Studio.tsx` | The start screen: what moves when, and the backdrop, the words and the two sides that close and open |
-| `scene/ribbon.ts` | The band of projects going by there, and which of them is under the pointer |
+| `scene/ribbon.ts` | The band of skills going by there, and which of them is under the pointer |
 | `palette.ts` | Every colour of the site, by hour. `TECHNICAL.md`, "Colour". Tested against `index.html` |
 | `letters.ts` | The extra-wide capitals, as paths, and how far apart they stand. No font is loaded |
 | `ui/Word.tsx`, `scene/lettering.ts` | The same letters as a title on a page, and as shapes for the start screen and the roofs. Tested |
@@ -180,13 +181,13 @@ them. Each stands on a different piece of the same city, which is what tells the
 | Pad | Stands on | Holds |
 |---|---|---|
 | 1 | The first island, with a footbridge | ABOUT, SKILLS |
-| 2 | A roof, 34 m up | PROJECTS |
-| 3 | The second island, 576 m up the river | ACHIEVEMENTS |
-| 4 | The park on the west bank | EXPERIENCE, EDUCATION, CONTACT |
+| 2 | A roof, 34 m up | EDUCATION, EXPERIENCE |
+| 3 | The second island, 576 m up the river | PROJECTS |
+| 4 | The park on the west bank | ACHIEVEMENTS, CONTACT |
 
 `SECTIONS` in `content/portfolio.ts` says which section is at which pad, and `PAGES` which of them have a page of
-their own: the first at each pad, and CONTACT. Everything else follows from
-those two lists: the terminals, their boards, the labels, the map, the computer, the order of the tour.
+their own: the first at each pad, and CONTACT. `PLACES` is what the pads are called. Everything else follows from
+those three lists: the terminals, their boards, the labels, the map, the computer, the order of the tour.
 
 **The terminals** are one building, four times, 34 m in front of whoever stands on the pad; `HALL` in
 `city.ts` is its outline, which the roofs, the trees and the shading read. The board is one rectangle:

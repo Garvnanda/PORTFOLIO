@@ -69,23 +69,24 @@ export const PROFILE = {
   summary: 'I study Computer Science in New Delhi and build machine learning systems end to end, from training and evaluation to deployed demos.',
   /** Paragraphs under it on the ABOUT page. */
   about: [
-    'My focus is AI agent security and model interpretability: looking inside a model while it works, and stopping an agent before it does something it was tricked into.',
+    'My focus is AI agent security and model interpretability: looking inside a model while it works, and stopping an agent before it does something it was tricked into. I am a 5x hackathon winner.',
     'Away from the keyboard it is aviation and travel. That is why this portfolio is a city you fly around, and not a page you scroll.',
   ],
   /** Path or address of a CV. Empty until there is one. */
   cv: '/resume.pdf',
 };
 
-/** The headline over them: on the start screen, on their own helipad and in the cockpit. */
-export const AWARDS_LINE = '5x hackathon winner';
-
-/** Newest first. `project` is spelled as it is in PROJECTS, which is how the two find each other. */
+/**
+ * The first places, all of them called Winner, and then the runners-up; newest first in each.
+ * `project` is spelled as it is in PROJECTS, which is how the two find each other.
+ */
+export const WON = 'Winner';
 export const AWARDS: readonly Award[] = [
+  { what: WON, event: 'INNOVORTEX 4.0', by: 'TechNeeds IGDTUW', note: '', when: 'Nov 2026', project: 'Karigar' },
+  { what: WON, event: 'Hacktoberfest Hack Day 2026', by: 'GDG on Campus USICT \u00d7 MLH', note: '', when: 'Oct 2026', project: 'Anchor' },
+  { what: WON, event: 'Ctrl+Alt+Vibe', by: 'MSIT', note: 'SmoothSend Sponsorship Track', when: 'Feb 2026', project: 'BundleFlow' },
   { what: '1st Runner-Up', event: 'The Corporate Glitch \u201926', by: 'Builders Hub at Paytm, Delhi', note: '4,000+ registrations', when: 'Nov 2026', project: 'Anchor' },
-  { what: 'Winner', event: 'INNOVORTEX 4.0', by: 'TechNeeds IGDTUW', note: '', when: 'Nov 2026', project: 'Karigar' },
-  { what: '1st Place', event: 'Hacktoberfest Hack Day 2026', by: 'GDG on Campus USICT \u00d7 MLH', note: '', when: 'Oct 2026', project: 'Anchor' },
   { what: '1st Runner-Up', event: 'VisionX Hackathon', by: 'GeeksforGeeks', note: '', when: 'Mar 2026', project: 'DevLens' },
-  { what: 'Winner', event: 'Ctrl+Alt+Vibe', by: 'MSIT', note: 'SmoothSend Sponsorship Track', when: 'Feb 2026', project: 'BundleFlow' },
 ];
 
 const github = (repo: string): readonly Link[] => [{ label: 'Code on GitHub', href: `https://github.com/garvnanda/${repo}` }];
@@ -187,6 +188,9 @@ export const SKILLS: readonly SkillGroup[] = [
   { name: 'Backend, cloud and tools', skills: ['FastAPI', 'WebSockets', 'REST APIs', 'AWS', 'Blender (bpy)', 'Pydantic', 'pytest', 'Vercel', 'Render', 'Aptos', 'Git', 'GitHub'] },
 ];
 
+/** What goes by on the start screen: names of much the same length, as they are said and not as the list above spells them. */
+export const SHOWN_SKILLS = ['Python', 'PyTorch', 'FastAPI', 'OpenCV', 'ChromaDB', 'Agents', 'pandas', 'Pydantic', 'Three.js', 'Blender', 'GitHub', 'Vercel'] as const;
+
 export const EXPERIENCE: readonly Post[] = [
   {
     what: 'AI & ML Intern',
@@ -244,14 +248,17 @@ export const SKY_AT: { readonly name: string; readonly latitude: number; readonl
  */
 export const SECTIONS = [
   { id: 'about', label: 'ABOUT', pad: 0 },
+  { id: 'education', label: 'EDUCATION', pad: 1 },
+  { id: 'experience', label: 'EXPERIENCE', pad: 1 },
+  { id: 'projects', label: 'PROJECTS', pad: 2 },
+  { id: 'awards', label: 'ACHIEVEMENTS', pad: 3 },
   { id: 'skills', label: 'SKILLS', pad: 0 },
-  { id: 'projects', label: 'PROJECTS', pad: 1 },
-  { id: 'awards', label: 'ACHIEVEMENTS', pad: 2 },
-  { id: 'experience', label: 'EXPERIENCE', pad: 3 },
-  { id: 'education', label: 'EDUCATION', pad: 3 },
   { id: 'contact', label: 'CONTACT', pad: 3 },
 ] as const;
 export type SectionId = (typeof SECTIONS)[number]['id'];
 
 /** The pages there are, in the order they are read: the first at each of the four places, and how to get in touch. */
-export const PAGES = ['about', 'projects', 'awards', 'experience', 'contact'] as const satisfies readonly SectionId[];
+export const PAGES = ['about', 'education', 'projects', 'awards', 'contact'] as const satisfies readonly SectionId[];
+
+/** What each of the four places is called wherever there is room for it. A small screen says the first section kept there. */
+export const PLACES = ['About', 'Education + Experience', 'Projects', 'Achievements'] as const;

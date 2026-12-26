@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { playFound, playSwitch, playVoice, readAloud, type Feel } from '../audio/sound';
 import {
-  CDU_PAGES, CHOICES, CONTROLS, PRESETS, type Act, type Card, type CduLine, type CduPage, type Choice, type Command, type Control, type List, type Preset,
+  CDU_PAGES, CHOICES, CONTROLS, PRESETS, type Act, type CduLine, type CduPage, type Choice, type Command, type Control, type List, type Preset,
 } from '../content/cockpit';
 import { TOUR } from '../content/discover';
 import { AWARDS, EDUCATION, EXPERIENCE, PROFILE, PROJECTS, SECTIONS, SKILLS, CONTACT, type SectionId } from '../content/portfolio';
@@ -37,9 +37,7 @@ interface CockpitState {
   readonly cut: Readonly<Partial<Record<SwitchName, boolean>>>;
   /** Everything with named settings, except what other stores keep: see `chosen`. */
   readonly choice: Readonly<Record<Choice, string>>;
-  /** What the centre screen shows, and which one of each. No award in particular, -1, is all of them. */
-  readonly card: Card;
-  readonly award: number;
+  /** Which one of each its screen shows. */
   readonly project: number;
   readonly career: number;
   readonly group: number;
@@ -58,11 +56,11 @@ interface CockpitState {
   readonly hold: boolean;
   /** The last control worked, for the note beside the pointer. */
   readonly worked: number | null;
-  /** What is under the pointer: c + piece number, p + pane, or l + lever. */
+  /** What is under the pointer: c + piece number, p + pane, l + lever, or d for the lower panel. */
   readonly hover: string | null;
   /** The control that is being pointed out, and whether the head goes there to look at it. */
   readonly shown: { readonly id: number; readonly near: boolean } | null;
-  /** How far round the cockpit somebody is being shown, or null. */
+  /** How far round the cockpit somebody is being shown, -1 for being asked whether to, or null. */
   readonly tour: number | null;
 }
 
@@ -75,8 +73,6 @@ export const useCockpit = create<CockpitState>(() => ({
   amount: start,
   cut: Object.fromEntries(OFF_AT_START.map((name) => [name, true])),
   choice: Object.fromEntries(Object.entries(CHOICES).map(([k, v]) => [k, v[0]])) as Record<Choice, string>,
-  card: 'award',
-  award: -1,
   project: 0,
   career: 0,
   group: 0,
@@ -278,19 +274,12 @@ export function cduLines(page: CduPage): readonly (CduLine | null)[] {
   return CDU_PAGES[page].lines;
 }
 
-const COUNTS: Record<List | Card, () => number> = {
-  award: () => AWARDS.length,
+const COUNTS: Record<List, () => number> = {
   section: () => SECTIONS.length,
   item: () => ENTRIES[game().section].length,
   project: () => PROJECTS.length,
   career: () => CAREER.length,
   group: () => SKILLS.length,
-};
-const CARDS: Readonly<Record<Card, readonly Entry[]>> = { award: ENTRIES.awards, project: ENTRIES.projects, career: CAREER, group: ENTRIES.skills };
-/** What is on the centre screen. With all the awards on it, that is the first of them. */
-export const onCard = (): Entry => {
-  const s = read();
-  return CARDS[s.card][Math.max(s[s.card], 0)];
 };
 const placeIn = (list: List): number =>
   list === 'section' ? SECTIONS.findIndex((s) => s.id === game().section) : list === 'item' ? game().item : read()[list];
@@ -305,13 +294,13 @@ function perform(act: Act, way: 1 | -1 = 1): void {
     const to = wrap(placeIn(act.turn) + way, COUNTS[act.turn]());
     if (act.turn === 'section') game().show(SECTIONS[to].id);
     else if (act.turn === 'item') game().show(game().section, to);
-    else write({ [act.turn]: to, card: act.turn });
+    else write({ [act.turn]: to });
   } else if ('show' in act) {
     if (act.to >= COUNTS[act.show]()) return answer('NOTHING THERE YET');
     // The second press on a key that is already lit goes in to read it.
-    if (read().card !== act.show || read()[act.show] !== act.to) return write({ card: act.show, [act.show]: act.to });
-    const { section, item } = CARDS[act.show][act.to];
-    game().open(section, item);
+    if (read()[act.show] !== act.to) return write({ [act.show]: act.to });
+    const entry = act.show === 'career' ? CAREER[act.to] : ENTRIES[act.show === 'project' ? 'projects' : 'skills'][act.to];
+    game().open(entry.section, entry.item);
   } else if ('skill' in act) {
     if (act.skill >= SKILL_LIST.length) return answer('NOTHING THERE YET');
     const found = usedIn(SKILL_LIST[act.skill]);
@@ -360,18 +349,24 @@ export function pointOut(id: number): void {
   write({ shown: { id, near: true } });
 }
 
-/** Round the cockpit, one thing at a time: see `ui/Tour.tsx`. */
+/**
+ * Round the cockpit, one thing at a time: see `ui/Tour.tsx`. -1 is the question whether to. In the
+ * air everything waits for as long as it takes.
+ */
 export function showRound(at: number | null = 0): void {
-  if (at === null || at >= TOUR.length) return write({ tour: null, shown: null });
-  write({ tour: at, worked: null });
-  pointOut(TOUR[at].id);
+  if (at === null || at >= TOUR.length) return write({ tour: null, shown: null, hold: false });
+  write({ tour: at, worked: null, hold: game().phase === 'flying' });
+  if (at >= 0) pointOut(TOUR[at].id);
 }
 
 /** Clicking a screen that is about the owner goes in to read it. False for the ones that are not. */
 export function readPane(index: number): boolean {
-  if (index > 1) return false;
+  const { project, career, group } = read();
   if (index === 0) game().open();
-  else game().open(onCard().section, onCard().item);
+  else if (index === 2) game().open('skills', group);
+  else if (index === 3) game().open('projects', project);
+  else if (index === 4) game().open(CAREER[career].section, CAREER[career].item);
+  else return false;
   playSwitch();
   return true;
 }
@@ -387,7 +382,7 @@ export function standing(id: number): number | null {
   if ('dial' in act) return Math.min(Math.max((s.amount[act.dial] - act.from) / (act.to - act.from), 0), 1);
   if ('pick' in act) return (CHOICES[act.pick] as readonly string[]).indexOf(chosen(act.pick)) / (CHOICES[act.pick].length - 1);
   if ('turn' in act) return placeIn(act.turn) / Math.max(COUNTS[act.turn]() - 1, 1);
-  if ('show' in act) return Number(s.card === act.show && s[act.show] === act.to);
+  if ('show' in act) return act.to < COUNTS[act.show]() ? Number(s[act.show] === act.to) : 0;
   if ('page' in act) return Number(s.page === act.page);
   if ('open' in act) return Number(game().phase === 'page' && game().section === act.open && (act.item === undefined || game().item === act.item));
   if ('skill' in act) return Number(s.page === 'find' && s.sought === skillName(act.skill));
@@ -404,7 +399,7 @@ export function reading(id: number): string {
   const { act } = CONTROLS[id];
   const s = read();
   if ('open' in act && act.item !== undefined) return ENTRIES[act.open][act.item]?.name.toUpperCase() ?? 'NOTHING THERE YET';
-  if ('show' in act) return CARDS[act.show][act.to]?.name.toUpperCase() ?? 'NOTHING THERE YET';
+  if ('show' in act) return (act.show === 'career' ? CAREER : ENTRIES[act.show === 'project' ? 'projects' : 'skills'])[act.to]?.name.toUpperCase() ?? 'NOTHING THERE YET';
   if ('skill' in act) {
     if (act.skill >= SKILL_LIST.length) return 'NOTHING THERE YET';
     const used = usedIn(SKILL_LIST[act.skill]).length;
@@ -412,8 +407,8 @@ export function reading(id: number): string {
   }
   if ('turn' in act) {
     const at = placeIn(act.turn);
-    if (act.turn === 'section') return SECTIONS[at].label;
-    return (act.turn === 'item' ? ENTRIES[game().section] : CARDS[act.turn])[at].name.toUpperCase();
+    const list = act.turn === 'item' ? ENTRIES[game().section] : act.turn === 'project' ? ENTRIES.projects : act.turn === 'career' ? CAREER : ENTRIES.skills;
+    return act.turn === 'section' ? SECTIONS[at].label : list[at].name.toUpperCase();
   }
   if ('pick' in act) return act.pick === 'destination' ? `${sectionAt(destination()).label}${chosen('destination') === 'NEXT UNREAD' ? ', NEXT UNREAD' : ''}` : chosen(act.pick);
   if ('dial' in act) {

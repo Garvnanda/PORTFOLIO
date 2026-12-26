@@ -45,15 +45,24 @@
   translate: -50% 0;
 }
 .tour p {
-  min-height: 2.9em;
+  min-height: 4.6em;
   margin: 0 0 14px;
   text-wrap: pretty;
+}
+/* Its name, over what it does. */
+.tour strong {
+  display: block;
+  font-size: 19px;
 }
 .tour div {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1em;
+}
+/* A question is as high as it is long. */
+.tour p:not(:has(strong)) {
+  min-height: 0;
 }
 .tour .pill {
   padding: 0.65em 1.2em;

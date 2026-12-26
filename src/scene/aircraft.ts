@@ -67,7 +67,7 @@ export const TEXTURE_URLS = PARTS.flatMap((p) => ['c', 'm', 'n'].map((k) => `/mo
  *   row 5  half its width, height and depth, square to the panel
  */
 export const POSE_ROWS = 6;
-/** Column 0 is what never moves, and the last is the plates round the screens. */
+/** Column 0 is what never moves, and the last is the metal that does not move: the collars of the levers. */
 export const POSE_WIDTH = SHAPES.length + 2;
 /** What a part is made as, which is how the shader lights it. */
 export const MADE = { asPainted: 0, turned: 1, key: 2, lever: 3, plate: 4 } as const;
@@ -195,7 +195,7 @@ const CABIN_VERTEX = (moving: Moving) => /* glsl */ `
  * What the knobs, keys and levers are made of. The model has one small picture for two hundred of
  * them, and in it they are all the same grey card. So they are made here, each from its own
  * measurements: knobs knurled at the side and spun on top, keys milled with a worn edge, levers
- * chromed, and the plates they sit in brushed from side to side. What is painted on them stays.
+ * chromed, and the collars the levers come out of brushed from side to side. What is painted on them stays.
  */
 const MACHINED = /* glsl */ `
     float steel = 0.0;

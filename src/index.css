@@ -127,12 +127,14 @@ canvas {
   background: var(--ink);
   color: var(--sun);
 }
-/* What has been won: the first of them on yellow, and the rest in turn. */
-.awards .card:first-child {
-  background: var(--sun);
+/* What has been won: first places on yellow, and the runners-up on slate. */
+.awards .card {
+  background: var(--slate);
+  color: var(--paper);
 }
-.awards .card:nth-child(3) {
-  background: var(--paper);
+.awards .card[data-won='true'] {
+  background: var(--sun);
+  color: var(--ink);
 }
 
 /* A title: `ui/Word.tsx`. `--size` is how high its capitals would like to be, and it never goes out of its box. */

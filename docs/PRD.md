@@ -60,27 +60,29 @@ with the same care as the sim.
 - A score 0–100 and a one-line verdict are said by the pilot. The best of each pad are in the menu
 - No landing outcome blocks progress
 - Once the skids are down and settled, the context action becomes `READ` and what is kept here,
-  and after reading, `FLY TO` the next place. A card asks what next: explore this one, or go straight to one of the others.
-  The aircraft never opens a page by itself
+  and after reading, `FLY TO` the next place. One button says so: "Press Space to explore this helipad".
+  When the pilot has flown there, the page also opens by itself after a moment. After a flight by hand it waits
 - Landing by hand on another pad than the one chosen opens that one instead. Landing anywhere else
   offers to be flown to a pad
 
 ### FR4 — The portfolio
-- One city, four places: ABOUT (with the skills), PROJECTS, ACHIEVEMENTS, EXPERIENCE (with
-  the studies, and how to get in touch).
+- One city, four places: ABOUT (with the skills), EDUCATION + EXPERIENCE, PROJECTS, ACHIEVEMENTS (with
+  how to get in touch). In that order everywhere, with skills and contact last.
   Each has a pad and a terminal in front of it, with the real content on its split-flap board, one row
   for each thing there is to read
 - Everything opens from anywhere, at any time: a row of a board, a name over the city, the bar, the
   panel's screens, keys and lamps, the computer, or a landing
 - A section opens as a page down the right of the window. Beside it, live, is the place it is kept at: the
   terminal, and the aircraft on its pad. Closing it leaves the visitor there
-- The foot of a page flies to the next one, and Space on the card there opens it, so that one key leads through
+- The foot of a page flies to the next one, and the page there opens by itself or on Space, so that one key leads through
   the whole portfolio
-- The panel shows real content before anything is opened: the awards, a project, a skill group, a job, in type
-  that can be read from the seat
+- The panel shows real content before anything is opened: the section, a project, a skill group, a job
 - A skill leads to the projects that used it. The computer searches everything written
 - Everything comes from one file, `content/portfolio.ts`
-- At rest the screen has on it the bar and what the pilot says; on a pad, one button as well. Everything that can be
+- At rest the screen has on it the bar, what the pilot says and five small buttons at the bottom right; on a pad, one button as well.
+- Those are the hour, the weather, the sound, the view (three, and the best one for right now) and the next helipad. A click is the next one along, and the picture on the
+  button acts it out. The last opens a list of the four pads. The name slides out for the mouse, the keyboard and a tap.
+- Dragging right looks right, and dragging down looks down, in every view. Everything that can be
   chosen is behind Menu
 - The visitor chooses the sky: DAY, DUSK or NIGHT; CLEAR, HAZE or RAIN; or LIVE, which follows the
   real time and weather where they are (or, as it is set now, over the owner's city: `SKY_AT`). LIVE asks
@@ -93,12 +95,15 @@ with the same care as the sim.
   city and the helicopter. It never says which key is next, and nothing about the owner that is not in `portfolio.ts`
 - Pointing at any of the 196 controls says what it is called, what it is set to and what it is for
 - What has been tried is counted, kept, and seen on the panel by its lettering
-- Show me the cockpit goes round eight of them. Each is ringed, and working it goes on to the next. It can be left at any
-  moment
+- In the seat, at every start, a card asks whether to have a quick look at the buttons. Yes goes round eight of them: each is
+  ringed, with its name and a sentence, and Next, Skip or working it goes on. No is flying at once. Nothing else happens meanwhile
+- "What do these do?" in the corner of the seat does the same later, also in the air, where the aircraft holds still for it
+- A click on the lower panel brings all of it close. A click beside it, the stick or taking off goes back
 - The menu lists all of them, and picking one shows where it is
 
 ### FR5 — Plain page
 - A permanently visible PLAIN PAGE link
+- The name large at the top. Who, the studies and the jobs are on cards like the projects. On paper it is a plain list
 - Routes to a static, fast, no-WebGL page containing all portfolio content
 - Fully keyboard navigable and screen-reader usable
 - Independently linkable and shareable

@@ -11,7 +11,7 @@ import { checkCallout, resetCallouts, type Callout } from '../sim/callouts';
 import { contextAction, type Phase } from '../sim/context';
 import { grade, type Grade } from '../sim/grading';
 import { clearInput, consumePress, initInput, readInput } from '../sim/input';
-import { drag, initLook, lens, look, stepLean, stepSeatLook } from '../sim/look';
+import { drag, initLook, lens, look, lookAhead, lookingDown, stepLean, stepSeatLook } from '../sim/look';
 import { poseInStudio, stage } from './stage';
 import { switches } from './switches';
 import { APPROACH_DISTANCE, nearestPad, PADS, padUnder } from '../sim/pad';
@@ -34,9 +34,11 @@ const FOV_PORTRAIT = 80; // deg
 const FOV_GAIN = 6; // deg at full speed
 const FOV_K = 2; // 1/s
 
-/** Rotor speed by situation. It idles on the pad; the machine is never quite off. */
-const ROTOR_IDLE = 0.35;
-const ROTOR_K = 0.9; // 1/s, spool-up and spool-down
+/** The blades start with whatever lifts it, and are up to speed before it is above the roofs. */
+const ROTOR_UP = 2; // 1/s
+/** On the ground they run down, and then they stand. */
+const ROTOR_DOWN = 0.8; // 1/s
+const ROTOR_STOPS = 0.012; // of flight speed: slower than this only looks like a mistake
 
 const SHORT_FINAL = 160; // m
 
@@ -47,6 +49,12 @@ const SHORT_FINAL = 160; // m
  */
 const ASIDE_K = 5.5; // 1/s
 let across = 0;
+
+/** Landed by the autopilot, this long to look at the place before what is kept there opens. */
+const LOOK_FIRST = 1.5; // s
+let opensIn = 0;
+/** The first time, there is the pilot to be heard out as well. */
+const HELLO = 7; // s
 
 /** What the autopilot sets it down at, for the sound of it. */
 const ARRIVAL = 60; // fpm
@@ -82,8 +90,6 @@ let approachStarted = 0; // ms
 const BY_HAND = { auto: false, hold: false } as const;
 const AUTO_ON = { auto: true, hold: false } as const;
 let was: Phase = 'boot';
-/** Sitting back to fly comes and goes with whoever is flying. */
-const GUIDE_K = 3; // 1/s
 
 /** The last few metres, done for somebody who is flying by hand and asked. */
 let helping = false;
@@ -182,6 +188,8 @@ export function CameraRig({ children }: { children?: ReactNode }) {
       if (touched) {
         helping = false;
         if (cockpit.auto || cockpit.hold) useCockpit.setState(BY_HAND);
+        // Whoever flies wants to see where to.
+        if (lookingDown() && look.zoom < 0.99) lookAhead();
       }
     }
     const { auto } = useCockpit.getState();
@@ -192,8 +200,14 @@ export function CameraRig({ children }: { children?: ReactNode }) {
     if (phase !== was) {
       if (was === 'boot') {
         across = 0;
-        if (game.ready.displays) transmit(RADIO[game.pad].briefing);
+        // The rehearsal left the head where it is in flight, and it would drift for the first second.
+        rest(game.view, false, Infinity);
+        if (game.ready.displays) {
+          transmit(RADIO[game.pad].briefing);
+          if (auto) opensIn = HELLO;
+        }
       }
+      if (phase === 'flying' && lookingDown()) lookAhead();
       was = phase;
     }
 
@@ -243,10 +257,11 @@ export function CameraRig({ children }: { children?: ReactNode }) {
     }
     // The camera is held with everything else behind the settings.
     const passing = game.overhead ? 0 : delta;
-    switches.guide.value = damp(switches.guide.value, phase === 'flying' && !auto ? 1 : 0, GUIDE_K, passing);
 
-    const rotorTarget = flight.onGround && phase !== 'flying' && phase !== 'boot' ? ROTOR_IDLE : 1;
-    flight.rotor = damp(flight.rotor, rotorTarget * switches.rotorSpeed.value, ROTOR_K, delta);
+    const lifting = phase === 'flying' && (auto || helping || flight.inThrottle > 0);
+    const turning = phase === 'boot' || !flight.onGround || lifting;
+    flight.rotor = damp(flight.rotor, turning ? switches.rotorSpeed.value : 0, turning ? ROTOR_UP : ROTOR_DOWN, delta);
+    if (!turning && flight.rotor < ROTOR_STOPS) flight.rotor = 0;
 
     // Not in the frame a page was opened in: that has set its own.
     if (atControls && useGame.getState().phase !== 'page') {
@@ -266,6 +281,7 @@ export function CameraRig({ children }: { children?: ReactNode }) {
       playTouchdown(ARRIVAL);
       game.land(game.pad);
       transmit(RADIO[game.pad].briefing);
+      if (auto) opensIn = LOOK_FIRST;
     } else if (landing) {
       if (import.meta.env.DEV) recordTouchdown();
       playTouchdown(landing.fpm);
@@ -282,6 +298,13 @@ export function CameraRig({ children }: { children?: ReactNode }) {
     } else if (phase === 'landed' && !flight.onGround) {
       // Lifted off under their own steam, for the next place if they have been at one.
       game.depart(game.onPad ? destination() : game.pad);
+    }
+
+    // Flown here to read, and here it is. Not if they have already gone on to something else.
+    // And not while the cockpit is being explained, or they have been asked whether to.
+    if (opensIn > 0 && cockpit.tour === null) {
+      opensIn = phase === 'page' || (phase === 'flying' && !arrived && !flight.onGround) ? 0 : opensIn - passing;
+      if (opensIn <= 0 && phase === 'landed' && game.onPad) game.open(sectionAt(game.pad).id);
     }
 
     if (callout) {

@@ -22,10 +22,10 @@ export const SAYS: Readonly<Record<number, string>> = {
   89: 'How much of the city fits on the map.',
   94: 'Clear, haze or rain. The one knob nobody should really have.',
   87: 'Takes the centre screen through the projects.',
-  88: 'Takes the centre screen through jobs and studies.',
-  ...all(run(303, 306), 'Puts this group of skills on the centre screen. A second press opens it.'),
-  ...all(run(307, 311), 'Puts this project on the centre screen. A second press opens it.'),
-  ...all(run(312, 316), 'Puts this hackathon, and what it won, on the centre screen. A second press opens it.'),
+  88: 'Takes the lower screen through jobs and studies.',
+  ...all(run(303, 306), 'Puts this group of skills on its screen. A second press opens it.'),
+  ...all(run(307, 311), 'Puts this project on its screen. A second press opens it.'),
+  ...all(run(312, 316), 'Puts this job or study on its screen. A second press opens it.'),
   295: 'Opens the CV in a new tab, for whoever has to file one.',
   296: 'Your browser reads this part out loud, in its own voice.',
 
@@ -140,14 +140,29 @@ export const GROUPS: readonly { readonly name: string; readonly ids: readonly nu
   { name: 'The camera and the picture', ids: [23, 22, 19, 20, 21, 18, 17, 30, 29, 26, 27, 28, 25, 24, 33, 32, 31] },
 ];
 
-/** Shown round the cockpit: one at a time, and each is there to be tried. */
-export const TOUR: readonly { readonly id: number; readonly says: string }[] = [
-  { id: 91, says: 'The screen on the left is the portfolio in short. Turn this, and it goes on to the next part.' },
-  { id: 315, says: 'A is for achievements: these keys call up the hackathons. Press one to see it, and once more to read it.' },
-  { id: 210, says: 'Over the computer is a key for every skill. Press one, and it lists what it was used in.' },
-  { id: 93, says: 'This knob is bigger than it looks. Turn it, and watch the window.' },
-  { id: 12, says: 'Further back there is a whole city to play with: rush hour, small hours, a power cut.' },
-  { id: 84, says: 'Night vision. Once on, once off.' },
-  { id: 30, says: 'And this changes the film in the camera.' },
-  { id: 235, says: 'That is how it all works: point at anything, and it says what it is for. This one takes us to the next pad, whenever you like.' },
+/** The lower panel as a whole, where the number of a control is asked for. */
+export const LOWER_PANEL = -1;
+/** What it says from where it is too far away to pick out a key. */
+export const DESK_SAYS = 'Projects, skills, the autopilot, the views, the sky, the city and the picture.';
+
+/** Asked in the seat, every time, before anything is explained. */
+export const ASK = {
+  says: 'Would you like a quick look at the cockpit buttons? {count} short steps, less than a minute.',
+  yes: 'Yes, show me',
+  no: 'No, just fly',
+  /** On the button that is there afterwards. */
+  later: 'What do these do?',
+} as const;
+
+/** The ones that matter, one at a time, and each is there to be tried. */
+export const TOUR: readonly { readonly id: number; readonly name: string; readonly says: string }[] = [
+  { id: 91, name: 'Section', says: 'Turn it to take the main screen to the next part of the portfolio. Click the screen to read that part.' },
+  // The second, as the first is already up: pressing that opens its page.
+  { id: 308, name: 'P1 to P5', says: 'Each shows a project on the screen beside it. A second press opens the project.' },
+  { id: 90, name: 'Fly to', says: 'Chooses the next helipad.' },
+  { id: 93, name: 'Time', says: 'Day, dusk or night. The Weather knob, two below it, brings haze or rain.' },
+  { id: LOWER_PANEL, name: 'The lower panel', says: 'Click anywhere on it to see it close, like this. Click beside it to sit back again.' },
+  { id: 194, name: 'Projects and skills', says: 'On the left a key for every project, on the right a key for every skill.' },
+  { id: 236, name: 'Autopilot', says: 'Gives the controls to the pilot, or takes them back.' },
+  { id: 229, name: 'Views', says: 'From the seat, from the nose or from behind. For any other button, rest the mouse on it, and it says what it does.' },
 ];

@@ -3,14 +3,13 @@ import {
   type Camera,
 } from 'three';
 import { reducedMotion } from '../device';
-import { INK, PAPER, SLATE, SUN } from '../palette';
+import { cardOf } from '../palette';
 import { damp } from '../sim/flightModel';
-import { AWARDS, SKILLS, type SectionId } from '../content/portfolio';
+import { SHOWN_SKILLS } from '../content/portfolio';
 
 /**
- * What has been won and what it was won with: a card for each award, with a group of skills
- * between every two, on a band that comes up from far off on the right, goes by behind the
- * aircraft and out past whoever looks. Each can be clicked. The corners are worked
+ * What it is all made with, a skill to a card, on a band that comes up from far off on the right,
+ * goes by behind the aircraft and out past whoever looks. Each can be clicked. The corners are worked
  * out here and not in a shader, so that what is clicked is what is seen.
  */
 const CARD = { w: 3.75, h: 2.22 } as const; // m
@@ -24,14 +23,7 @@ const STEPS = 240;
 const TABLE = new Float32Array((STEPS + 1) * 3);
 PATH.getSpacedPoints(STEPS).forEach((p, i) => p.toArray(TABLE, i * 3));
 
-/** The awards on yellow and on paper, turn about, and the skills on slate. */
-const SHOWN: readonly { section: SectionId; item: number; small: string; large: string; colours: readonly [string, string] }[] = AWARDS.flatMap(({ what, event }, i) => {
-  const k = i % SKILLS.length;
-  return [
-    { section: 'awards', item: i, small: event, large: what, colours: [i % 2 ? PAPER : SUN, INK] },
-    { section: 'skills', item: k, small: SKILLS[k].skills.slice(0, 4).join(', '), large: SKILLS[k].name, colours: [SLATE, PAPER] },
-  ] as const;
-});
+const SHOWN = SHOWN_SKILLS.map((name, i) => ({ name, colours: cardOf(i, SHOWN_SKILLS.length) }));
 /** Twice round, or the first would be gone before the last is there. */
 const CARDS = SHOWN.length * Math.max(1, Math.ceil((LONG + PITCH) / (PITCH * SHOWN.length)));
 const ROUND = CARDS * PITCH; // m
@@ -74,35 +66,20 @@ function printed(): CanvasTexture {
   canvas.width = CELL.w * COLUMNS;
   canvas.height = CELL.h * ROWS;
   const ctx = canvas.getContext('2d')!;
-  /** Broken where it no longer fits. */
-  const lines = (words: string): string[] => {
-    const all = [''];
-    for (const word of words.split(' ')) {
-      const longer = `${all[all.length - 1]} ${word}`.trim();
-      if (ctx.measureText(longer).width > CELL.w - 72) all.push(word);
-      else all[all.length - 1] = longer;
-    }
-    return all;
-  };
-  SHOWN.forEach(({ section, small, large, colours: [paper, ink] }, i) => {
+  // One length for all of them, whatever the word, and one height: the letters give a little either way.
+  const ROOM = CELL.w - 96;
+  const size = 132;
+  SHOWN.forEach(({ name, colours: [paper, ink] }, i) => {
     ctx.save();
     ctx.translate((i % COLUMNS) * CELL.w, Math.floor(i / COLUMNS) * CELL.h);
     ctx.fillStyle = paper;
     ctx.fillRect(0, 0, CELL.w, CELL.h);
     ctx.fillStyle = ink;
     ctx.textBaseline = 'alphabetic';
-    ctx.font = `600 ${section === 'awards' ? 40 : 34}px ${FACE}`;
-    lines(small).slice(0, 2).forEach((line, row) => ctx.fillText(line, 38, 66 + row * 44));
-    if (section === 'awards') {
-      // On one line and as large as there is room for: it is seen from thirty metres.
-      ctx.font = `800 100px ${FACE}`;
-      ctx.font = `800 ${Math.min(150, (100 * (CELL.w - 70)) / ctx.measureText(large).width)}px ${FACE}`;
-      ctx.fillText(large, 34, CELL.h - 44);
-    } else {
-      ctx.font = `800 84px ${FACE}`;
-      const all = lines(large);
-      all.forEach((line, row) => ctx.fillText(line, 36, CELL.h - 44 - (all.length - 1 - row) * 88, CELL.w - 72));
-    }
+    ctx.font = `800 ${size}px ${FACE}`;
+    ctx.translate(48, CELL.h / 2 + size * 0.34);
+    ctx.scale(ROOM / ctx.measureText(name).width, 1);
+    ctx.fillText(name, 0, 0);
     ctx.restore();
   });
   const texture = new CanvasTexture(canvas);
@@ -202,6 +179,5 @@ export function cardAt(x: number, y: number, camera: Camera): string | null {
   const [hit] = _ray.intersectObject(ribbon);
   over.card = hit?.faceIndex == null ? -1 : Math.floor(hit.faceIndex / (BENDS * 2));
   if (over.card < 0) return null;
-  const { section, item } = SHOWN[over.card % SHOWN.length];
-  return `/portfolio#${section === 'awards' ? `award-${item + 1}` : section}`;
+  return '/portfolio#skills';
 }

@@ -7,7 +7,7 @@ import { route, turn } from '../sim/route';
 import { groundHeight, roofAt } from '../sim/site';
 import { flight } from '../sim/state';
 import { switches } from './switches';
-import { HANDS_ON, headBack, SEAT, VIEWS, type CameraId } from './views';
+import { SEAT, VIEWS, type CameraId } from './views';
 
 /**
  * Where the camera is and what it points at, and, for whoever has not picked one, which of
@@ -42,6 +42,11 @@ const SETTLE_K = 3; // 1/s
 const FINAL = { from: 150, to: 45 } as const; // m from the pad
 const FINAL_K = 1.5; // 1/s
 const SIT_UP = 0.3; // m
+const SIT_FORWARD = 0.13; // m
+/** On the pad, for the name on the roof of the terminal to be in the picture. */
+const CHIN_UP = 2 * (Math.PI / 180); // rad
+/** And back in the seat, or the lower panel would be out of it. */
+const SIT_BACK = { up: 0.02, by: 0.08 } as const; // m
 const LOOK_DOWN = 8 * DEG;
 const NOSE_DOWN = 24 * DEG;
 const ABOVE = 25 * DEG;
@@ -154,7 +159,7 @@ export function rest(id: CameraId, flying: boolean, dt: number): void {
   high = damp(high, near * clamp((over - HIGH.from) / (HIGH.to - HIGH.from), 0, 1), FINAL_K, dt);
   const view = VIEWS[id];
   lens.orbit = view.orbit;
-  lens.pitch = -view.pitch - (id === 'first' ? HANDS_ON.pitch * switches.guide.value + LOOK_DOWN * final : id === 'heli' ? NOSE_DOWN * final - TO_BOARD.pitch * onPad : 0);
+  lens.pitch = -view.pitch - (id === 'first' ? LOOK_DOWN * final - CHIN_UP * onPad : id === 'heli' ? NOSE_DOWN * final - TO_BOARD.pitch * onPad : 0);
 }
 
 /**
@@ -218,14 +223,14 @@ export function placeCamera(rig: Group | null, alpha: number, id: CameraId, phas
     // Fixed to the airframe: dragging to look turns the camera in place, the
     // way a head in a seat or a camera bolted to a nose does.
     const seated = id === 'first';
-    const back = seated ? switches.guide.value : 0;
     // Not while leaning in to something on the panel: that was worked out from straight ahead.
-    const aside = seated && lens.aspect < 0.75 ? TO_BOARD.yaw * onPad * Math.max(look.zoom * 2 - 1, 0) : 0;
+    const atEase = seated ? onPad * Math.max(look.zoom * 2 - 1, 0) : 0;
+    const aside = lens.aspect < 0.75 ? TO_BOARD.yaw * atEase : 0;
     _aim.set(pitch + lens.pitch + look.pitch, heading + Math.PI + look.yaw + aside, -roll * view.rollGain);
     _offset.set(view.dx + switches.seatSide.value, view.dy + switches.seatHeight.value, view.dz - switches.seatReach.value);
     if (seated) {
-      _offset.y += SIT_UP * final;
-      _offset.z += headBack(back * (1 - final), -look.pitch);
+      _offset.y += SIT_UP * final + SIT_BACK.up * atEase;
+      _offset.z += SIT_BACK.by * atEase - SIT_FORWARD * final;
     }
     _rigEuler.set(pitch, heading + Math.PI, -roll);
     _offset.applyEuler(_rigEuler);
