@@ -1,7 +1,8 @@
 import { BufferGeometry, ExtrudeGeometry, Float32BufferAttribute, Vector3, type Color } from 'three';
 import { AWARDS, EDUCATION, EXPERIENCE, PLACES, PROFILE, PROJECTS, SKILLS, WON, type SectionId } from '../content/portfolio';
 import { setLine } from '../letters';
-import { awardRow, ENTRIES, written } from '../store/library';
+import { ENTRIES, written } from '../store/library';
+import { awardRow, COLUMNS, cut, ends, ROWS, wrap, type Open, type Row } from './board';
 import { HALL } from './city';
 import { outlines } from './lettering';
 import { hex, MeshBuilder } from './meshKit';
@@ -17,42 +18,6 @@ import { lit } from './surface';
  */
 
 // --- What the board says --------------------------------------------------
-
-export const COLUMNS = 26;
-export const ROWS = 6;
-
-export interface Row {
-  readonly text: string;
-  /** From this column on, and up to that one, paler: what goes with the rest of the row. */
-  readonly less: readonly [number, number];
-  readonly open: { readonly section: SectionId; readonly item: number } | null;
-  /** In yellow: there is one such row in the city. */
-  readonly gold?: boolean;
-}
-type Open = Row['open'];
-
-const cut = (value: string, room: number): string => (value.length <= room ? value : `${value.slice(0, Math.max(room - 2, 0)).trimEnd()}..`);
-/** One thing at each end of the row. The right end stays whole, but of dates that leave no room for the left one, only the last year. */
-function ends(left: string, right: string, open: Open, lessLeft = 0): Row {
-  const tight = left.length + 1 + right.length > COLUMNS;
-  const end = cut(((tight && right.match(/\d{4}/g)?.at(-1)) || right).toUpperCase(), COLUMNS - 8);
-  const start = cut(left.toUpperCase(), COLUMNS - (end ? end.length + 1 : 0));
-  return { text: start.padEnd(COLUMNS - end.length) + end, less: lessLeft ? [0, lessLeft] : [COLUMNS - end.length, COLUMNS], open };
-}
-
-/** Broken between words into at most so many rows. Of what is too long, as many clauses as fit: a board does not stop in the middle of a word. */
-export function wrap(value: string, most: number): string[] {
-  const lines: string[] = [];
-  for (const word of value.toUpperCase().split(/\s+/).filter(Boolean)) {
-    const last = lines.at(-1);
-    if (last !== undefined && last.length + 1 + word.length <= COLUMNS) lines[lines.length - 1] = `${last} ${word}`;
-    else lines.push(cut(word, COLUMNS));
-  }
-  const shorter = lines.length > most && value.match(/^(.+)(?:[,;:.] | and ).+$/is)?.[1];
-  if (shorter) return wrap(shorter, most);
-  if (lines.length > most) lines[most - 1] = cut(`${lines[most - 1]} ${lines[most]}`, COLUMNS);
-  return lines.slice(0, most);
-}
 
 function about(): Row[] {
   const open: Open = { section: 'about', item: 0 };
@@ -87,7 +52,7 @@ export const BOARDS: readonly (readonly Row[])[] = [
   ),
   list(PROJECTS.map((p, item) => ends(`${item + 1} ${ENTRIES.projects[item].name}`, written(p.year), { section: 'projects', item })), PROJECTS.map((p) => written(p.summary, 'One line on what it is')), 'projects', 'projects'),
   // The page has all of them, the board as many as there is room for.
-  AWARDS.slice(0, ROWS).map((a, item) => ({ ...ends(...awardRow(item, COLUMNS), { section: 'awards', item }), gold: a.what === WON })),
+  AWARDS.slice(0, ROWS).map((a, item) => ({ ...ends(...awardRow(a), { section: 'awards', item }), gold: a.what === WON })),
 ].map((rows) => Array.from({ length: ROWS }, (_, i) => rows[i] ?? BLANK));
 
 // --- What it is built of ---------------------------------------------------

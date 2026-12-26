@@ -16,8 +16,8 @@ export function Links({ of }: { of: readonly Link[] }) {
   if (of.length === 0) return null;
   return (
     <ul className="links">
-      {of.map((l) => (
-        <li key={l.label}>{l.href ? <a href={l.href} {...outside(l.href)}>{l.label}</a> : l.label}</li>
+      {of.map((l, i) => (
+        <li key={i}>{l.href ? <a href={l.href} {...outside(l.href)}>{l.label}</a> : l.label}</li>
       ))}
     </ul>
   );
@@ -48,9 +48,9 @@ function Won({ by }: { by: string }) {
   if (won.length === 0) return null;
   return (
     <ul className="won">
-      {won.map((a) => (
-        <li key={a.event}>
-          <strong>{a.what}</strong> {a.event}, {a.by}
+      {won.map((a, i) => (
+        <li key={i}>
+          <strong>{a.what}</strong> {a.event}{a.by && ', '}{a.by}
         </li>
       ))}
     </ul>
@@ -64,16 +64,19 @@ export function Awards({ marked, onProject }: { marked?: number; onProject?: (it
       {AWARDS.map((a, i) => {
         const item = PROJECTS.findIndex((p) => p.name === a.project);
         return (
-          <li key={a.event} id={onProject ? undefined : `award-${i + 1}`} className="card" data-won={a.what === WON} data-marked={i === marked}>
+          <li key={i} id={onProject ? undefined : `award-${i + 1}`} className="card" data-won={a.what === WON} data-marked={i === marked}>
             <h3>{a.what}</h3>
             <p>
               <strong>{a.event}</strong>
               {a.by}
             </p>
             <p className="when">{[a.when, a.note].filter(Boolean).join(', ')}</p>
-            <p>
-              With {onProject ? <button type="button" onClick={() => onProject(item)}>{a.project}</button> : <a href={`#project-${item + 1}`}>{a.project}</a>}
-            </p>
+            {/* Not every award is for a project, and the project can be hidden. */}
+            {item >= 0 && (
+              <p>
+                With {onProject ? <button type="button" onClick={() => onProject(item)}>{a.project}</button> : <a href={`#project-${item + 1}`}>{a.project}</a>}
+              </p>
+            )}
           </li>
         );
       })}
@@ -131,8 +134,8 @@ export function ContactList() {
   return (
     <>
       <ul className="contact">
-        {CONTACT.map((c) => (
-          <li key={c.label}>
+        {CONTACT.map((c, i) => (
+          <li key={i}>
             <span>{SPELLED[c.label] ?? c.label}</span>
             {c.href ? <a href={c.href} {...outside(c.href)}>{written(c.value, 'Yours goes here')}</a> : <b>{written(c.value, 'Yours goes here')}</b>}
           </li>

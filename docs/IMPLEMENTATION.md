@@ -239,13 +239,28 @@ Owner's work, not the agent's.
 - [x] Organisation decided: six sections by subject, not four chapters (2026-12-25)
 - [x] ~~Four helipads named~~ — they are called what they hold: About, Projects, Achievements, Experience (Contact is with the last since 2026-12-26)
 - [x] `SKY_AT` in `content/portfolio.ts`: LIVE is the sky over New Delhi
-- [x] `content/portfolio.ts`: profile, projects, skills, experience, education, contact, CV, from the owner's
+- [x] `content/portfolio.json`: profile, projects, skills, experience, education, contact, CV, from the owner's
       resume (2026-12-25)
 - [ ] Pictures for the projects that have one, in `public/`
 - [ ] ATC lines written per pad
-- [x] Title and description in `index.html`
+- [x] Title and description, under `site` in the same file
 
 **Exit:** no `TODO(content)` markers remain in the repo.
+
+---
+
+## Phase 9 — The panel
+
+Asked for by the owner on 2026-12-27, who chose all of this: on the owner's laptop only, with a password; Save writes to the
+laptop and the owner commits; dark, like a terminal, smooth but with little movement. The look and the flying do not change.
+
+- [x] **1.** Everything about the owner, with a preview, order, hiding, pictures and the CV
+- [ ] **2.** Sections of the owner's own: a name and entries with title, place, date, text, link and picture, laid out like
+      Education. For each, a choice: on the plain page only, or in the city as well, at the helipad with the least to read
+- [ ] **3.** The pilot's lines, the hour and the view a visitor starts with, and the colours of `palette.ts`, with a way back to
+      today's and a warning when text gets hard to read. The city itself keeps its colours
+
+**Exit:** the owner changes the site without opening a code file.
 
 ---
 

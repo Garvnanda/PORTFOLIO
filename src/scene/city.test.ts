@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { APPROACH_DISTANCE, APPROACH_HEIGHT, DECK, distanceTo, PADS } from '../sim/pad';
-import { BOARDS, COLUMNS, ROWS, wrap as wrap2 } from './terminalPlan';
+import { COLUMNS, ROWS, wrap as wrap2 } from './board';
+import { BOARDS } from './terminalPlan';
 import { engage, planRoute, stepRoute } from '../sim/route';
 import { groundHeight, isWater, RIVER_HALF, roofAt } from '../sim/site';
 import { flight, park } from '../sim/state';

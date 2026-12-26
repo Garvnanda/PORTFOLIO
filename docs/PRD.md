@@ -78,7 +78,7 @@ with the same care as the sim.
   the whole portfolio
 - The panel shows real content before anything is opened: the section, a project, a skill group, a job
 - A skill leads to the projects that used it. The computer searches everything written
-- Everything comes from one file, `content/portfolio.ts`
+- Everything comes from one file, `content/portfolio.json`
 - At rest the screen has on it the bar, what the pilot says and five small buttons at the bottom right; on a pad, one button as well.
 - Those are the hour, the weather, the sound, the view (three, and the best one for right now) and the next helipad. A click is the next one along, and the picture on the
   button acts it out. The last opens a list of the four pads. The name slides out for the mouse, the keyboard and a tap.
@@ -92,7 +92,7 @@ with the same care as the sim.
 - There is a pilot in the right-hand seat, seen from inside and outside, whose hands move with the levers and who looks
   at whoever is being spoken to
 - The pilot tells the story in subtitles, one or two sentences at a time and nothing twice in a flight. It is about the
-  city and the helicopter. It never says which key is next, and nothing about the owner that is not in `portfolio.ts`
+  city and the helicopter. It never says which key is next, and nothing about the owner that is not in `portfolio.json`
 - Pointing at any of the 196 controls says what it is called, what it is set to and what it is for
 - What has been tried is counted, kept, and seen on the panel by its lettering
 - In the seat, at every start, a card asks whether to have a quick look at the buttons. Yes goes round eight of them: each is
@@ -158,6 +158,6 @@ Everything else is our own.
 
 - Accounts, auth, comments, or any user-generated content
 - Multiplayer or shared state
-- A CMS. Content is typed data in the repo.
+- A CMS on the site. Content is typed data in the repo. The owner has a panel for it on the owner's own laptop (`npm run admin`)
 - Any second aircraft type
 - Realistic navigation, taxi, or takeoff procedures

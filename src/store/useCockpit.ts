@@ -163,7 +163,7 @@ function script(section: SectionId, item: number): string {
   const posts = { experience: EXPERIENCE, education: EDUCATION };
   const words =
     section === 'about' ? [PROFILE.name, PROFILE.role, PROFILE.summary, ...PROFILE.about]
-    : section === 'awards' ? AWARDS.map((a) => `${a.what}, ${a.event}, ${a.by}`)
+    : section === 'awards' ? AWARDS.map((a) => [a.what, a.event, a.by].filter(Boolean).join(', '))
     : section === 'projects' ? [PROJECTS[item].name, PROJECTS[item].summary, PROJECTS[item].role, ...PROJECTS[item].body]
     : section === 'skills' ? SKILLS.flatMap((g) => [g.name, g.skills.map((s) => written(s)).filter(Boolean).join(', ')])
     : section === 'contact' ? CONTACT.flatMap((c) => (written(c.value) ? [`${c.label}: ${c.value}`] : []))

@@ -14,7 +14,8 @@ import { frameClock } from './frameClock';
 import { CITY_LIGHT, cityUniforms } from './glsl';
 import { weather } from './surface';
 import { switches } from './switches';
-import { BOARD, BOARD_SIZE, BOARDS, building, COLUMNS, ROWS, windows } from './terminalPlan';
+import { COLUMNS, ROWS } from './board';
+import { BOARD, BOARD_SIZE, BOARDS, building, windows } from './terminalPlan';
 
 /** The four terminals: see `terminalPlan.ts`. Here is what they look like, and the clicking. */
 

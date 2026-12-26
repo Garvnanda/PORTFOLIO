@@ -8,6 +8,7 @@ vi.mock('../content/portfolio', async (original) => ({
   SKILLS: [{ name: 'Languages', skills: ['Rust', 'SQL', 'PLACEHOLDER'] }],
   EXPERIENCE: [post('Compass maker')],
   EDUCATION: [post('PLACEHOLDER')],
+  AWARDS: ['Winner', 'Winner', '1st Runner-Up', 'Finalist'].map((what) => ({ what, event: 'A race', by: '', note: '', when: '', project: '' })),
 }));
 const { CAREER, ENTRIES, find, HOLDS, skillName, usedIn } = await import('./library');
 const names = (typed: string) => find(typed).map((e) => e.name);
@@ -19,7 +20,7 @@ test('what is not written yet has a stand-in, never the word itself', () => {
 });
 
 test('each place says what is kept there', () => {
-  expect(HOLDS).toEqual(['profile, 3 skills', '1 study, 1 job', '2 projects', '3 hackathon wins, 2 runner-up places, how to get in touch']);
+  expect(HOLDS).toEqual(['profile, 3 skills', '1 study, 1 job', '2 projects', '2 hackathon wins, 1 runner-up place, 1 other award, how to get in touch']);
 });
 
 test('a search finds every word typed, wherever it is written, names first', () => {

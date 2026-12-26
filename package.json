@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "vite",
+    "admin": "node admin/server.ts",
     "build": "npm run check && tsc -b && vite build",
     "lint": "oxlint",
     "check": "node scripts/check-boundaries.mjs",

@@ -11,10 +11,11 @@ Start at [`docs/START_HERE.md`](docs/START_HERE.md). Build rules are in
 | Command | What it does |
 |---|---|
 | `npm run dev` | Vite dev server on http://localhost:5173 |
+| `npm run admin` | The panel to change the content with, see [Content](#content) |
 | `npm run check` | Architectural boundary check (see below) |
 | `npm run lint` | oxlint |
 | `npm run build` | `check` → typecheck → production build |
-| `npm test` | vitest, over `src/sim/`, `src/store/` and `api/` |
+| `npm test` | vitest, over `src/`, `api/` and `admin/` |
 | `npm run test:e2e [-- name]` | Flies the real site in Chrome: controls, phases, menus, failures, phone |
 
 On any build, `?rails` forces the phone version and `/portfolio` is the plain page.
@@ -52,23 +53,32 @@ set down for you. R is a landing to practise.
 
 ## Content
 
-**Everything the site says about its owner is in `src/content/portfolio.ts`.** Edit that one file
-and the boards on the terminals, the cockpit, the pages, the search and the plain page all follow. Lists
-can be any length. Images and a CV go in `public/`. What is still `PLACEHOLDER` shows as a neutral
+    npm run admin
+
+opens a panel in the browser where everything the site says about its owner can be changed: add, edit, hide, delete, put in
+another order, choose a picture or a new CV, and see the real page beside it while typing. The first time, it asks for a
+password of your own. It runs on this computer only and is not part of the site. **Save** writes to the project on this computer;
+the panel then shows what to type to put it online. Forgot the password? Delete `.env.admin.local` and open the panel again.
+
+**All of it is in one file, `src/content/portfolio.json`**, which can be edited by hand as well; what each field is for is in
+`portfolio.ts` beside it. The boards on the terminals, the cockpit, the pages, the search and the plain page all follow. Lists
+can be any length but empty. Pictures and the CV are in `public/`. What has `"hidden": true` stays in the file and is left out of the
+site, but whoever can read the repository can read it. What is still `PLACEHOLDER` shows as a neutral
 stand-in ("PROJECT 1"), never as the word.
 
-The facts in it are from the resume. `AWARDS` have a helipad and a page of their own, winners first, and
-each goes with a project by its name. `SHOWN_SKILLS` are what goes by on the start screen. What a project measured is written in its text. `public/resume.pdf` is the CV behind OPEN THE CV: replace that file when the resume changes.
+The facts in it are from the resume. `awards` have a helipad and a page of their own, and each can go with a project, by its
+name. `band` is what goes by on the start screen. What a project measured is written in its text. `public/resume.pdf` is the CV
+behind OPEN THE CV.
 
-`SKY_AT` in the same file is for LIVE: everybody sees the sky over New Delhi, and nobody is asked where they
+`SKY_AT` in `portfolio.ts` is for LIVE: everybody sees the sky over New Delhi, and nobody is asked where they
 are. Set to `null`, it asks each visitor for their own rough position.
 
-The title and description are in `index.html`. Still marked `TODO(content)`: the tower's lines in
+The title and description that search engines and shared links show are under `site`. Still marked `TODO(content)`: the tower's lines in
 `src/content/radio.ts`. Radio lines still reading `PLACEHOLDER` are not shown in production.
 
 ## Deploying
 
-`vercel login`, then `vercel --prod`. Headers and the `/portfolio` rewrite are in
+Vercel builds and publishes whatever is pushed to `main`. The `/portfolio` rewrite is in
 `vercel.json`. The global logbook in `api/` is optional and off by default; `.env.example`
 says how to turn it on.
 

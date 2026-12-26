@@ -128,10 +128,25 @@ the autopilot `CameraRig` opens the page of that place. The plain page is a rout
 
 ## Where the content comes from
 
-`content/portfolio.ts` is the only file with facts about the owner. `store/library.ts` flattens it
+`content/portfolio.json` is the only file with facts about the owner, and `content/portfolio.ts` says what is in it. `vite.config.ts`
+takes out what is hidden before anything is built, and puts the title and description into `index.html`. `store/library.ts` flattens it
 into numbered entries, which is what a key, a knob, a screen, the computer's search and a page all
 point at. What is still `PLACEHOLDER` gets a stand-in there ("PROJECT 2"), so nothing downstream
 has to know. `ui/parts.tsx` lays a section out once, for the pages beside the city and the plain page.
+
+## The panel
+
+`npm run admin` is the development server with `admin/server.ts` in front of it. Nothing in `src/` knows about it, and nothing of it is
+in a build. It writes `portfolio.json`, `public/resume.pdf` and `public/projects/`, and nothing else: no commit, no push.
+
+- **What is typed** goes to the server half a second after the last key. The server gives it to Vite in place of the file, so the site
+  beside the form is the real site with the new words. Only Save writes. What is typed remembers which file it was typed over, and is
+  not saved over another one.
+- **`admin/check.ts`** is the form of the file and what is wrong with what is in it. The panel shows it, the server refuses what
+  the site could not start with, and `npm test` holds the file itself to it.
+- **The board rows** in the form are made by `scene/board.ts`, the same code that puts them on the board in the city.
+- **The door**: the server listens on 127.0.0.1, answers only requests that come from its own page, and wants the password. A
+  scrambled copy of that is in `.env.admin.local`, which git ignores and Vite gives to nobody. Five wrong tries cost a minute.
 
 ## Where the 3D comes from
 
@@ -154,7 +169,7 @@ The aircraft is a real model; the world it flies over is generated from code at 
 | `scene/city.ts` | Where every building, street, tree, lamp and car goes. Plain numbers, tested |
 | `scene/Buildings.tsx`, `Streets.tsx`, `CityLights.tsx`, `Ground.tsx` | Draw it |
 | `scene/Helipad.tsx` | The four decks, their markings, and the compound of whichever is nearest |
-| `scene/terminalPlan.ts` | The terminal: what its board says, and what the building is made of. Tested |
+| `scene/terminalPlan.ts`, `board.ts` | The terminal: what its board says, how words fit on a row, and what the building is made of. Tested |
 | `scene/Terminal.tsx` | Its flaps, its glass and its stone, and clicking a row |
 | `scene/stage.ts`, `Studio.tsx` | The start screen: what moves when, and the backdrop, the words and the two sides that close and open |
 | `scene/ribbon.ts` | The band of skills going by there, and which of them is under the pointer |

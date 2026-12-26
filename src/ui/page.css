@@ -214,23 +214,25 @@
 }
 
 .awards {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   gap: 0.7em;
 }
 .awards li {
   display: flex;
+  flex: 1 1 45%;
+  box-sizing: border-box;
   flex-direction: column;
-  grid-column: span 3;
+  min-width: 0;
   padding: 1.5em 1.5em 1.4em;
 }
-/* The winners in one row, and the runners-up in the next. */
+/* The winners three in a row, the runners-up two. However many there are, a row is full. */
 .awards li[data-won='true'] {
-  grid-column: span 2;
+  flex-basis: 30%;
 }
 @container (max-width: 34em) {
   .awards li[data-won] {
-    grid-column: 1 / -1;
+    flex-basis: 100%;
   }
 }
 .awards h3 {

@@ -23,7 +23,7 @@ const { switches } = await import('../scene/switches');
 const { useGame } = await import('./useGame');
 const { useSettings } = await import('./useSettings');
 const { cduLines, flyTo, goLive, goTo, markOf, nameOf, operate, readPane, reading, standing, understand, useCockpit, showRound } = await import('./useCockpit');
-const { AWARDS, PROJECTS, SECTIONS, SHOWN_SKILLS, SKILLS, WON } = await import('../content/portfolio');
+const { PROJECTS, SECTIONS } = await import('../content/portfolio');
 const { CAREER } = await import('./library');
 const { GROUPS, LOWER_PANEL, SAYS, TOUR } = await import('../content/discover');
 const { PILOT } = await import('../content/story');
@@ -213,19 +213,6 @@ describe('the cockpit', () => {
       expect(lines.length, name).toBeLessThanOrEqual(12);
     }
   });
-});
-
-// One is found from the other by its name, so a name spelled two ways is a link that goes nowhere.
-it('every skill a project used is in the list, and every award is for a project that is', () => {
-  const skills = SKILLS.flatMap((g) => g.skills);
-  expect(new Set(skills).size).toBe(skills.length);
-  for (const p of PROJECTS) for (const skill of p.skills) expect(skills, p.name).toContain(skill);
-  for (const a of AWARDS) expect(PROJECTS.map((p) => p.name)).toContain(a.project);
-  // Winners first, whatever is added.
-  expect(AWARDS.map((a) => a.what === WON)).toEqual(AWARDS.map((a) => a.what === WON).toSorted((a, b) => Number(b) - Number(a)));
-  // On the start screen under a shorter name, and still a skill that is there.
-  const all = SKILLS.flatMap((g) => g.skills).join(', ').toLowerCase();
-  for (const s of SHOWN_SKILLS) expect(all).toContain(s.toLowerCase());
 });
 
 describe('the sky outside', () => {

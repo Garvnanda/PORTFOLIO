@@ -77,7 +77,8 @@ or cut something first. Check `r3f-perf` after every visual change.
 - Realtime shadows. Bake lightmaps instead.
 - SSAO, SSR, or depth of field. Bloom + LUT + vignette + grain only.
 - A fifth helipad, taxi navigation, ATC vectoring, or a second aircraft type.
-- A CMS, accounts, auth, or comments.
+- A CMS, accounts, auth, or comments. One exception, by the owner (2026-12-27): the content panel in
+  `admin/`, which runs on the owner's laptop only, behind a password, and is in no build.
 - Chorded keyboard shortcuts. One context key, one action.
 - `localStorage`-free assumptions — the logbook uses it, but everything must work
   when it's unavailable.

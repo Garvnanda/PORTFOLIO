@@ -24,7 +24,7 @@ export const ENTRIES: Readonly<Record<SectionId, readonly Entry[]>> = {
   about: [{ section: 'about', item: 0, name: written(PROFILE.name, 'YOUR NAME'), note: written(PROFILE.role, 'YOUR ROLE') }],
   projects: PROJECTS.map((p, item) => ({ section: 'projects', item, name: written(p.name, `PROJECT ${item + 1}`), note: written(p.summary) })),
   skills: SKILLS.map((g, item) => ({ section: 'skills', item, name: written(g.name, `SKILL GROUP ${item + 1}`), note: g.skills.map((s) => written(s)).filter(Boolean).join(', ') })),
-  awards: AWARDS.map((a, item) => ({ section: 'awards', item, name: a.event, note: [a.what, a.by, a.when].join(', ') })),
+  awards: AWARDS.map((a, item) => ({ section: 'awards', item, name: a.event, note: [a.what, a.by, a.when].filter(Boolean).join(', ') })),
   experience: posts('experience', EXPERIENCE, 'JOB'),
   education: posts('education', EDUCATION, 'STUDY'),
   contact: CONTACT.map((c, item) => ({ section: 'contact', item, name: c.label, note: written(c.value) })),
@@ -37,15 +37,6 @@ export const CAREER: readonly Entry[] = [...ENTRIES.experience, ...ENTRIES.educa
 export const SKILL_LIST: readonly string[] = SKILLS.flatMap((g) => g.skills);
 export const skillName = (n: number): string => written(SKILL_LIST[n] ?? '', `SKILL ${n + 1}`);
 
-/** An award in two words or so, for a row of a board: as many whole words of the event as there is room for. */
-export function awardRow(item: number, room: number): readonly [event: string, what: string] {
-  const { what, event } = AWARDS[item];
-  const place = what.replace(/^1st (?=Runner)/i, '');
-  const words = event.replace(/^The /, '').split(' ');
-  while (words.length > 1 && words.join(' ').length + 1 + place.length > room) words.pop();
-  return [words.join(' '), place];
-}
-
 export const labelOf = (id: SectionId): string => SECTIONS.find((s) => s.id === id)!.label;
 /** What a place opens with, and is called where there is little room: the first of the sections kept there. */
 export const sectionAt = (pad: number): (typeof SECTIONS)[number] => SECTIONS.find((s) => s.pad === pad)!;
@@ -54,12 +45,14 @@ export const padOf = (id: SectionId): number => SECTIONS.find((s) => s.id === id
 export const pageOf = (id: SectionId): (typeof PAGES)[number] => PAGES.find((p) => p === id) ?? (sectionAt(padOf(id)).id as (typeof PAGES)[number]);
 
 const count = (n: number, one: string, many = `${one}s`): string => (n ? `${n} ${n === 1 ? one : many}` : '');
+const RUNNER_UP = /runner/i;
+const won = (place: (what: string) => boolean): number => AWARDS.filter((a) => place(a.what)).length;
 /** What there is at each of the four, short enough to go under its name. */
 export const HOLDS: readonly string[] = [
   ['profile', count(SKILL_LIST.length, 'skill')],
   [count(EDUCATION.length, 'study', 'studies'), count(EXPERIENCE.length, 'job')],
   [count(PROJECTS.length, 'project')],
-  [count(AWARDS.filter((a) => a.what === WON).length, 'hackathon win'), count(AWARDS.filter((a) => a.what !== WON).length, 'runner-up place'), 'how to get in touch'],
+  [count(won((a) => a === WON), 'hackathon win'), count(won((a) => RUNNER_UP.test(a)), 'runner-up place'), count(won((a) => a !== WON && !RUNNER_UP.test(a)), 'other award'), 'how to get in touch'],
 ].map((parts) => parts.filter(Boolean).join(', '));
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();

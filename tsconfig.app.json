@@ -24,7 +24,7 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src"],
-  // Reaches into api/, which is type-checked with Node's types instead.
-  "exclude": ["src/store/api.test.ts"]
+  "include": ["src", "admin"],
+  // Type-checked with Node's types instead; the first reaches into api/.
+  "exclude": ["src/store/api.test.ts", "admin/server.ts", "admin/admin.test.ts"]
 }

@@ -6,11 +6,26 @@ A phase is done only when its exit criterion passes.
 **Current phase:** Phases 3 to 7 are built, and the content of Phase 8 is in. The project is waiting on the
 owner for four things, and on nothing else:
 
-1. **Read what it says**, and add what the resume does not have: a picture for each project, links for
-   DevLens, BundleFlow and the live demos, and the tower's lines in `content/radio.ts`.
+1. **Read what it says**, and add what the resume does not have: a picture for each project and links for
+   DevLens, BundleFlow and the live demos, both with `npm run admin`, and the tower's lines in `content/radio.ts`.
 2. **Fly it by hand.** The feel has never been signed off by a person (Phase 1's exit).
 3. **Listen to it.** The audio plays without errors, but nobody has heard it.
 4. **The stranger test**. The site is on Vercel since 2026-12-26, from `main`.
+
+---
+
+## 2026-12-27: a panel for the owner, step 1
+
+- **"Let's make an admin panel that will handle all of it: add, remove anything, change content on my behalf."** `npm run admin`. The
+  owner chose where it runs (only this laptop), the password, that Save does not commit, and the look. `IMPLEMENTATION.md`, Phase 9, has
+  the rest of it: sections of the owner's own, and then the pilot's lines, the start and the colours.
+- The words moved from `content/portfolio.ts` to `content/portfolio.json`, by a script and compared one by one; the page before and
+  after was compared pixel by pixel. Title and description moved there from `index.html`.
+- **Now that anything can be changed, the site was built with one of each and with far too many of each.** Found and fixed: a name with a
+  Q or a dot in it stopped the start screen, so the panel does not take one; an award that is for no project, or for a hidden one, pointed
+  at project 0; anything that was no win counted as a runner-up place; the rows of achievements had holes with other than three wins.
+- The achievements are laid out by how much room there is and no longer on six columns. With three wins and two others it is the same.
+- Old chat logs, old models, videos and the second CV are out of the folder.
 
 ---
 
