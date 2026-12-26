@@ -5,6 +5,7 @@ import { fetchGlobalLogbook, type GlobalLogbook } from '../store/globalLogbook';
 import { useCockpit } from '../store/useCockpit';
 import { useGame } from '../store/useGame';
 import { useLogbook } from '../store/useLogbook';
+import { useSettings } from '../store/useSettings';
 import { awake, PANES, type Pane } from './aircraft';
 import { atmosphere } from './atmosphere';
 import {
@@ -36,8 +37,19 @@ const SCREEN = {
       gl_Position = projectionMatrix * view;
     }
   `,
-  /** The picture, behind a sheet of glass with the evening in it. */
+  /**
+   * The picture, behind a sheet of glass with the evening in it. It is read a size finer than its
+   * distance asks for, in four places in each pixel: one reading of the right size is a blur, and one
+   * of a finer size crawls. The alpha of nothing says to `Effects.tsx` that this is writing, and not
+   * to be smoothed.
+   */
   glass: /* glsl */ `
+    vec3 crisp(sampler2D from, vec2 at) {
+      vec2 x = dFdx(at);
+      vec2 y = dFdy(at);
+      return (texture2D(from, at + x * 0.125 + y * 0.375, -1.2).rgb + texture2D(from, at - x * 0.125 - y * 0.375, -1.2).rgb
+        + texture2D(from, at + x * 0.375 - y * 0.125, -1.2).rgb + texture2D(from, at - x * 0.375 + y * 0.125, -1.2).rgb) * 0.25;
+    }
     uniform vec3 zenith;
     uniform float awake;
     varying vec2 vUv;
@@ -52,13 +64,15 @@ const SCREEN = {
   `,
 };
 
-function screen(width: number, height: number) {
+/** @param fine how many pixels to one of the drawing. */
+function screen(width: number, height: number, fine: number) {
   const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
+  canvas.width = width * fine;
+  canvas.height = height * fine;
   // Kept in ordinary memory. Drawn by the graphics chip, every upload made it stop and wait
   // for itself: thirty times a second, twenty milliseconds each, on an Intel laptop.
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+  ctx.scale(fine, fine);
   ctx.fillRect(0, 0, width, height);
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
@@ -72,7 +86,7 @@ function screen(width: number, height: number) {
       uniform sampler2D map;
       ${SCREEN.glass}
       void main() {
-        gl_FragColor = vec4(behindGlass(texture2D(map, vUv).rgb), 1.0);
+        gl_FragColor = vec4(behindGlass(crisp(map, vUv)), 0.0);
         #include <colorspace_fragment>
       }
     `,
@@ -90,8 +104,11 @@ interface Unit {
   readonly every: number;
   wait: number;
 }
+/** Those that are read close up. The ones drawn ten times a second have to be handed over as often, and are less fine. */
+const HD = 2;
+const LIVE = 1.5;
 const unit = (pane: number, draw: Unit['draw'], every: number, size: [number, number] = [W, H]): Unit => ({
-  pane: PANES[pane], face: screen(...size), draw, every, wait: every,
+  pane: PANES[pane], face: screen(...size, every > 0.1 ? HD : LIVE), draw, every, wait: every,
 });
 /** In the order of `PANES`, whose fourth and fifth are the two halves of one frame. */
 const UNITS: readonly Unit[] = [
@@ -109,9 +126,11 @@ const UNITS: readonly Unit[] = [
 const needles = { value: new Float32Array(GAUGES.length) };
 const DIALS = (() => {
   const canvas = document.createElement('canvas');
-  canvas.width = GAUGE * GAUGES.length;
-  canvas.height = GAUGE;
-  drawGauges(canvas.getContext('2d')!);
+  canvas.width = GAUGE * GAUGES.length * HD;
+  canvas.height = GAUGE * HD;
+  const ctx = canvas.getContext('2d')!;
+  ctx.scale(HD, HD);
+  drawGauges(ctx);
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   texture.minFilter = LinearMipmapLinearFilter;
@@ -132,7 +151,7 @@ const GAUGE_FACES = GAUGES.map(
           vec2 p = vUv * 2.0 - 1.0;
           float r = length(p);
           if (r > 0.985) discard;
-          vec3 c = texture2D(dials, vec2((vUv.x + float(which)) / ${GAUGES.length.toFixed(1)}, vUv.y)).rgb;
+          vec3 c = crisp(dials, vec2((vUv.x + float(which)) / ${GAUGES.length.toFixed(1)}, vUv.y));
           float a = (clamp(needles[which], -0.03, 1.03) - 0.5) * ${SWEEP.toFixed(4)};
           vec2 q = vec2(p.x * cos(a) - p.y * sin(a), p.x * sin(a) + p.y * cos(a));
           float wide = mix(0.045, 0.012, clamp(q.y / 0.8, 0.0, 1.0));
@@ -140,10 +159,10 @@ const GAUGE_FACES = GAUGES.map(
           // Its shadow falls on the face a little below it, which is what lifts it off.
           vec2 s = q + vec2(0.03, 0.03);
           c *= 1.0 - 0.7 * (1.0 - smoothstep(wide, wide + 0.05, abs(s.x))) * step(-0.2, s.y) * step(s.y, 0.80);
-          c = mix(c, vec3(1.0, 0.42, 0.08), needle);
+          c = mix(c, vec3(1.0, 0.578, 0.013), needle);
           c = mix(c, vec3(0.02), 1.0 - smoothstep(0.11, 0.13, r));
           c *= 1.0 - 0.8 * smoothstep(0.90, 0.985, r);
-          gl_FragColor = vec4(behindGlass(c), 1.0);
+          gl_FragColor = vec4(behindGlass(c), 0.0);
           #include <colorspace_fragment>
         }
       `,
@@ -185,7 +204,7 @@ const stale = (): void => {
 export function Displays() {
   const landed = useGame((s) => s.phase === 'landed');
   useEffect(() => {
-    const stops = [useGame.subscribe(stale), useLogbook.subscribe(stale), useCockpit.subscribe((s, was) => s.hover === was.hover && stale())];
+    const stops = [useGame.subscribe(stale), useSettings.subscribe(stale), useLogbook.subscribe(stale), useCockpit.subscribe((s, was) => s.hover === was.hover && stale())];
     return () => stops.forEach((stop) => stop());
   }, []);
   // Best effort. Null (no API, a slow one, a broken one) draws nothing.

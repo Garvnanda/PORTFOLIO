@@ -2,11 +2,11 @@
   position: fixed;
   left: 22px;
   bottom: 158px;
-  color: #cfe6df;
-  font: 11px/1 var(--sign);
-  letter-spacing: 0.08em;
+  padding: 10px;
+  background: var(--side);
+  color: var(--paper);
+  font: 13px/1 var(--sign);
   text-align: center;
-  text-shadow: 0 1px 3px rgb(0 0 0 / 70%);
   pointer-events: none;
   transition: opacity 400ms ease;
 }
@@ -17,20 +17,21 @@
   margin: 8px 0 0;
 }
 .hover-aid__rim {
-  fill: rgb(6 10 13 / 62%);
+  fill: rgb(0 0 0 / 22%);
   stroke: rgb(255 255 255 / 40%);
 }
 .hover-aid__pad {
   fill: none;
-  stroke: #ff5cf0;
+  stroke: var(--sun);
   stroke-width: 2;
   transition: transform 100ms linear;
 }
 .hover-aid__pad[data-over='true'] {
-  stroke: #39d98a;
+  fill: rgb(255 255 255 / 22%);
+  stroke: var(--paper);
 }
 .hover-aid__self {
-  stroke: #ffffff;
+  stroke: var(--paper);
   stroke-width: 1.5;
 }
 @media (max-width: 700px) {

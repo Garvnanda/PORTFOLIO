@@ -1,14 +1,9 @@
 /* At the foot of the settings. */
 .credits {
   margin: 22px 0 0;
-  color: #9fb8bd;
-  font-size: 11px;
-  letter-spacing: 0;
+  color: var(--soft);
+  font-size: 12px;
 }
 .credits a {
   color: inherit;
-}
-.credits a:hover,
-.credits a:focus-visible {
-  color: #fff;
 }

@@ -6,22 +6,18 @@
   pointer-events: none;
 }
 
-/* Written on the sky, with a line down to the roof it belongs to. */
+/* A tag for each, with a line down to the roof it belongs to. */
 .places button {
   position: absolute;
   top: 0;
   left: 0;
-  display: grid;
-  gap: 2px;
-  padding: 6px 12px 5px;
+  display: flex;
+  gap: 0.55em;
+  padding: 6px 13px 7px;
   border: 0;
-  background: none;
-  color: #fff;
-  font: 400 13px/1.25 var(--sign);
-  text-align: center;
-  /* Outlined, as names on a map are: what is behind them changes all the way. */
-  -webkit-text-stroke: 3px rgb(10 12 14 / 80%);
-  paint-order: stroke fill;
+  background: var(--side);
+  color: var(--paper);
+  font: 700 17px/1.25 var(--sign);
   white-space: nowrap;
   cursor: pointer;
   pointer-events: auto;
@@ -31,32 +27,15 @@
   position: absolute;
   top: 100%;
   left: 50%;
-  width: 1px;
+  width: 2px;
   height: var(--stalk, 30px);
-  background: linear-gradient(#fff, rgb(255 255 255 / 45%));
-  box-shadow: 0 0 3px rgb(0 0 0 / 60%);
+  background: var(--side);
   content: '';
-}
-
-/* A day sky is mostly white cloud. */
-.places[data-time='day'] button {
-  color: #0d1013;
-  -webkit-text-stroke-color: rgb(255 255 255 / 85%);
-}
-.places[data-time='day'] button::after {
-  background: #0d1013;
-  box-shadow: 0 0 3px #fff;
-}
-
-.places strong {
-  font-size: 17px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
 }
 
 .places em {
   font-style: normal;
-  font-weight: 700;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
 /* Out of the picture: at the edge it is beyond, and an arrow for the way. */
@@ -68,10 +47,9 @@
   width: 12px;
   height: 12px;
   margin-top: -7px;
-  border: solid #ffc81e;
+  border: solid var(--paper);
   border-width: 0 0 4px 4px;
   background: none;
-  box-shadow: none;
   transform: rotate(45deg);
 }
 .places button[data-side='right']::after {
@@ -88,19 +66,23 @@
   visibility: hidden;
   opacity: 0;
 }
-/* Where the aircraft is going. Underlined as well: yellow is lost on a white sky. */
-.places button[data-bound='true'] strong,
-.places button:hover strong {
-  color: #ffc81e;
+.places em:empty {
+  display: none;
+}
+.places button:hover {
   text-decoration: underline 2px;
   text-underline-offset: 4px;
 }
-.places[data-time='day'] button[data-bound='true'] strong,
-.places[data-time='day'] button:hover strong {
-  color: #0d1013;
+/* Where the aircraft is going, in front of whatever else is on the same line of sight. */
+.places button[data-bound='true'] {
+  z-index: 1;
+  background: var(--sun);
+  color: var(--ink);
 }
-
+.places button[data-bound='true']:not([data-side='left'], [data-side='right'], [data-side='down'])::after {
+  background: var(--sun);
+}
 .places button:focus-visible {
-  outline: 2px solid #7fd0ff;
+  outline: 2px solid var(--paper);
   outline-offset: 2px;
 }

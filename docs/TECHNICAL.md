@@ -192,23 +192,19 @@ the head first and raised, or the descent put off, until it clears every roof by
 and levers are worked back from the curve, banking in the turns. A unit test flies all twelve pairs of pads
 and checks the distance to every roof, the jolts, and that it comes in forwards.
 
-**The rings** (`route.gates`, drawn by `scene/Gates.tsx`) stand along the same curve, whoever is flying:
-one for each thing that is kept at the place it leads to, five at most. The autopilot goes through the
-middle of every one; by hand they climb no faster than somebody can who is going forward as well, and
-anywhere within 17 m counts. Flying through one sounds the next note up and puts a line on the board at
-the top right, which opens that page.
+**By hand** nothing flies but the hands (owner's call, 2026-12-26: "the rings part is controlling my helicopter, it
+shouldn't be like that"). There were rings of light along the curve, and help that held the line and the height to the
+next one. Both are gone, and so is the instructor who named the key to press. `sim/assist.ts` keeps what stops a crash:
+`helm`, before the flight model, lifts off to 14 m for whoever pressed Space, and turns to face the board over a deck,
+but only while the lever is held down. `assist`, after it, looks three seconds ahead, climbs if a roof is in the way,
+brakes if climbing will not be enough, and pushes back at the edge of town. With no key held it hovers where it is.
+`flying.test.ts` has a beginner who holds one key at a time, a third of a second late, between all twelve pairs of pads,
+and hands that touch nothing, which must end up where they began.
 
-**By hand** (`sim/assist.ts`) there is help before the flight model and after it. `helm`, before, works the
-controls that nobody is touching: it lifts off for whoever pressed Space, holds the line and the height
-to the next ring, and over the deck turns to face the board. `assist`, after, looks three seconds ahead,
-climbs if a roof is in the way, brakes if climbing will not be enough, slows down for the pad, pushes back
-at the edge of town, and pulls to the middle of a deck. Neither does anything against a key that is held.
-
-**The instructor** (`sim/coach.ts`) names the one key to press now, and the overlay lights that key up.
-`flying.test.ts` has a beginner who does nothing but hold the key that is named, a third of a second late,
-between all twelve pairs of pads: they must be down on the right pad, facing its board, within 40 seconds.
-A second one who also never lets go of W found the way this used to go wrong: a turn at full speed beside
-the pad is a circle round it that never ends, so near a pad, turning slows it down.
+**The arrows** (`scene/Arrows.tsx`) are the only thing that says where to go: eight of them on a curve from the nose to
+the pad, over whatever roofs are in between, and a beam that stands on the pad. One mesh, one draw call: the vertex
+shader puts each arrow where a uniform says. They are kept low enough to stay in the window, and there are none in
+"You fly, and explore", nor on autopilot.
 
 `R` puts the aircraft in clear air in front of the place it is going to, for a landing by hand. It is
 close on purpose: with no fail state anywhere, a retry should cost seconds.
@@ -248,14 +244,31 @@ the same four inputs, so the flight model cannot tell them apart.
 ## Camera
 
 `scene/cameras.ts` places it and `scene/CameraRig.tsx` runs the frame. Whoever picks a view keeps it.
-Everybody starts in the seat. BEST VIEW, for whoever picks it, changes by itself (`direct`): by hand it is behind the
+It is asked for before the first flight, with a picture of each. "Let the camera choose", for whoever picks that, changes by itself (`direct`): by hand it is behind the
 aircraft, coming round after it in a turn, climbing and tilting down as the pad comes near so that the H
 is in the picture the whole way. On autopilot it is cut like a film: the take-off from a stand beside the
 pad, from outside, from the seat, and the landing from beside the pad it is landing on. After a landing
 by hand it goes back to the seat, in front of the board; after one by the autopilot it stands behind the
 aircraft with the terminal beyond it. With reduced motion there are no cuts.
 
-**Words over the picture.** The start screen and the pages cover part of the window. The camera does not turn
+**The start screen** (`scene/stage.ts`, `Studio.tsx`, `ribbon.ts`) is drawn by the same renderer, with the same
+aircraft, in front of a hidden city. The backdrop is one quad whose shader draws a lighter middle between two
+round sides; the same shader once more, in front of everything and with the sides only, is the curtain into the
+city. The words are flat meshes from outlines in `lettering.ts`, 1.2 m behind the aircraft's middle, which is what
+puts the tail behind them. The band of skills is one mesh of cards with one texture, each name set to the same width; its corners are worked
+out on the processor each frame, without allocating, so that a click finds the card that is seen. The lights are
+the city's own, set differently: another number of lights would compile every material again.
+
+With no city to draw there is time for every pixel: `boot` runs at the resolution of the best tier on any computer,
+and goes to the measured one while the curtain is closed. A canvas that changes size is empty until it is drawn
+to, so `QualityProbe.tsx` draws at once.
+
+**The pilot** (`PILOT_GLSL` in `scene/aircraft.ts`) has no bones, and needs none. The hands go where the stick and the
+collective go and take their arms along, by distance from the grip, and the head turns on the neck: into a turn before
+it comes, and to the visitor when there is something to say. Two uniforms, one draw call, 6,500 triangles. The figure
+is out of the source model, one of two that `build-aircraft.mjs` used to leave behind, without what the clothes cover.
+
+**Words over the picture.** The pages cover part of the window. The camera does not turn
 away to make room, which would lean every tower: the lens is shifted, by writing the two off-centre terms
 of the projection matrix each frame. Anything that projects or picks goes through that matrix, so clicks
 and the names over the roofs stay right.
@@ -328,8 +341,25 @@ A page is DOM: selectable, accessible, crisp. It is a sheet 62% of the window wi
 taller than wide it is the whole window, and then **nothing is drawn behind it**: the last frame is still
 right, and a phone has better things to do.
 
-Titles are `ui/Flaps.tsx`: plain letters in a row of cells, turned by an interval for under a second. A
-screen reader gets the words from the `aria-label` of whatever holds it.
+Titles are `ui/Word.tsx`: the capitals of `letters.ts` as one SVG, never wider than what holds them. A name
+with something in it that is not drawn is typed instead. A screen reader gets the words from the
+`aria-label` of whatever holds it.
+
+## Colour
+
+`palette.ts` is the only place a colour of the site is written, with two copies that cannot import it: the style
+in `index.html`, which has to be right before any script runs, and `public/favicon.svg`.
+`palette.test.ts` compares the first of them.
+
+An hour has two colours, `side` and `middle`. On the page they are `--side` and `--middle`, chosen by `data-hour`
+on `<html>` and registered with `@property`, so that everything using them fades from one hour to the next by
+itself. In the city they are `atmosphere.side`, mixed by `Lighting.tsx` with the rest of the light, and read by the
+pads, the boards and the letters on the roofs; the screens in the panel read `THEMES` when they are drawn. The
+helicopter gets its coat from `repaint` in `scene/stage.ts`.
+
+Everything else is paper, ink, slate and sun. Fine print and hairlines are `--soft` and `--line`, which are mixed
+out of whatever colour the writing around them has, so that a card needs nothing but a background and a colour.
+Cards go round paper, slate and sun: `cardOf` for what is drawn, `.card` for what is styled.
 
 A screen in the panel is a face of the model, textured from a canvas (`scene/Displays.tsx`), so it moves
 with the aircraft on the same frame and sits behind a real bezel. Do not put DOM on one with drei's
@@ -337,6 +367,24 @@ with the aircraft on the same frame and sits behind a real bezel. Do not put DOM
 
 **Throttle instrument texture updates to 10Hz, not 60Hz.** Nobody notices; you get
 frames back.
+
+**A screen in the panel is small, so nothing may soften it.** From the seat the main one is some 130 px of the display wide
+on a 1920 × 1080 laptop. Three things keep the writing on it as sharp as that allows: the canvases have twice the pixels of the
+drawing (one and a half times for those drawn at 10 Hz), the shader reads them a size finer than the distance asks for, in four
+places per pixel (`crisp`), and they leave no alpha in the picture so that `Effects.tsx` takes them from before the smoothing
+(FXAA and the glow). What is left is the number of pixels: tier `low` draws at 0.85 of the window. Titles
+can be read from the seat. For the rest a click on a screen opens its page or leans in to it: the city comes first.
+
+**The lower panel is one thing from the seat, and 160 from close to.** Up there its keys are a few pixels wide, so a click on any
+of it is a click on all of it (`DESK` in `scene/Cockpit.tsx`), and `lookDown` brings it close. `lookingDown` in `sim/look.ts` is what
+tells the two apart. A click that hits nothing, the stick and taking off all go back.
+
+**What is pressed is metal.** The model has one small grey picture for all 196 controls. `MACHINED` in `scene/aircraft.ts`
+makes each from its own measurements, which are in the pose texture (rows 3 to 5): knobs are knurled at the side and spun
+on top, keys are milled with a bright edge, levers are chromed, and the collars they come out of are brushed. Turned and brushed metal shines
+in streaks across the way the tool went, which is the one term `lamp` has for it. The shadow under each and the scale
+round a knob are quads in the same mesh as the lettering, so there is no draw call for them, and no shadow map. A key that
+goes in throws a smaller one.
 
 **Draw the screens in ordinary memory** (`willReadFrequently: true`). Left to the graphics chip,
 each upload made it wait for itself: 20ms, thirty times a second. The slowest twentieth of frames
@@ -361,8 +409,8 @@ await renderer.compileAsync(scene, camera);
 
 **The rehearsal** (`rehearse` in `scene/WarmUp.tsx`). Compiling is not enough. The first time a page, the
 controls or a cockpit screen is shown, the browser has type to measure and pictures to hand over: 56 to 77 ms
-in one frame. So behind the loader the state is put through all of it: the seat with its nine screens, the
-settings, flying by hand, the four pages. Then it is put back as it was. It sets the state directly and does
+in one frame. So behind the loader the state is put through all of it: the seat with its screens, the
+settings, flying by hand, all the pages. Then it is put back as it was. It sets the state directly and does
 not `open` anything, so nothing is marked as read, and `#root` is inert meanwhile, so that nothing takes the
 focus or is read out. A machine that has not got through it in 5 seconds is let off the rest.
 
@@ -417,7 +465,7 @@ No SSAO, no SSR, no depth of field. Those four do 90% of the perceived quality.
 
 **Adaptive quality:** high / med / low is chosen behind the loader, see "An even pace", because a change
 costs one frame of 35 ms. In flight it only goes down, and only when a tenth of the frames have been late for
-two seconds running: a machine that has become slower since. Manual override in SETTINGS.
+two seconds running: a machine that has become slower since. Manual override in the menu.
 
 ---
 

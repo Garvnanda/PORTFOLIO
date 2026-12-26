@@ -1,13 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { assist, checkGround, helm, liftOff } from './assist';
 import { checkCallout, resetCallouts, type Callout } from './callouts';
-import { coach, type Cue } from './coach';
 import { wind, windAt } from './conditions';
 import { groundDrift, stepFlight } from './flightModel';
 import { grade } from './grading';
 import { APPROACH_DISTANCE, DECK_RADIUS, PADS, padUnder, type Pad } from './pad';
 import { applyDefaults } from './presets';
-import { clearCourse, engage, MOST_GATES, planRoute, route, stepRoute, throughGate } from './route';
+import { clearCourse, engage, planRoute, route, stepRoute, turn } from './route';
 import { groundHeight, isWater, raise, roofAt, TOWN, WATER_LEVEL } from './site';
 import { flight as f, park, startApproach } from './state';
 
@@ -77,32 +76,6 @@ describe('the autopilot', () => {
     expect(ahead / f.distToPad).toBeGreaterThan(0.9);
   });
 
-  it.each(PAIRS)('puts rings on the way from pad %i to pad %i, and goes through every one', (a, b) => {
-    park(f, PADS[a]);
-    const order: number[] = [];
-    const total = (planRoute(f, PADS[b]), route.count);
-    expect(total).toBeGreaterThanOrEqual(3);
-    expect(total).toBeLessThanOrEqual(MOST_GATES);
-    engage();
-    for (let there = false; !there; ) {
-      there = stepRoute(f, STEP);
-      const caught = throughGate(f);
-      if (caught >= 0) order.push(caught);
-    }
-    expect(order).toEqual(Array.from({ length: total }, (_, i) => i));
-  });
-
-  it('puts up no more rings than there are things to show, and none where there is no room', () => {
-    park(f, PADS[0]);
-    planRoute(f, PADS[2], 1);
-    expect(route.count).toBe(1);
-    planRoute(f, PADS[2], 0);
-    expect(route.count).toBe(0);
-    startApproach(f, PADS[2], 60);
-    planRoute(f, PADS[2]);
-    expect(route.count).toBe(0);
-  });
-
   it.each([0, 3, 12, 30])('sets it down from %i m off, at any height and speed', (off) => {
     for (const height of [4, 14, 60]) {
       for (const speed of [0, 8, 20]) {
@@ -145,88 +118,86 @@ function fly(pad: Pad): void {
   f.inThrottle = f.vs < sink ? 1 : f.vs > sink + 0.15 ? -1 : 0;
 }
 
-const HOLD: Record<Cue, [number, number, number]> = {
-  // pitch, roll, throttle
-  lift: [0, 0, 1], climb: [-1, 0, 1], forward: [-1, 0, 0], left: [0, -1, 0], right: [0, 1, 0], slow: [1, 0, 0], over: [-1, 0, 0], down: [0, 0, -1],
+const hands = (pitch: number, roll: number, lift: number) => {
+  f.inPitch = pitch;
+  f.inRoll = roll;
+  f.inThrottle = lift;
 };
-
-/**
- * Somebody who has never flown anything: they hold down the key the instructor names, and
- * notice a third of a second late that it has named another. Some of them keep hold of W as
- * well while they turn, which used to be a circle round the pad that never ended.
- */
-function novice(pad: Pad, keepsGoing = false): { seconds: number; rings: number } {
-  let steps = 0;
-  let rings = 0;
-  while (steps < 90 / STEP && !(steps > 3 / STEP && f.onGround)) {
-    if (steps % 20 === 0) {
-      const [pitch, roll, lift] = HOLD[coach(f, pad) ?? 'forward'];
-      f.inPitch = keepsGoing && roll ? -1 : pitch;
-      f.inRoll = roll;
-      f.inThrottle = steps < 60 ? 0 : lift;
-    }
-    const held = f.inThrottle;
-    helm(f, pad, STEP);
-    stepFlight(f, STEP);
-    assist(f, pad, STEP);
-    checkGround(f);
-    f.inThrottle = held;
-    if (throughGate(f) >= 0) rings++;
-    steps++;
-  }
-  return { seconds: steps * STEP, rings };
+function step(pad: Pad): void {
+  helm(f);
+  stepFlight(f, STEP);
+  assist(f, pad, STEP);
+  checkGround(f);
 }
 
 describe('flying by hand', () => {
-  it.each(PAIRS)('takes nothing but doing as the instructor says, from pad %i to pad %i', (a, b) => {
-    for (const keepsGoing of [false, true]) {
-      park(f, PADS[a]);
-      planRoute(f, PADS[b], MOST_GATES, true);
-      liftOff(true);
-      const total = route.count;
-      const { seconds, rings } = novice(PADS[b], keepsGoing);
-      expect(padUnder(f.pos.x, f.pos.z)).toBe(b);
-      expect(seconds).toBeLessThan(40);
-      expect(rings).toBeGreaterThanOrEqual(keepsGoing ? 1 : total - 1);
-      const g = grade(f, PADS[b]);
-      expect(g.score).toBeGreaterThan(80);
-      // Facing the board, or landing there was for nothing.
-      expect(Math.abs(g.headingError)).toBeLessThan(0.1);
+  it.each(PAIRS)('gets there with one key at a time and following the arrows, from pad %i to pad %i', (a, b) => {
+    const pad = PADS[b];
+    park(f, PADS[a]);
+    let steps = 0;
+    while (steps < 90 / STEP && !(steps > 3 / STEP && f.onGround)) {
+      // A third of a second late with everything, like somebody who has never done it.
+      if (steps % 20 === 0) {
+        const off = turn(f.heading, Math.atan2(pad.x - f.pos.x, pad.z - f.pos.z));
+        const far = Math.hypot(pad.x - f.pos.x, pad.z - f.pos.z);
+        if ((f.onGround || f.pos.y < pad.elevation + 18) && far > 20) hands(0, 0, 1);
+        else if (far > 7 && Math.abs(off) > 0.2) hands(far < 60 && f.speed > 8 ? 1 : 0, off > 0 ? -1 : 1, 0);
+        else if (far < 9) hands(f.speed > 1.5 ? 1 : 0, 0, -1);
+        else hands(f.speed > 4 + far * 0.2 ? 1 : -1, 0, 0);
+      }
+      step(pad);
+      steps++;
+    }
+    expect(padUnder(f.pos.x, f.pos.z)).toBe(b);
+    expect(steps * STEP).toBeLessThan(80);
+    // Facing the board, or landing there was for nothing.
+    expect(Math.abs(grade(f, pad).headingError)).toBeLessThan(0.15);
+  });
+
+  it('never goes anywhere by itself: with hands off it hovers, wherever that is', () => {
+    for (const [off, height] of [[300, 60], [120, 20], [24, 14], [6, 5]]) {
+      startApproach(f, PADS[2], off, height);
+      planRoute(f, PADS[2]);
+      f.heading = 0.4;
+      f.speed = f.vs = 0;
+      const { x, y, z } = f.pos;
+      hands(0, 0, 0);
+      for (let i = 0; i < 10 / STEP; i++) step(PADS[2]);
+      expect(Math.hypot(f.pos.x - x, f.pos.y - y, f.pos.z - z), `${off} m off`).toBeLessThan(0.5);
+      expect(f.heading).toBe(0.4);
     }
   });
 
-  it('leaves alone whatever somebody is doing themselves', () => {
+  it('flies past a place, or away from it, at the speed somebody wants to', () => {
+    startApproach(f, PADS[2], 150, 25);
+    f.speed = 30;
+    hands(-1, 0, 0);
+    let slowest = 99;
+    for (let i = 0; i < 6 / STEP; i++) {
+      step(PADS[2]);
+      slowest = Math.min(slowest, f.speed);
+    }
+    expect(slowest).toBeGreaterThan(26);
+  });
+
+  it.each([1, 3])('lifts off for whoever asked, stops there, and lets go as soon as they touch the lever, with %i steps to a frame', (steps) => {
     clearCourse();
-    startApproach(f, PADS[2], 300, 60);
-    f.heading = 0.4;
-    f.inRoll = 1;
-    f.inThrottle = -1;
-    helm(f, PADS[2], STEP);
-    expect([f.heading, f.inThrottle]).toEqual([0.4, -1]);
-    // Off the controls it comes round towards the pad, and stays at its height for a while.
-    f.inRoll = f.inThrottle = 0;
-    helm(f, PADS[2], STEP);
-    expect(f.heading).toBeLessThan(0.4);
-    expect(f.inThrottle).toBe(0);
-  });
-
-  it.each([1, 3])('lifts off by itself for whoever asked, until they touch the lever, with %i steps to a frame', (steps) => {
     park(f, PADS[0]);
-    planRoute(f, PADS[2]);
     liftOff(true);
-    for (let i = 0; i < 12 / STEP; i++) {
+    for (let i = 0; i < 14 / STEP; i++) {
       // The controls are read once a frame.
-      if (i % steps === 0) f.inThrottle = 0;
-      helm(f, PADS[2], STEP);
-      stepFlight(f, STEP);
+      if (i % steps === 0) hands(0, 0, 0);
+      step(PADS[1]);
     }
-    expect(f.pos.y).toBeGreaterThan(20);
+    expect(f.pos.y - PADS[0].elevation).toBeGreaterThan(12);
+    expect(f.pos.y - PADS[0].elevation).toBeLessThan(24);
+    expect(Math.abs(f.vs)).toBeLessThan(0.1);
     park(f, PADS[0]);
     liftOff(true);
-    f.inThrottle = -1;
-    helm(f, PADS[2], STEP);
-    f.inThrottle = 0;
-    helm(f, PADS[2], STEP);
+    hands(0, 0, -1);
+    helm(f);
+    hands(0, 0, 0);
+    helm(f);
     expect(f.inThrottle).toBe(0);
   });
 

@@ -8,7 +8,7 @@ import { drag } from '../sim/look';
 import { flight } from '../sim/state';
 import { useCockpit } from '../store/useCockpit';
 import { useGame } from '../store/useGame';
-import { LEVER_MATERIAL, LEVERS, leverTurn } from './aircraft';
+import { gaze, LEVER_MATERIAL, LEVERS, leverTurn } from './aircraft';
 import { frameClock } from './frameClock';
 
 /**
@@ -22,7 +22,12 @@ const PEDAL = 0.2; // rad
 const FOLLOW_K = 9; // 1/s, a hand's quickness
 /** Of dragging, for a lever to reach its stop. */
 const REACH = 120; // px
+/** The pilot looks into a turn before it comes, at whoever they are talking to, and otherwise about. */
+const GAZE_K = 2.6; // 1/s
+const INTO_TURN = 0.9; // rad of head to a rad of bank
+const TO_YOU = 0.62; // rad, on the ground. In the air it is a glance.
 const at = { pitch: 0, roll: 0, lift: 0, yaw: 0 };
+let looked = 0; // s
 let pointed = -1;
 let held = -1;
 
@@ -43,6 +48,13 @@ function follow(): void {
     else turn.x = (i % 2 ? -1 : 1) * at.yaw * PEDAL; // the right one goes away as the left one comes
     turn.y += ((i === pointed || i === held ? 1 : 0) - turn.y) * k;
   }
+  const { caption, view } = useGame.getState();
+  const t = (looked += frameClock.delta);
+  const talking = caption !== null && view === 'first' ? TO_YOU * (flight.onGround ? 1 : 0.4) : 0;
+  const about = 0.16 * Math.sin(t * 0.31) + 0.10 * Math.sin(t * 0.83 + 1);
+  const g = 1 - Math.exp(-GAZE_K * frameClock.delta);
+  gaze.value.x += (Math.max(-0.7, Math.min(0.75, talking + about - flight.roll * INTO_TURN)) - gaze.value.x) * g;
+  gaze.value.y += (0.05 * Math.sin(t * 0.47) - (talking ? 0 : 0.05) - gaze.value.y) * g;
 }
 
 /** A stick is taken by its grip, not by the shaft that goes into the floor. */

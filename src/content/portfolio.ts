@@ -8,6 +8,8 @@
  * which are from `docs/IDEA.md`. Nothing here is to be made up: a field that is not known stays
  * empty and is left out, and 'PLACEHOLDER' gets a stand-in. Lists can be any
  * length; a board has six rows of 26 letters, and there is a key for the first twelve projects.
+ * What a project measured is part of its text, and not a figure beside it: the owner wants the
+ * projects read as projects, and what is put in front is what they won.
  * Leave a link's `href` empty until it is real: it is then shown as plain text.
  */
 export interface Link {
@@ -22,8 +24,6 @@ export interface Project {
   readonly summary: string;
   /** What the owner did on it, if it was not all of it. */
   readonly role: string;
-  /** What it measured, for the few numbers worth reading first. */
-  readonly results: readonly { readonly figure: string; readonly what: string }[];
   /** Paragraphs: the problem, what was built, what came of it. */
   readonly body: readonly string[];
   /** Spelled as they are in SKILLS, which is how a skill finds its projects. */
@@ -35,7 +35,9 @@ export interface Project {
 
 export interface Award {
   readonly what: string;
-  readonly where: string;
+  /** Its own name, which is what a board has room for the beginning of. */
+  readonly event: string;
+  readonly by: string;
   readonly note: string;
   readonly when: string;
   readonly project: string;
@@ -67,23 +69,24 @@ export const PROFILE = {
   summary: 'I study Computer Science in New Delhi and build machine learning systems end to end, from training and evaluation to deployed demos.',
   /** Paragraphs under it on the ABOUT page. */
   about: [
-    'My focus is AI agent security and model interpretability: looking inside a model while it works, and stopping an agent before it does something it was tricked into.',
+    'My focus is AI agent security and model interpretability: looking inside a model while it works, and stopping an agent before it does something it was tricked into. I am a 5x hackathon winner.',
     'Away from the keyboard it is aviation and travel. That is why this portfolio is a city you fly around, and not a page you scroll.',
   ],
   /** Path or address of a CV. Empty until there is one. */
   cv: '/resume.pdf',
 };
 
-/** A small line over the list of them, and nowhere else: the owner wants it known, not announced. */
-export const AWARDS_LINE = '5x hackathon winner';
-
-/** Newest first. `project` is spelled as it is in PROJECTS, which is how the two find each other. */
+/**
+ * The first places, all of them called Winner, and then the runners-up; newest first in each.
+ * `project` is spelled as it is in PROJECTS, which is how the two find each other.
+ */
+export const WON = 'Winner';
 export const AWARDS: readonly Award[] = [
-  { what: '1st Runner-Up', where: 'The Corporate Glitch \u201926, Builders Hub at Paytm, Delhi', note: '4,000+ registrations', when: 'Nov 2026', project: 'Anchor' },
-  { what: 'Winner', where: 'INNOVORTEX 4.0, TechNeeds IGDTUW', note: '', when: 'Nov 2026', project: 'Karigar' },
-  { what: '1st Place', where: 'Hacktoberfest Hack Day 2026, GDG on Campus USICT \u00d7 MLH', note: '', when: 'Oct 2026', project: 'Anchor' },
-  { what: '1st Runner-Up', where: 'VisionX Hackathon, GeeksforGeeks', note: '', when: 'Mar 2026', project: 'DevLens' },
-  { what: 'Winner, SmoothSend Sponsorship Track', where: 'Ctrl+Alt+Vibe, MSIT', note: '', when: 'Feb 2026', project: 'BundleFlow' },
+  { what: WON, event: 'INNOVORTEX 4.0', by: 'TechNeeds IGDTUW', note: '', when: 'Nov 2026', project: 'Karigar' },
+  { what: WON, event: 'Hacktoberfest Hack Day 2026', by: 'GDG on Campus USICT \u00d7 MLH', note: '', when: 'Oct 2026', project: 'Anchor' },
+  { what: WON, event: 'Ctrl+Alt+Vibe', by: 'MSIT', note: 'SmoothSend Sponsorship Track', when: 'Feb 2026', project: 'BundleFlow' },
+  { what: '1st Runner-Up', event: 'The Corporate Glitch \u201926', by: 'Builders Hub at Paytm, Delhi', note: '4,000+ registrations', when: 'Nov 2026', project: 'Anchor' },
+  { what: '1st Runner-Up', event: 'VisionX Hackathon', by: 'GeeksforGeeks', note: '', when: 'Mar 2026', project: 'DevLens' },
 ];
 
 const github = (repo: string): readonly Link[] => [{ label: 'Code on GitHub', href: `https://github.com/garvnanda/${repo}` }];
@@ -94,13 +97,10 @@ export const PROJECTS: readonly Project[] = [
     year: 'Oct \u2013 Nov 2026',
     summary: 'A prompt-injection firewall for AI agents.',
     role: '',
-    results: [
-      { figure: '0.998', what: 'AUROC on a held-out test set (keyword filter: 0.556)' },
-      { figure: '22 / 22', what: 'injections with no trigger words caught (keyword filter: 1)' },
-    ],
     body: [
       'An open-source security framework that reads the activations of an open-weight model to detect prompt injection hidden in web pages and tool outputs, and blocks protected tool calls before they run.',
-      'The detector is a linear probe on the activations of Qwen2.5-0.5B. Anchor is published on npm, with integrations for OpenCode and OpenClaw.',
+      'The detector is a linear probe on the activations of Qwen2.5-0.5B. On a held-out test set it reaches an AUROC of 0.998, where a keyword filter reaches 0.556, and it catches the injections that have no trigger words in them at all.',
+      'Anchor is published on npm, with integrations for OpenCode and OpenClaw.',
     ],
     skills: ['LLMs (Qwen, Llama)', 'LLM Agents & Tool Calling'],
     links: github('anchor'),
@@ -111,14 +111,9 @@ export const PROJECTS: readonly Project[] = [
     year: 'Nov 2026',
     summary: 'A multi-agent AI jewellery designer.',
     role: '',
-    results: [
-      { figure: '±0.1 g', what: 'of the customer’s gold weight, in every design' },
-      { figure: '±0.5%', what: 'mesh weight against closed-form volume' },
-      { figure: '~1,100', what: 'automated tests' },
-    ],
     body: [
-      'Turns a request in Hinglish or English into three castable 3D designs, each solved to the customer\u2019s gold weight, with a rendered preview and an itemised quote from the day\u2019s gold rate.',
-      'It generates and edits Blender meshes, and checks that they can be cast with ray-cast thickness tests. The agents run on the Nonilion platform.',
+      'Turns a request in Hinglish or English into three castable 3D designs, each solved to the customer\u2019s gold weight to a tenth of a gram, with a rendered preview and an itemised quote from the day\u2019s gold rate.',
+      'It generates and edits Blender meshes, and checks with ray-cast thickness tests that they can be cast. The agents run on the Nonilion platform.',
     ],
     skills: ['Multi-Agent Systems', 'Blender (bpy)', 'Python'],
     links: github('karigar'),
@@ -129,9 +124,8 @@ export const PROJECTS: readonly Project[] = [
     year: 'Sep \u2013 Oct 2026',
     summary: 'Predictive network-attack forecasting.',
     role: '',
-    results: [{ figure: '20 min', what: 'ahead, the probability of an attack' }],
     body: [
-      'A world-model cyber-defence system, an LSTM with a Mixture Density Network, that learns how each host on a network behaves from CIC-IDS2017. It forecasts what comes next instead of only classifying current traffic.',
+      'A world-model cyber-defence system, an LSTM with a Mixture Density Network, that learns how each host on a network behaves from CIC-IDS2017. It forecasts the probability of an attack twenty minutes ahead, instead of only classifying current traffic.',
       'It flags unseen attacks by how much they surprise the forecast, simulates counterfactual responses (isolate, or do nothing), and warns early of multi-stage campaigns such as scan-to-DDoS. Served through a FastAPI backend and a React dashboard.',
     ],
     skills: ['LSTM', 'Mixture Density Networks', 'FastAPI', 'React', 'Python'],
@@ -143,7 +137,6 @@ export const PROJECTS: readonly Project[] = [
     year: 'Sep \u2013 Oct 2026',
     summary: 'Finds and geotags man-made debris in seabed sonar.',
     role: '',
-    results: [],
     body: [
       'A review console for sonar surveys. It parses raw side-scan sonar (XTF) files, detects man-made debris, and geotags each target with latitude and longitude, an error radius, and its real-world size.',
       'I trained and compared YOLOv8s and YOLO11s detectors. The backend is FastAPI, with waterfall playback over WebSockets and a Leaflet map.',
@@ -157,7 +150,6 @@ export const PROJECTS: readonly Project[] = [
     year: 'Aug 2026',
     summary: 'Governed ML deployment by an autonomous agent.',
     role: '',
-    results: [],
     body: [
       'An autonomous agent that runs a full ML model-promotion pipeline unattended. Every tool call is checked against a signed execution plan through ArmorIQ\u2019s SDK, instead of a keyword filter.',
       'Tampering with the evaluation set is blocked outright, and anything beyond its authority, such as promoting to production, goes to a human for approval, with a full audit trail. Built on FastMCP tool servers and deployed as a live demo.',
@@ -171,7 +163,6 @@ export const PROJECTS: readonly Project[] = [
     year: '2026',
     summary: 'A navigator for getting to know a codebase.',
     role: '',
-    results: [],
     body: ['Codebase onboarding built on retrieval-augmented generation, with AWS Titan and ChromaDB.'],
     skills: ['RAG', 'ChromaDB', 'AWS'],
     links: [],
@@ -182,7 +173,6 @@ export const PROJECTS: readonly Project[] = [
     year: '2026',
     summary: 'Gasless group payments on Aptos.',
     role: '',
-    results: [],
     body: ['Group payments on the Aptos blockchain without gas fees for the people paying, built with React and TypeScript.'],
     skills: ['Aptos', 'React', 'TypeScript'],
     links: [],
@@ -197,6 +187,9 @@ export const SKILLS: readonly SkillGroup[] = [
   { name: 'Languages and frontend', skills: ['Python', 'TypeScript', 'C', 'C++', 'Java', 'React', 'Three.js', 'Vite', 'Tailwind CSS'] },
   { name: 'Backend, cloud and tools', skills: ['FastAPI', 'WebSockets', 'REST APIs', 'AWS', 'Blender (bpy)', 'Pydantic', 'pytest', 'Vercel', 'Render', 'Aptos', 'Git', 'GitHub'] },
 ];
+
+/** What goes by on the start screen: names of much the same length, as they are said and not as the list above spells them. */
+export const SHOWN_SKILLS = ['Python', 'PyTorch', 'FastAPI', 'OpenCV', 'ChromaDB', 'Agents', 'pandas', 'Pydantic', 'Three.js', 'Blender', 'GitHub', 'Vercel'] as const;
 
 export const EXPERIENCE: readonly Post[] = [
   {
@@ -255,10 +248,17 @@ export const SKY_AT: { readonly name: string; readonly latitude: number; readonl
  */
 export const SECTIONS = [
   { id: 'about', label: 'ABOUT', pad: 0 },
+  { id: 'education', label: 'EDUCATION', pad: 1 },
+  { id: 'experience', label: 'EXPERIENCE', pad: 1 },
+  { id: 'projects', label: 'PROJECTS', pad: 2 },
+  { id: 'awards', label: 'ACHIEVEMENTS', pad: 3 },
   { id: 'skills', label: 'SKILLS', pad: 0 },
-  { id: 'projects', label: 'PROJECTS', pad: 1 },
-  { id: 'experience', label: 'EXPERIENCE', pad: 2 },
-  { id: 'education', label: 'EDUCATION', pad: 2 },
   { id: 'contact', label: 'CONTACT', pad: 3 },
 ] as const;
 export type SectionId = (typeof SECTIONS)[number]['id'];
+
+/** The pages there are, in the order they are read: the first at each of the four places, and how to get in touch. */
+export const PAGES = ['about', 'education', 'projects', 'awards', 'contact'] as const satisfies readonly SectionId[];
+
+/** What each of the four places is called wherever there is room for it. A small screen says the first section kept there. */
+export const PLACES = ['About', 'Education + Experience', 'Projects', 'Achievements'] as const;

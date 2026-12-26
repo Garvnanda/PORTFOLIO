@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#0a0d10" />
+    <meta name="theme-color" content="#121417" />
     <title>Garv Nanda, machine learning and AI agent security</title>
     <meta name="description" content="Garv Nanda builds machine learning systems end to end, with a focus on AI agent security and model interpretability. A portfolio laid out as a city, with a helicopter to get around it." />
     <meta property="og:type" content="website" />
@@ -13,13 +13,23 @@
     <style>
       /* In the document rather than the bundle, link included: on a slow connection
          the way out has to be there before the simulator is. */
-      html { background: #0a0d10; }
+      /* All the colours there are, by the hour of the day: `src/palette.ts`, which a test keeps the same as this. */
+      @property --side { syntax: '<color>'; inherits: true; initial-value: #121417; }
+      @property --middle { syntax: '<color>'; inherits: true; initial-value: #41464e; }
+      html {
+        --side: #121417; --middle: #41464e;
+        --paper: #f4f1ea; --ink: #14120f; --slate: #282b31; --sun: #ffc81e;
+        background: var(--side);
+        transition: --side 500ms, --middle 500ms;
+      }
+      html[data-hour='day'] { --side: #36444e; --middle: #73889a; }
+      html[data-hour='dusk'] { --side: #33282a; --middle: #8d6558; }
       .skip-link {
         position: fixed;
         bottom: 18px;
         left: 18px;
-        color: #dfe9ec;
-        font: 500 13px/1 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+        color: var(--paper);
+        font: 600 14px/1 'Segoe UI Variable Display', 'Segoe UI', 'Avenir Next', 'Helvetica Neue', Arial, sans-serif;
       }
       /* The start screen brings its own, and so does the bar after it. */
       #root:not(:empty) ~ .skip-link, html[data-route='page'] .skip-link { display: none; }
@@ -36,7 +46,7 @@
         gap: 34px;
         place-content: center;
         justify-items: center;
-        background: #0a0d10;
+        background: var(--side);
         transition: opacity 600ms ease;
       }
       #loader[data-done] { opacity: 0; pointer-events: none; }
@@ -44,13 +54,19 @@
       .loader__pad { position: relative; width: 132px; height: 132px; }
       .loader__pad svg { display: block; }
       .loader__blades { position: absolute; inset: 0; animation: blades 1.1s linear infinite; will-change: transform; }
-      .loader__done { width: 132px; height: 2px; overflow: hidden; background: #2b2e31; }
-      .loader__done i { display: block; height: 100%; background: #ffc81e; transform: scaleX(var(--done, 0.04)); transform-origin: 0 0; transition: transform 400ms ease-out; }
+      .loader__done { width: 132px; height: 2px; overflow: hidden; background: rgb(255 255 255 / 0.2); }
+      .loader__done i { display: block; height: 100%; background: var(--paper); transform: scaleX(var(--done, 0.04)); transform-origin: 0 0; transition: transform 400ms ease-out; }
       @keyframes blades { to { transform: rotate(1turn); } }
       @media (prefers-reduced-motion: reduce) { .loader__blades { animation: none; } #loader { transition-duration: 1ms; } }
     </style>
     <script>
       document.documentElement.dataset.route = /^\/portfolio\/*$/.test(location.pathname) ? 'page' : 'sim';
+      // The hour it was left at, before anything is painted. Storage can hold anything, or be shut.
+      try {
+        const { state: { time }, version } = JSON.parse(localStorage.getItem('flight-settings'));
+        if (version && (time === 'day' || time === 'dusk')) document.documentElement.dataset.hour = time;
+      } catch { /* then it is night */ }
+      document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.documentElement).getPropertyValue('--side');
     </script>
   </head>
   <body>
@@ -58,20 +74,20 @@
     <div id="loader" role="status" aria-label="Loading">
       <div class="loader__pad">
         <svg width="132" height="132" viewBox="-66 -66 132 132" fill="none" aria-hidden="true">
-          <circle r="50" stroke="#ffc81e" stroke-width="3" />
-          <path d="M-14 -20V20M14 -20V20M-14 0H14" stroke="#f6f3ea" stroke-width="7" />
+          <circle r="50" stroke="var(--paper)" stroke-width="4" />
+          <path d="M-14 -20V20M14 -20V20M-14 0H14" stroke="var(--paper)" stroke-width="9" />
         </svg>
         <div class="loader__blades">
           <svg width="132" height="132" viewBox="-66 -66 132 132" fill="none" aria-hidden="true">
-            <path d="M-64 0H64M0 -64V64" stroke="#8f8e87" stroke-opacity="0.75" stroke-width="4" />
-            <circle r="6" fill="#8f8e87" />
+            <path d="M-64 0H64M0 -64V64" stroke="var(--ink)" stroke-opacity="0.8" stroke-width="5" />
+            <circle r="7" fill="var(--ink)" />
           </svg>
         </div>
       </div>
       <div class="loader__done"><i></i></div>
     </div>
     <!-- A plain link: a full navigation is what hands the GPU back. -->
-    <a class="skip-link" href="/portfolio">READ IT AS A PLAIN PAGE</a>
+    <a class="skip-link" href="/portfolio">Read it as a plain page</a>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

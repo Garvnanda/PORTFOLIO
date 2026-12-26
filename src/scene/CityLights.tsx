@@ -76,7 +76,6 @@ const MATERIAL = new ShaderMaterial({
   },
 });
 
-const GREEN = new Color('#3dff9a');
 const WHITE = new Color('#fff4dc');
 const WARM = new Color('#ffc983');
 const SODIUM = new Color('#ff9d4a');
@@ -104,7 +103,7 @@ function buildLights(): BufferGeometry {
   for (const p of PADS) {
     for (let i = 0; i < PERIMETER; i++) {
       const a = (i / PERIMETER) * Math.PI * 2;
-      add('deckLights', p.x + Math.sin(a) * DECK_RADIUS, p.elevation + 0.12, p.z + Math.cos(a) * DECK_RADIUS, GREEN, 0.95);
+      add('deckLights', p.x + Math.sin(a) * DECK_RADIUS, p.elevation + 0.12, p.z + Math.cos(a) * DECK_RADIUS, WHITE, 0.95);
     }
     // Set into the paint of the ring round the H.
     for (let i = 0; i < AIMING; i++) {

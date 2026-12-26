@@ -1,162 +1,347 @@
-/* The first thing anybody sees: a name, over the city. */
+/* What is written round the studio. Small, in the corners, and the middle is left to the picture. */
 .boot {
+  --edge: clamp(20px, 5.6vw, 120px);
   position: fixed;
   inset: 0;
   z-index: 10;
-  display: grid;
-  align-items: end;
-  box-sizing: border-box;
-  padding: 24px clamp(22px, 6vw, 130px) clamp(26px, 9vh, 110px);
-  overflow-y: auto;
-  color: #f6f3ea;
-  font: 400 clamp(15px, 0.5vw + 10px, 22px) / 1.5 var(--sign);
-  transition: opacity 480ms ease;
-}
-/* Dark only where there is something to read. */
-.boot::before {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  content: '';
-  background: linear-gradient(78deg, rgb(5 7 9 / 88%), rgb(5 7 9 / 58%) 34%, transparent 62%);
+  color: var(--paper);
+  font: 400 clamp(14px, 0.36vw + 10px, 19px) / 1.45 var(--sign);
+  transition: opacity 260ms ease;
 }
 .boot--out {
   opacity: 0;
   pointer-events: none;
 }
-
-.boot__who {
-  width: min(100%, 47vw);
-  min-width: 0;
-}
+/* It is in the picture, for everybody who can see one. */
 .boot h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
   margin: 0;
-  container-type: inline-size;
-  --size: clamp(38px, 5.55vw, 124px);
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.boot svg:not(.word) {
+  display: block;
+  width: 1.45em;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.2;
+}
+:where(.boot button:not(.pill)) {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.boot__foot {
+  position: absolute;
+  right: var(--edge);
+  bottom: clamp(24px, 6.2vh, 64px);
+  left: var(--edge);
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+}
+.boot__foot > div {
+  display: grid;
+  gap: 1.15em;
+  justify-items: start;
+}
+.boot__foot p {
+  margin: 0;
 }
 .boot__role {
-  margin: 1em 0 0;
-  color: #ffc81e;
-  font-size: 1.45em;
-  font-weight: 600;
-  line-height: 1.25;
+  max-width: 13em;
+  font-size: 1.5em;
+  line-height: 1.22;
 }
 .boot__summary {
-  max-width: 36ch;
-  margin: 0.5em 0 0;
-  font-size: 1.16em;
+  max-width: 24em;
   text-wrap: pretty;
 }
 
-.boot__ways {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 2.2em;
-}
-.boot__enter {
-  display: grid;
-  gap: 0.35em;
-  min-width: 13.5em;
-  padding: 1em 1.3em 1.05em;
-  border: 1px solid rgb(246 243 234 / 55%);
-  background: rgb(5 7 9 / 48%);
-  color: #f6f3ea;
-  font: inherit;
-  line-height: 1.2;
-  text-align: left;
-  text-decoration: none;
-  cursor: pointer;
-}
 .boot__enter strong {
-  font-size: 1.22em;
-  font-weight: 700;
-  letter-spacing: 0.02em;
+  font-size: 1.25em;
+  font-weight: 650;
+}
+.boot__enter > i {
+  width: 2.7em;
+  height: 2.7em;
 }
 .boot__enter span {
-  font-size: 0.88em;
+  display: none;
 }
-.boot__enter:hover {
-  border-color: #ffc81e;
-  background: rgb(5 7 9 / 74%);
+.boot :focus-visible {
+  outline: 2px solid currentcolor;
+  outline-offset: 4px;
 }
-.boot__enter:first-child {
-  border-color: #ffc81e;
-  background: #ffc81e;
-  color: #14120c;
-}
-.boot__enter:first-child:hover {
-  background: #ffdc6b;
-}
-.boot__enter:focus-visible,
-.boot__sky button:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: 3px;
+.boot__enter:focus-visible {
+  outline-color: var(--paper);
 }
 
-/* The sky behind it is the picture of each choice. */
-.boot__sky {
+.boot__turn {
+  position: absolute;
+  bottom: clamp(24px, 6.2vh, 64px);
+  left: 50%;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: auto auto auto;
+  gap: 0.7em 1em;
+  align-items: center;
+  translate: -50% 0;
+}
+.boot__turn > button {
+  display: grid;
+  width: 3.4em;
+  height: 3.4em;
+  place-items: center;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.16);
+  transition: background 160ms, scale 160ms;
+}
+.boot__turn > button:hover {
+  background: var(--paper);
+  color: var(--ink);
+}
+.boot__turn > button:active {
+  scale: 0.92;
+}
+.boot__turn > span {
+  width: 4.2em;
+  font-size: 1.15em;
+  text-align: center;
+  text-transform: capitalize;
+}
+
+/* --- The sheet that is read before setting off: a page, with nothing over it. */
+.boot .boot__sheet {
+  padding-top: 0;
+  /* All of it at once, on a low window as well. */
+  font-size: clamp(14px, min(0.62vw + 7.5px, 2.04vh), 22px);
+}
+.boot__sheet .lead {
+  font-size: 1.42em;
+}
+.boot__sheet .page__head {
+  margin-bottom: 1.5em;
+}
+.boot__sheet .page__head h2 {
+  flex: 1;
+  font-size: 1em;
+  --size: clamp(28px, 3.7vw, 78px);
+}
+.boot__sheet .page__body {
+  padding-top: clamp(1.4em, 5.6vh, 4.4em);
+  padding-bottom: 1.6em;
+}
+.boot__why {
+  font-size: 1.12em;
+}
+.boot__todo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.1em 2.4em;
+  margin: 1.5em 0 1.3em !important;
+  counter-reset: todo;
+}
+.boot__todo li {
+  padding-top: 0.8em;
+  border-top: 1px solid var(--line);
+  counter-increment: todo;
+}
+.boot__todo h3::before {
+  margin-right: 0.5em;
+  color: var(--sun);
+  content: counter(todo);
+}
+.boot__todo p {
+  margin: 0.35em 0 0;
+}
+
+.boot__seats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1em;
+  margin: 0.4em 0 2em;
+}
+.boot__seats button {
   display: flex;
-  flex-wrap: wrap;
-  margin-top: 1.8em;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
 }
-.boot__sky hr {
-  width: 1px;
-  margin: 0.6em;
-  border: 0;
-  background: rgb(246 243 234 / 40%);
+.page .boot__seats img {
+  aspect-ratio: 1.6;
+  height: auto;
+  margin: 0 0 0.8em;
+  opacity: 0.88;
+  outline: 0 solid var(--sun);
+  transition: opacity 200ms, outline-width 120ms;
 }
-.boot__sky button {
-  padding: 0.7em 0.75em;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: none;
-  color: #d5d4cd;
-  font: inherit;
-  font-weight: 600;
-  text-transform: uppercase;
-  cursor: pointer;
+.boot__seats button:hover img,
+.boot__seats [aria-checked='true'] img {
+  opacity: 1;
 }
-.boot__sky button:hover {
-  color: #ffc81e;
+.page .boot__seats [aria-checked='true'] img {
+  outline-width: 4px;
 }
-.boot__sky button[aria-pressed='true'] {
-  border-color: #ffc81e;
-  color: #fff;
+.boot__seats strong {
+  font-size: 1.2em;
+}
+.boot__seats span {
+  color: var(--soft);
+  line-height: 1.4;
 }
 
-@media (max-aspect-ratio: 1/1) {
-  .boot::before {
-    background: linear-gradient(0deg, rgb(5 7 9 / 94%) 30%, rgb(5 7 9 / 55%) 58%, transparent 78%);
-  }
-  .boot__who {
-    width: 100%;
-  }
-  .boot h1 {
-    --size: 15vw;
-  }
-  .boot__enter {
-    flex: 1;
+.boot__ways {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.7em;
+  margin-bottom: 2.2em;
+}
+.boot__ways button.card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5em;
+  align-items: flex-start;
+  min-height: 12.5em;
+  padding: 1.2em 1.3em 1.1em;
+  text-align: left;
+  transition: translate 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.boot__ways button.card:hover {
+  translate: 0 -0.3em;
+}
+.boot__ways strong {
+  font-size: 1.36em;
+  font-weight: 750;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+.boot__ways i {
+  margin-top: auto;
+}
+.page .boot__if {
+  margin-bottom: 0.8em;
+}
+.boot__at {
+  color: var(--soft);
+}
+
+.boot__top {
+  position: absolute;
+  top: clamp(20px, 4.4vh, 44px);
+  right: var(--edge);
+  display: flex;
+  gap: 2em;
+}
+.boot__top a {
+  color: inherit;
+  text-decoration: none;
+}
+.boot__top a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.35em;
+}
+/* What belongs to the city waits until there is some of it to be seen: see `scene/stage.ts`.
+   Not `visibility`: a page takes the keyboard as it opens, and what is hidden cannot. */
+html[data-shut] #root > :not(.boot, :first-child) {
+  opacity: 0;
+}
+
+/* Every line comes up from behind an edge, like the letters. */
+.boot[data-ready='true'] :is(.boot__role, .boot__summary, .boot__enter, .boot__top, .boot__turn) {
+  animation: arrive 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.boot[data-ready='true'] :is(.boot__enter, .boot__summary) {
+  animation-delay: 70ms;
+}
+.boot[data-ready='true'] .boot__turn > span {
+  animation: arrive 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(1.6em);
   }
 }
-/* A phone on its side. */
-@media (max-height: 460px) {
-  .boot {
-    padding-bottom: 16px;
-    font-size: 14px;
+
+/* No room for a paragraph beside the arrows. */
+@media (max-width: 1080px) {
+  .boot__summary {
+    display: none;
   }
-  .boot h1 {
-    --size: 44px;
+}
+@media (max-width: 640px) and (min-height: 461px) {
+  .boot__foot {
+    bottom: calc(max(20px, env(safe-area-inset-bottom)) + 5.2em);
+    flex-direction: column;
+    gap: 0.9em;
+    align-items: stretch;
   }
-  .boot__ways {
-    margin-top: 1em;
+  .boot__foot > div {
+    gap: 0.8em;
+    justify-items: stretch;
   }
   .boot__enter {
-    padding-block: 0.7em;
+    justify-content: space-between;
   }
+  .boot__turn {
+    bottom: max(20px, env(safe-area-inset-bottom));
+  }
+}
+/* A phone on its side: the picture, and what can be pressed. */
+@media (max-height: 460px) {
+  .boot__role {
+    display: none;
+  }
+  .boot__foot,
+  .boot__turn {
+    bottom: 14px;
+  }
+}
+@media (max-width: 760px) {
+  .boot__todo,
+  .boot__seats,
+  .boot__ways {
+    grid-template-columns: 1fr;
+  }
+  .boot__ways button.card {
+    min-height: 0;
+  }
+  /* All three in sight at once: the picture beside what it says. */
+  .boot__seats button {
+    display: grid;
+    grid-template-columns: 46% 1fr;
+    column-gap: 1em;
+    align-content: center;
+  }
+  .page .boot__seats img {
+    grid-row: 1 / 3;
+    margin: 0;
+  }
+  .boot__seats strong {
+    align-self: end;
+  }
+}
+/* Here there is no bar to go back by. */
+.boot__sheet .page__foot {
+  flex-wrap: nowrap;
+}
+.boot__sheet .page__foot > .pill--less {
+  display: flex;
+}
+.boot__sheet .page__foot > :is(.boot__at, .page__on) {
+  width: auto;
 }
 @media (prefers-reduced-motion: reduce) {
-  .boot {
-    transition-duration: 1ms;
+  .boot,
+  .boot * {
+    animation: none !important;
+    transition-duration: 1ms !important;
   }
 }

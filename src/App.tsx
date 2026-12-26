@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore 
 import { Canvas, type GLProps } from '@react-three/fiber';
 import { WebGLRenderer } from 'three';
 import { RAILS } from './device';
+import { showHour } from './palette';
 import { CabinEnvironment } from './scene/CabinEnvironment';
 import { CameraRig } from './scene/CameraRig';
 import { Effects } from './scene/Effects';
@@ -21,10 +22,11 @@ import { Boot } from './ui/Boot';
 import { ControlTip } from './ui/ControlTip';
 import { HoverAid } from './ui/HoverAid';
 import { Hud } from './ui/Hud';
+import { Narrator } from './ui/Narrator';
 import { Page } from './ui/Page';
 import { Places } from './ui/Places';
 import { Sound } from './ui/Sound';
-import { ViewSwitcher } from './ui/ViewSwitcher';
+import { Tour } from './ui/Tour';
 
 // Behind a dynamic import so r3f-perf is not in the production bundle at all.
 const DevTools = import.meta.env.DEV ? lazy(() => import('./ui/Dev')) : null;
@@ -68,6 +70,9 @@ export default function App() {
 
   useEffect(() => applySensitivity(sensitivity), [sensitivity]);
   useEffect(() => applySpeed(speed), [speed]);
+  // All of it is in the colours of the hour.
+  const time = useSettings((s) => s.time);
+  useEffect(() => showHour(time), [time]);
   // Somebody who left it on LIVE finds the sky as it is now, not as it was.
   useEffect(() => void (useSettings.getState().live && goLive(true)), []);
 
@@ -76,7 +81,9 @@ export default function App() {
   const tier = quality === 'auto' ? (RAILS && autoTier === 'high' ? 'medium' : autoTier) : quality;
 
   // Subscribed to the window, because the ceiling is on pixels and not on the ratio.
-  const dpr = useSyncExternalStore(onResize, () => dprFor(tier));
+  // Without a city to draw there is time for all the pixels, and the big letters show every one.
+  const inside = useGame((s) => s.phase === 'boot');
+  const dpr = useSyncExternalStore(onResize, () => dprFor(inside && quality === 'auto' ? 'high' : tier));
 
   return (
     <>
@@ -116,13 +123,14 @@ export default function App() {
         <Effects />
       </Canvas>
       <Sound />
+      <Narrator />
       <Boot />
       <Places />
       <Hud />
       <ControlTip />
       <Page />
       <HoverAid />
-      <ViewSwitcher />
+      <Tour />
       <Bar />
     </>
   );

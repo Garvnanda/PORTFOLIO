@@ -91,7 +91,7 @@ export class MeshBuilder {
     this.add(new RoundedBoxGeometry(...size, 2, Math.min(...size) * 0.28), paint, local);
   }
 
-  /** A round bar from one point to another; `end` tapers it. */
+  /** A round bar from one point to another; `end` tapers it. One of three or four sides is seen from too far away for its ends to need closing. */
   tube(from: Vec3, to: Vec3, radius: number, paint: Paint, sides = 8, end = radius): void {
     const a = new Vector3(...from);
     const b = new Vector3(...to);
@@ -102,7 +102,7 @@ export class MeshBuilder {
       _quat.setFromUnitVectors(UP, along.normalize()),
       _scale.set(1, 1, 1),
     );
-    this.add(new CylinderGeometry(end, radius, length, sides), paint, local);
+    this.add(new CylinderGeometry(end, radius, length, sides, 1, sides < 5), paint, local);
   }
 
   /** Four corners, anticlockwise from the front. Without `normals` it is shaded flat. */

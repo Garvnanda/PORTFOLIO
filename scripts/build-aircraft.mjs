@@ -5,25 +5,33 @@
  *   node scripts/build-aircraft.mjs && python scripts/build-livery.py
  *
  * What it does that a converter does not:
- *  - drops the crew and the stretcher, and puts the rest in our metres: skids at y = 0,
- *    mast over x = z = 0, nose toward -Z
+ *  - drops the stretcher and one of the two crew, whose seat is the visitor's, and puts the rest
+ *    in our metres: skids at y = 0, mast over x = z = 0, nose toward -Z
+ *  - makes one piece of the pilot who stays, out of the clothes, the helmet and what shows of
+ *    the person in them
  *  - finds every knob, key and lever in the cockpit mesh and numbers it (`_PART`), so the
  *    site can move, light and click each one while they stay one draw call
+ *  - makes the keys stand out and the knobs short enough to see their names behind, so that they
+ *    are things to press and turn and not a picture of them
  *  - takes the sticks, collectives and pedals off the seats they were modelled with, so they
  *    can move
  *  - works out how much sky each vertex can see and stores it as vertex colour. That is the
  *    soft shadow under, behind and between parts, paid for here and free at run time.
  *
- * `meshoptimizer` comes with @types/three and `three-mesh-bvh` with drei; neither is in package.json.
+ * `meshoptimizer` comes with @types/three, and is not in package.json.
  */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { MeshoptSimplifier } from 'meshoptimizer';
-import { BufferAttribute, BufferGeometry, Matrix4, Quaternion, Ray, Vector3, DoubleSide } from 'three';
-import { MeshBVH } from 'three-mesh-bvh';
+import { Matrix4, Quaternion, Ray, Vector3 } from 'three';
+import { Rays } from './rays.mjs';
 
 const SRC = 'assets-src/ec135/x/';
 const OUT = 'public/models/aircraft.glb';
 const LENGTH = 12.2; // m, nose to tail
+
+/** How much further out a key stands than it was modelled. */
+const TALLER = 2.4;
+const LONGEST = 0.0135; // m, of a knob
 
 const gltf = JSON.parse(readFileSync(SRC + 'scene.gltf', 'utf8'));
 const bin = readFileSync(SRC + 'scene.bin');
@@ -69,17 +77,33 @@ const GROUP = {
   EC135_CockpitButtons_Mat: 'controls',
   EC135_Glass_Mat: 'glass',
 };
+/** The pilot, by source material: where on the one texture `build-livery.py` makes of theirs each goes (x, y, size), and triangles to keep. */
+const CREW = {
+  ResucePilot_Top_Mat: { at: [0, 0, 0.5], keep: 2100 },
+  ResucePilot_Bottoms_Mat: { at: [0.5, 0, 0.5], keep: 1100 },
+  Body6: { at: [0, 0.5, 0.5], keep: 1900 },
+  ResucePilot_Helmet_Mat: { at: [0.5, 0.5, 0.25], keep: 1000 },
+  Shoes6: { at: [0.75, 0.5, 0.25], keep: 420 },
+};
 /** Triangles to keep of each, as a fraction. The seats are 28k of cushion nobody faces. */
 const KEEP = { outer: 0.72, back: 0.5, inner: 0.9, seats: 0.24, levers: 0.3, controls: 0.75, glass: 1, rotor: 1, fan: 1 };
 
 const groups = {};
+/** Which seat somebody is in: -1 on the left, 1 on the right. */
+function crewSide(id) {
+  const p = accessor(gltf.meshes[gltf.nodes[id].mesh].primitives[0].attributes.POSITION);
+  let sum = 0;
+  for (let i = 0; i < p.length; i += 3) sum += new Vector3().fromArray(p, i).applyMatrix4(world[id]).x;
+  return Math.sign(sum);
+}
 gltf.nodes.forEach((node, id) => {
   if (node.mesh === undefined) return;
   for (const p of gltf.meshes[node.mesh].primitives) {
     const material = gltf.materials[p.material].name;
     const index = Array.from(accessor(p.indices));
-    const name = material === 'EC135_Rotor_Mat' ? (index.length > 1000 ? 'rotor' : 'fan') : GROUP[material];
-    if (!name) continue;
+    const name = material === 'EC135_Rotor_Mat' ? (index.length > 1000 ? 'rotor' : 'fan') : CREW[material] ? material : GROUP[material];
+    // Both are the same person, and the one on the left is not needed.
+    if (!name || /^Eyelashes/.test(node.name) || (CREW[material] && crewSide(id) < 0)) continue;
     const position = accessor(p.attributes.POSITION);
     const normal = accessor(p.attributes.NORMAL);
     const uv = accessor(p.attributes.TEXCOORD_0);
@@ -165,6 +189,56 @@ function components(g) {
 const cockpit = describeCockpit(groups.controls);
 groups.controls.part = cockpit.part;
 const levers = splitLevers();
+
+/** What is under the clothes is a whole person, and nobody will ever see that. */
+function dropHidden() {
+  const position = [];
+  const index = [];
+  for (const name of Object.keys(CREW)) {
+    const first = position.length / 3;
+    for (const v of groups[name].position) position.push(v);
+    for (const i of groups[name].index) index.push(first + i);
+  }
+  const rays = new Rays(position, index);
+  const ray = new Ray();
+  const n = new Vector3();
+  for (const name of ['Body6', 'Shoes6']) {
+    const g = groups[name];
+    const seen = Array.from({ length: g.position.length / 3 }, (_, i) => {
+      n.fromArray(g.normal, i * 3);
+      let open = 0;
+      for (let k = 0; k < 40; k++) {
+        const z = 1 - (2 * (k + 0.5)) / 40;
+        const a = k * 2.399963;
+        ray.direction.set(Math.cos(a) * Math.sqrt(1 - z * z), Math.sin(a) * Math.sqrt(1 - z * z), z);
+        if (ray.direction.dot(n) < 0.05) continue;
+        ray.origin.fromArray(g.position, i * 3).addScaledVector(n, 0.002);
+        if (rays.first(ray.origin, ray.direction, 0.6) === Infinity) open++;
+      }
+      return open > 1;
+    });
+    const kept = [];
+    for (let t = 0; t < g.index.length; t += 3) if (seen[g.index[t]] || seen[g.index[t + 1]] || seen[g.index[t + 2]]) kept.push(g.index[t], g.index[t + 1], g.index[t + 2]);
+    console.log(`${name}: ${kept.length / 3} of ${g.index.length / 3} triangles show`);
+    g.index = kept;
+  }
+}
+
+/** Five pieces with five textures, into one with one. */
+function mergeCrew() {
+  const pilot = { position: [], normal: [], uv: [], index: [] };
+  for (const [name, { at: [x, y, size] }] of Object.entries(CREW)) {
+    const g = groups[name];
+    const first = pilot.position.length / 3;
+    for (const v of g.position) pilot.position.push(v);
+    for (const v of g.normal) pilot.normal.push(v);
+    // Some of it lies over the edge of its own texture, and would be on somebody else's here.
+    g.uv.forEach((v, i) => pilot.uv.push((i % 2 ? y : x) + (v < 0 || v > 1 ? v - Math.floor(v) : v) * size));
+    for (const i of g.index) pilot.index.push(first + i);
+    delete groups[name];
+  }
+  groups.pilot = pilot;
+}
 
 /**
  * The sticks, collectives and pedals of both crew, out of the seats' mesh and into their own.
@@ -258,6 +332,31 @@ function describeCockpit(g) {
   const middle = (p) => p.min.clone().add(p.max).multiplyScalar(0.5);
   const list = (v) => v.toArray().map((x) => +x.toFixed(4));
 
+  const sitsOn = new Map(); // rider -> knob
+  for (const id of riders) {
+    const c = middle(pieces[id]);
+    const far = (k) => middle(pieces[k]).distanceTo(c);
+    const owner = [...kinds.knob, ...kinds.rotary].reduce((a, b) => (far(b) < far(a) ? b : a));
+    if (far(owner) > 0.03) throw new Error(`piece ${id} sits on nothing`);
+    sitsOn.set(id, owner);
+  }
+
+  // A key that stands a millimetre out of the panel is a picture of a key: these can be got hold of.
+  // And a knob twice as long as it is wide hides its own name, so none is longer than `LONGEST`.
+  for (const id of [...kinds.key, ...kinds.knob]) {
+    const p = pieces[id];
+    const axis = p.axis.clone().normalize();
+    const along = p.faces.flatMap((f) => f.points.map((q) => q.dot(axis)));
+    const foot = Math.min(...along);
+    const k = kinds.key.includes(id) ? TALLER : Math.min(1, LONGEST / (Math.max(...along) - foot));
+    const stretch = (q) => q.addScaledVector(axis, (q.dot(axis) - foot) * (k - 1));
+    piece.forEach((other, i) => (other === id || sitsOn.get(other) === id) && stretch(at(i)).toArray(g.position, i * 3));
+    p.faces.forEach((f) => f.points.forEach(stretch));
+    p.min.setScalar(9);
+    p.max.setScalar(-9);
+    p.faces.forEach((f) => f.points.forEach((q) => [p.min.min(q), p.max.max(q)]));
+  }
+
   const controls = [];
   const control = new Map();
   for (const [kind, ids] of Object.entries(kinds)) {
@@ -268,21 +367,18 @@ function describeCockpit(g) {
       const collar = kind === 'toggle' ? pieces[id === 71 ? 72 : id - 1] : p;
       if (kind === 'toggle') axis = collar.axis.clone().normalize();
       control.set(id, controls.length);
-      controls.push({ id, kind, axis: list(axis), pivot: list(middle(collar)), min: list(p.min), max: list(p.max) });
+      // Square to the panel, which its box in the world is not.
+      const up = axis.clone().cross(new Vector3(1, 0, 0)).normalize();
+      const reach = (way) => {
+        const along = collar.faces.flatMap((f) => f.points.map((q) => q.dot(way)));
+        return +(Math.max(...along) - Math.min(...along)).toFixed(4);
+      };
+      controls.push({ id, kind, axis: list(axis), pivot: list(middle(collar)), min: list(p.min), max: list(p.max), size: [reach(new Vector3(1, 0, 0)), reach(up), reach(axis)] });
     }
   }
-  for (const id of riders) {
-    const c = middle(pieces[id]);
-    let best = Infinity;
-    let owner = 0;
-    for (const k of controls) {
-      if (k.kind !== 'knob' && k.kind !== 'rotary') continue;
-      const d = middle(pieces[k.id]).distanceTo(c);
-      if (d < best) [best, owner] = [d, controls.indexOf(k)];
-    }
-    if (best > 0.03) throw new Error(`piece ${id} sits on nothing`);
-    control.set(id, owner);
-  }
+  for (const [id, owner] of sitsOn) control.set(id, control.get(owner));
+  // The rings the levers stand in are metal as well.
+  for (const id of kinds.toggle) control.set(id === 71 ? 72 : id - 1, controls.length);
 
   // A screen's glass is the deepest level of its frame that faces the crew.
   const glass = [];
@@ -320,10 +416,11 @@ function describeCockpit(g) {
   };
 }
 
+dropHidden();
 await MeshoptSimplifier.ready;
 MeshoptSimplifier.useExperimentalFeatures = true; // what the version three ships calls the UV-aware one
 for (const [name, g] of Object.entries(groups)) {
-  const target = Math.floor((g.index.length / 3) * KEEP[name]) * 3;
+  const target = CREW[name] ? CREW[name].keep * 3 : Math.floor((g.index.length / 3) * KEEP[name]) * 3;
   if (target >= g.index.length) continue;
   const count = g.position.length / 3;
   const extra = new Float32Array(count * 5);
@@ -351,19 +448,18 @@ for (const [name, g] of Object.entries(groups)) {
   groups[name] = next;
 }
 
+mergeCrew();
+
 // How much sky each vertex sees. The rotor turns and the glass lets light through: neither blocks.
 {
   const position = [];
   const index = [];
-  for (const name of ['outer', 'back', 'inner', 'seats', 'levers', 'controls']) {
+  for (const name of ['outer', 'back', 'inner', 'seats', 'levers', 'controls', 'pilot']) {
     const first = position.length / 3;
     for (const v of groups[name].position) position.push(v);
     for (const i of groups[name].index) index.push(first + i);
   }
-  const g = new BufferGeometry();
-  g.setAttribute('position', new BufferAttribute(new Float32Array(position), 3));
-  g.setIndex(index);
-  const bvh = new MeshBVH(g);
+  const rays = new Rays(position, index);
   const RAYS = 48;
   const ray = new Ray();
   const n = new Vector3();
@@ -387,8 +483,8 @@ for (const [name, g] of Object.entries(groups)) {
         const z = Math.sqrt(1 - u);
         ray.origin.fromArray(group.position, i * 3).addScaledVector(n, wide);
         ray.direction.set(0, 0, 0).addScaledVector(t, Math.cos(a) * r).addScaledVector(b, Math.sin(a) * r).addScaledVector(n, z).normalize();
-        const hit = bvh.raycastFirst(ray, DoubleSide, 0, reach);
-        open += hit ? Math.min(hit.distance / reach, 1) ** 1.2 * 0.75 : 1;
+        const far = rays.first(ray.origin, ray.direction, reach);
+        open += far < Infinity ? (far / reach) ** 1.2 * 0.75 : 1;
       }
       group.ao[i] = open / RAYS;
     }

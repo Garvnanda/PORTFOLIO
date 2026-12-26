@@ -9,6 +9,8 @@ import { Color, Vector3 } from 'three';
 export const atmosphere = {
   horizon: { value: new Color() },
   zenith: { value: new Color() },
+  /** What the hour is painted in, for the boards and the decks. */
+  side: { value: new Color() },
   sunDir: { value: new Vector3(0, 1, 0) },
   sun: { value: new Color() },
   halo: { value: 0 },

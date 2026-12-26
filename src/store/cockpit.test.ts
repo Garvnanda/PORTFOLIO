@@ -4,6 +4,7 @@ import { byClock, fromReport } from './sky';
 const heard: string[] = [];
 vi.mock('../audio/sound', () => ({
   playSwitch: () => {},
+  playFound: () => {},
   playVoice: () => heard.push('voice'),
   playCallout: (name: string) => heard.push(name),
   readAloud: () => (heard.push('aloud'), true),
@@ -21,10 +22,13 @@ const { default: model } = await import('../scene/aircraft.json');
 const { switches } = await import('../scene/switches');
 const { useGame } = await import('./useGame');
 const { useSettings } = await import('./useSettings');
-const { cduLines, flyTo, goLive, goTo, markOf, nameOf, operate, readPane, reading, standing, understand, useCockpit } = await import('./useCockpit');
-const { AWARDS, PROJECTS, SECTIONS, SKILLS } = await import('../content/portfolio');
-const { CAREER, KEPT_AT } = await import('./library');
-const { PADS } = await import('../sim/pad');
+const { cduLines, flyTo, goLive, goTo, markOf, nameOf, operate, readPane, reading, standing, understand, useCockpit, showRound } = await import('./useCockpit');
+const { AWARDS, PROJECTS, SECTIONS, SHOWN_SKILLS, SKILLS, WON } = await import('../content/portfolio');
+const { CAREER } = await import('./library');
+const { GROUPS, LOWER_PANEL, SAYS, TOUR } = await import('../content/discover');
+const { PILOT } = await import('../content/story');
+const { fill, forReading, HOW_MANY, verdict } = await import('./pilot');
+const { readLogbook, useLogbook } = await import('./useLogbook');
 
 const ids = Object.keys(CONTROLS).map(Number);
 const FRESH = { cockpit: useCockpit.getState(), game: useGame.getState(), settings: useSettings.getState() };
@@ -123,16 +127,15 @@ describe('the cockpit', () => {
 
   it('flies to a place when its name is clicked, and opens it when already there or on the way', () => {
     useGame.setState({ phase: 'landed', pad: 0, onPad: true });
-    useGame.setState({ caught: 3, rings: 4 });
     useCockpit.setState({ auto: false, hold: true });
     goTo(1);
-    expect(useGame.getState()).toMatchObject({ phase: 'flying', pad: 1, onPad: false, section: 'projects', caught: 0, rings: 0 });
+    expect(useGame.getState()).toMatchObject({ phase: 'flying', pad: 1, onPad: false, section: 'education' });
     // Whoever chose to fly still does. Going somewhere else is not changing their mind.
     expect(useCockpit.getState()).toMatchObject({ auto: false, hold: false });
     goTo(1);
-    expect(useGame.getState()).toMatchObject({ phase: 'page', section: 'projects' });
+    expect(useGame.getState()).toMatchObject({ phase: 'page', section: 'education' });
     goTo(3); // Behind a page it turns the page.
-    expect(useGame.getState()).toMatchObject({ phase: 'page', section: 'contact', pad: 3 });
+    expect(useGame.getState()).toMatchObject({ phase: 'page', section: 'awards', pad: 3 });
     flyTo(2);
     expect(useGame.getState()).toMatchObject({ phase: 'flying', pad: 2 });
     useGame.getState().land(-1); // On some roof.
@@ -153,28 +156,18 @@ describe('the cockpit', () => {
     useGame.getState().setView('first');
   });
 
-  it('has a line for a ring at each of the four places', () => {
-    expect(KEPT_AT).toHaveLength(PADS.length);
-    KEPT_AT.forEach((entries, pad) => {
-      expect(entries.length).toBeGreaterThan(0);
-      for (const e of entries) {
-        expect(SECTIONS.find((s) => s.id === e.section)!.pad).toBe(pad);
-        expect(e.name).not.toContain('PLACEHOLDER');
-      }
-    });
-  });
-
   it('has the same project behind its key, its knob and its screen', () => {
     useGame.setState({ phase: 'flying' });
     operate(308); // P2, once to show it
-    expect([useCockpit.getState().project, standing(308), standing(307), useGame.getState().phase]).toEqual([1, 1, 0, 'flying']);
+    expect(useCockpit.getState()).toMatchObject({ project: 1 });
+    expect([standing(308), standing(307), useGame.getState().phase]).toEqual([1, 0, 'flying']);
     operate(308); // and again to read it
     expect(useGame.getState()).toMatchObject({ phase: 'page', section: 'projects', item: 1 });
     useGame.getState().close();
     operate(87); // the knob, on to the third
     expect(readPane(3)).toBe(true);
     expect(useGame.getState()).toMatchObject({ phase: 'page', section: 'projects', item: 2 });
-    expect(readPane(1)).toBe(false); // the flight screen has nothing to read
+    expect(readPane(6)).toBe(false); // the map has nothing to read
   });
 
   it('says so when a key has nothing behind it, and does nothing', () => {
@@ -228,6 +221,11 @@ it('every skill a project used is in the list, and every award is for a project 
   expect(new Set(skills).size).toBe(skills.length);
   for (const p of PROJECTS) for (const skill of p.skills) expect(skills, p.name).toContain(skill);
   for (const a of AWARDS) expect(PROJECTS.map((p) => p.name)).toContain(a.project);
+  // Winners first, whatever is added.
+  expect(AWARDS.map((a) => a.what === WON)).toEqual(AWARDS.map((a) => a.what === WON).toSorted((a, b) => Number(b) - Number(a)));
+  // On the start screen under a shorter name, and still a skill that is there.
+  const all = SKILLS.flatMap((g) => g.skills).join(', ').toLowerCase();
+  for (const s of SHOWN_SKILLS) expect(all).toContain(s.toLowerCase());
 });
 
 describe('the sky outside', () => {
@@ -250,5 +248,63 @@ describe('the sky outside', () => {
   it('goes by the hour when there is no report', () => {
     const at = (hour: number) => byClock(new Date(2030, 5, 1, hour));
     expect([at(3), at(6), at(12), at(18), at(23)]).toEqual(['night', 'dusk', 'day', 'dusk', 'night']);
+  });
+});
+
+describe('finding out what is what', () => {
+  const numbers = (list: readonly number[]) => list.toSorted((a, b) => a - b);
+
+  it('has a sentence for every control, short enough to be read off a tip', () => {
+    expect(numbers(Object.keys(SAYS).map(Number))).toEqual(numbers(ids));
+    for (const id of ids) {
+      expect(SAYS[id], `control ${id}`).toMatch(/[.?!]$/);
+      expect(SAYS[id].length, `control ${id}`).toBeLessThanOrEqual(100);
+    }
+  });
+
+  it('lists every one of them in the menu, once', () => {
+    expect(numbers(GROUPS.flatMap((g) => g.ids))).toEqual(numbers(ids));
+  });
+
+  it('only ever points at something that is there', () => {
+    for (const { id } of [...TOUR, ...PILOT.idle]) if (id !== LOWER_PANEL) expect(ids).toContain(id);
+  });
+
+  it('asks before it explains, holds still for it in the air, and lets go of everything after', () => {
+    const now = () => { const { tour, hold, shown } = useCockpit.getState(); return [tour, hold, shown?.id ?? null]; };
+    useGame.setState({ phase: 'landed', view: 'first' });
+    showRound(-1);
+    expect(now()).toEqual([-1, false, null]);
+    showRound(0);
+    expect(now()).toEqual([0, false, TOUR[0].id]);
+    useGame.setState({ phase: 'flying' });
+    showRound(1);
+    expect(now()).toEqual([1, true, TOUR[1].id]);
+    showRound(TOUR.length);
+    expect(now()).toEqual([null, false, null]);
+  });
+
+  it('counts a control the first time it is worked, and never again', () => {
+    useLogbook.setState({ tried: [] });
+    operate(91);
+    operate(91);
+    operate(93);
+    expect(useLogbook.getState().tried).toEqual([91, 93]);
+  });
+
+  it('believes no count that is not of its own controls', () => {
+    expect(readLogbook({ tried: [91, 91, 93, 99999, 'x', null] }).tried).toEqual([91, 93]);
+    expect(readLogbook({ tried: 'all of them' }).tried).toEqual([]);
+  });
+
+  it('has something to say at the first and at the last of them', () => {
+    expect(PILOT.found[1]).toBeTruthy();
+    expect(PILOT.found[HOW_MANY]).toBeTruthy();
+    for (const [n, line] of Object.entries(PILOT.found)) expect(fill(line, { left: HOW_MANY - Number(n) })).not.toMatch(/[{}]/);
+  });
+
+  it('has a word for every landing, and leaves the words up long enough', () => {
+    for (let score = 0; score <= 100; score++) expect(verdict(score)).toContain(String(score));
+    expect(forReading('Good evening.')).toBeGreaterThan(2000);
   });
 });

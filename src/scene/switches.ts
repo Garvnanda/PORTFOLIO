@@ -89,7 +89,5 @@ export const switches = {
   driven: at(0),
   drifted: at(0),
   flashed: at(0),
-  /** Sitting back with the stick in sight. 1 while somebody is flying by hand. */
-  guide: at(0),
 };
 export type SwitchName = keyof typeof switches;

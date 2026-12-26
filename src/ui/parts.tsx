@@ -1,4 +1,4 @@
-import { AWARDS, AWARDS_LINE, CONTACT, PHONE, PROJECTS, SKILLS, type Link, type Post, type SectionId } from '../content/portfolio';
+import { AWARDS, CONTACT, PHONE, PROJECTS, SKILLS, WON, type Link, type Post, type SectionId } from '../content/portfolio';
 import { ENTRIES, written } from '../store/library';
 
 /**
@@ -31,20 +31,10 @@ export function ProjectBody({ item, onSkill }: { item: number; onSkill?: (skill:
       <p className="lead">{written(p.summary, 'One line on what it is goes here.')}</p>
       <p className="when">{[written(p.year), written(p.role)].filter(Boolean).join(', ')}</p>
       <Won by={p.name} />
-      {p.results.length > 0 && (
-        <dl className="results">
-          {p.results.map((r) => (
-            <div key={r.what}>
-              <dt>{r.what}</dt>
-              <dd>{r.figure}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
       <Words of={p.body} />
       <ul className="tags" aria-label="Skills used">
         {p.skills.map((s, i) => (
-          <li key={i}>{onSkill ? <button type="button" onClick={() => onSkill(s)}>{written(s, 'SKILL')}</button> : written(s, 'SKILL')}</li>
+          <li key={i}>{onSkill ? <button type="button" className="pill pill--less" onClick={() => onSkill(s)}>{written(s, 'SKILL')}</button> : written(s, 'SKILL')}</li>
         ))}
       </ul>
       <Links of={p.links} />
@@ -59,36 +49,35 @@ function Won({ by }: { by: string }) {
   return (
     <ul className="won">
       {won.map((a) => (
-        <li key={a.where}>
-          <strong>{a.what}</strong> {a.where}
+        <li key={a.event}>
+          <strong>{a.what}</strong> {a.event}, {a.by}
         </li>
       ))}
     </ul>
   );
 }
 
-/** All of it, each with the project that won it. `onProject` as in `SkillGroups`. */
-export function Awards({ onProject }: { onProject?: (item: number) => void }) {
+/** What has been won, each on a card, with the project that won it. `onProject` as in `SkillGroups`. */
+export function Awards({ marked, onProject }: { marked?: number; onProject?: (item: number) => void }) {
   return (
-    <>
-      <p className="when">{AWARDS_LINE}</p>
-      <ol className="awards">
-        {AWARDS.map((a) => {
-          const item = PROJECTS.findIndex((p) => p.name === a.project);
-          return (
-            <li key={a.where}>
-              <h3>{a.what}</h3>
-              <p>
-                {a.where}
-                {a.note && <em>{a.note}</em>}
-              </p>
-              {onProject ? <button type="button" onClick={() => onProject(item)}>{a.project}</button> : <a href={`#project-${item + 1}`}>{a.project}</a>}
-              <time>{a.when}</time>
-            </li>
-          );
-        })}
-      </ol>
-    </>
+    <ol className="awards">
+      {AWARDS.map((a, i) => {
+        const item = PROJECTS.findIndex((p) => p.name === a.project);
+        return (
+          <li key={a.event} id={onProject ? undefined : `award-${i + 1}`} className="card" data-won={a.what === WON} data-marked={i === marked}>
+            <h3>{a.what}</h3>
+            <p>
+              <strong>{a.event}</strong>
+              {a.by}
+            </p>
+            <p className="when">{[a.when, a.note].filter(Boolean).join(', ')}</p>
+            <p>
+              With {onProject ? <button type="button" onClick={() => onProject(item)}>{a.project}</button> : <a href={`#project-${item + 1}`}>{a.project}</a>}
+            </p>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
@@ -126,7 +115,11 @@ export function Timeline({ of, kind, marked }: { of: readonly Post[]; kind: stri
           <div>
             <h3>{written(p.what, `${kind} ${i + 1}`)}</h3>
             <p className="where">{written(p.where, 'Where it was goes here.')}</p>
-            <Words of={p.body} />
+            {p.body.length > 0 && (
+              <div className="what">
+                <Words of={p.body} />
+              </div>
+            )}
           </div>
         </li>
       ))}
@@ -140,7 +133,7 @@ export function ContactList() {
       <ul className="contact">
         {CONTACT.map((c) => (
           <li key={c.label}>
-            <span>{c.label}</span>
+            <span>{SPELLED[c.label] ?? c.label}</span>
             {c.href ? <a href={c.href} {...outside(c.href)}>{written(c.value, 'Yours goes here')}</a> : <b>{written(c.value, 'Yours goes here')}</b>}
           </li>
         ))}
@@ -155,7 +148,10 @@ export function ContactList() {
   );
 }
 
+/** As they spell themselves. On the boards everything is in capitals. */
+export const SPELLED: Readonly<Record<string, string>> = { EMAIL: 'Email', GITHUB: 'GitHub', LINKEDIN: 'LinkedIn' };
+
 /** What a section is called when it is a heading and not a button. */
 export const TITLE: Readonly<Record<SectionId, string>> = {
-  about: 'About', projects: 'Projects', skills: 'Skills', experience: 'Experience', education: 'Education', contact: 'Contact',
+  about: 'About', awards: 'Achievements', projects: 'Projects', skills: 'Skills', experience: 'Experience', education: 'Education', contact: 'Contact',
 };

@@ -79,6 +79,7 @@ export const grip = { pitch: 0, roll: 0, lift: 0, yaw: 0 };
 export function letGo(): void {
   grip.pitch = grip.roll = grip.lift = grip.yaw = 0;
 }
+
 const both = (key: number, lever: number): number => Math.max(-1, Math.min(1, key + lever));
 
 const bit = (a: string, b?: string): number => (held.has(a) || (b !== undefined && held.has(b)) ? 1 : 0);

@@ -4,8 +4,8 @@ import { roofAt } from './site';
 import type { Flight } from './state';
 
 /**
- * The way from wherever the aircraft is to standing on a pad: one curve over the ground, and
- * the rings that mark it. Whoever is flying follows the same one.
+ * The way from wherever the aircraft is to standing on a pad: one curve over the ground, for the
+ * autopilot. Whoever flies by hand goes any way they like.
  *
  * The autopilot does not fly the flight model. A controller chasing a target overshoots, hunts
  * and takes as long as it takes; somebody who asked to be shown the projects wants to be there
@@ -59,25 +59,6 @@ export const turn = (from: number, to: number): number => {
   return d > Math.PI ? d - Math.PI * 2 : d < -Math.PI ? d + Math.PI * 2 : d;
 };
 
-/** A ring in the air to fly through. Each one has something to say: see `store/library.ts`. */
-export interface Gate {
-  x: number;
-  y: number;
-  z: number;
-  /** Which way through it. */
-  sin: number;
-  cos: number;
-  caught: boolean;
-}
-export const MOST_GATES = 5;
-export const GATE_RADIUS = 9; // m, as drawn
-/** Nobody should have to aim: this near the middle counts. */
-const CATCH = 17; // m
-const FIRST_GATE = 70; // m from where it starts
-const LAST_GATE = 80; // m from where it ends
-const APART = 60; // m, at the least
-const EASY = { from: 8, climb: 0.13 } as const; // m, and m for every metre along
-
 export const route = {
   /** Where the autopilot is taking it. Null when nobody has asked, or somebody has the controls. */
   to: null as Pad | null,
@@ -85,10 +66,6 @@ export const route = {
   span: 1, // s, all of it
   /** Where the way that was planned last leads to, whoever is flying it. */
   course: null as Pad | null,
-  gates: Array.from({ length: MOST_GATES }, (): Gate => ({ x: 0, y: 0, z: 0, sin: 0, cos: 1, caught: false })),
-  count: 0,
-  /** The first that is still ahead. `count` once they are all behind. */
-  next: 0,
 };
 
 const from = { x: 0, y: 0, z: 0, vy: 0, heading: 0, speed: 0 };
@@ -174,12 +151,8 @@ function schedule(long: number): void {
   }
 }
 
-/**
- * Once a flight, so it may allocate. `rings` is how many there are to be along the way, room
- * permitting. The autopilot goes up like a lift and then along; `byHand` they climb no faster
- * than somebody can who is going forward at the same time.
- */
-export function planRoute(f: Flight, pad: Pad, rings = MOST_GATES, byHand = false): void {
+/** Once a flight, so it may allocate. It goes up like a lift, and then along. */
+export function planRoute(f: Flight, pad: Pad): void {
   const [sin, cos] = [Math.sin(f.heading), Math.cos(f.heading)];
   const [vx, vz] = f.onGround ? [0, 0] : [sin * f.speed - cos * f.latSpeed, cos * f.speed + sin * f.latSpeed];
   end = pad;
@@ -243,27 +216,6 @@ export function planRoute(f: Flight, pad: Pad, rings = MOST_GATES, byHand = fals
   route.t = 0;
   route.to = null;
   route.course = pad;
-  route.next = route.count = 0;
-  if (long > FIRST_GATE + LAST_GATE) {
-    const between = long - FIRST_GATE - LAST_GATE;
-    route.count = Math.min(Math.floor(between / APART) + 1, rings, MOST_GATES);
-    let [done, i] = [0, 0];
-    k = 0;
-    for (let t = 0; t < route.span && i < route.count; t += DT / 4) {
-      along(t - away, DT / 4);
-      done += pace(t - away) * (DT / 4);
-      if (done < FIRST_GATE + (between * i) / Math.max(route.count - 1, 1)) continue;
-      const g = route.gates[i++];
-      const long2 = Math.hypot(at.dx, at.dz);
-      g.x = at.x;
-      g.y = byHand ? Math.max(Math.min(height(t), from.y + EASY.from + EASY.climb * done), under(at.x, at.z) + CLEAR) : height(t);
-      g.z = at.z;
-      g.sin = at.dx / long2;
-      g.cos = at.dz / long2;
-      g.caught = false;
-    }
-    route.count = i;
-  }
   k = 0;
 }
 
@@ -272,10 +224,9 @@ export function engage(): void {
   route.to = end;
 }
 
-/** No rings, nowhere to go. */
+/** Nowhere to go. */
 export function clearCourse(): void {
   route.course = route.to = null;
-  route.count = route.next = 0;
 }
 
 let wasX = 0; // m/s
@@ -346,68 +297,4 @@ export function stepRoute(f: Flight, dt: number): boolean {
   f.pitch = f.roll = f.vs = f.speed = f.latSpeed = f.inPitch = f.inRoll = f.inThrottle = f.inYaw = 0;
   f.justTouched = true;
   return true;
-}
-
-/**
- * What there is to see behind the start screen: the aircraft going round over the middle of
- * the city, for as long as somebody takes to read who this is. A test checks it against every
- * roof on the way.
- */
-export const LAP = { x: 0, z: 290, radius: 170, height: 57, speed: 25 } as const; // m, m/s
-let lap = -0.97; // rad round it, so that it begins with the sunset and the towers ahead
-export function circle(f: Flight, dt: number): void {
-  f.prevPos.x = f.pos.x;
-  f.prevPos.y = f.pos.y;
-  f.prevPos.z = f.pos.z;
-  f.prevPitch = f.pitch;
-  f.prevRoll = f.roll;
-  f.prevHeading = f.heading;
-  lap += (LAP.speed / LAP.radius) * dt;
-  f.pos.x = LAP.x + LAP.radius * Math.sin(lap);
-  f.pos.y = LAP.height;
-  f.pos.z = LAP.z + LAP.radius * Math.cos(lap);
-  f.heading = lap + Math.PI / 2;
-  f.pitch = -0.07;
-  f.roll = -Math.atan((LAP.speed * LAP.speed) / (LAP.radius * 9.81));
-  f.speed = LAP.speed;
-  f.onGround = false;
-}
-
-/** Which ring was flown through in the last step, or -1. */
-export function throughGate(f: Flight): number {
-  const pad = route.course;
-  if (pad === null) return -1;
-  let caught = -1;
-  for (let i = 0; i < route.count; i++) {
-    const g = route.gates[i];
-    if (g.caught) continue;
-    const x = f.pos.x - g.x;
-    const y = f.pos.y - g.y;
-    const z = f.pos.z - g.z;
-    const now = x * g.sin + z * g.cos;
-    const before = (f.prevPos.x - g.x) * g.sin + (f.prevPos.z - g.z) * g.cos;
-    if (before > 0 || now <= 0 || x * x + y * y + z * z > CATCH * CATCH) continue;
-    g.caught = true;
-    caught = i;
-  }
-  // On to the first that is neither behind it already nor further off than the pad is.
-  const left = (pad.x - f.pos.x) ** 2 + (pad.z - f.pos.z) ** 2;
-  let next = Math.max(route.next, caught + 1);
-  while (next < route.count) {
-    const g = route.gates[next];
-    if (!g.caught && (pad.x - g.x) ** 2 + (pad.z - g.z) ** 2 < left) break;
-    next++;
-  }
-  route.next = next;
-  return caught;
-}
-
-/** What to steer for: the next ring, and after the last, the air over the pad. */
-export const aim = { x: 0, y: 0, z: 0 };
-const OVER_PAD = 13; // m
-export function takeAim(pad: Pad): void {
-  const g = route.course === pad && route.next < route.count ? route.gates[route.next] : null;
-  aim.x = g ? g.x : pad.x;
-  aim.y = g ? g.y : pad.elevation + OVER_PAD;
-  aim.z = g ? g.z : pad.z;
 }

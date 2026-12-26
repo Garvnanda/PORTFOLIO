@@ -48,13 +48,14 @@ function signs(): CanvasTexture {
   return texture;
 }
 
-/** One texel a flap: which sign, and whether it is in amber. */
+/** One texel a flap: which sign, whether it is the lesser half of its row, and whether it is in yellow. */
 function text(): DataTexture {
   const data = new Uint8Array(COLUMNS * ROWS * PADS.length * 4);
-  BOARDS.flat().forEach(({ text, amber }, row) => {
+  BOARDS.flat().forEach(({ text, less, gold }, row) => {
     for (let i = 0; i < COLUMNS; i++) {
       data[(row * COLUMNS + i) * 4] = SIGNS.indexOf(text[i] ?? ' ');
-      data[(row * COLUMNS + i) * 4 + 1] = i >= amber[0] && i < amber[1] ? 255 : 0;
+      data[(row * COLUMNS + i) * 4 + 1] = i >= less[0] && i < less[1] ? 255 : 0;
+      data[(row * COLUMNS + i) * 4 + 2] = gold ? 255 : 0;
     }
   });
   const texture = new DataTexture(data, COLUMNS, ROWS * PADS.length);
@@ -68,7 +69,7 @@ const DONE = 99;
 const SINCE = PADS.map(() => ({ value: DONE }));
 const POINTED = PADS.map(() => ({ value: -1 }));
 
-const shared = { ...cityUniforms(), signs: { value: signs() }, cells: { value: text() } };
+const shared = { ...cityUniforms(), side: atmosphere.side, signs: { value: signs() }, cells: { value: text() } };
 const flaps = (pad: number) => new ShaderMaterial({
   uniforms: { ...shared, pad: { value: pad }, since: SINCE[pad], pointed: POINTED[pad] },
   vertexShader: /* glsl */ `
@@ -91,6 +92,7 @@ const flaps = (pad: number) => new ShaderMaterial({
     uniform float pad;
     uniform float since;
     uniform float pointed;
+    uniform vec3 side;
     varying vec2 vUv;
     varying vec3 vAt;
     varying vec3 vN;
@@ -144,14 +146,14 @@ const flaps = (pad: number) => new ShaderMaterial({
       // Each is its own piece of plastic, a little off from the next, bent a little over its height.
       float half1 = at.y > 0.5 ? (at.y - 0.5) * 2.0 : at.y * 2.0;
       float tone = 0.75 + 0.5 * hash(cell + vec2(pad * 3.0, at.y > 0.5 ? 11.0 : 47.0));
-      vec3 paint = vec3(0.021, 0.022, 0.023) * tone * (0.65 + 0.6 * half1);
-      vec3 white = mix(vec3(0.86, 0.83, 0.74), vec3(1.0, 0.60, 0.10), want.g);
-      paint = mix(paint, white, letter);
+      vec3 paint = side * tone * (0.65 + 0.6 * half1);
+      vec3 white = mix(vec3(0.90, 0.88, 0.82), mix(side, vec3(0.90, 0.88, 0.82), 0.55), want.g);
+      paint = mix(paint, mix(white, vec3(1.0, 0.578, 0.013), want.b), letter);
       vec2 rim = min(at, 1.0 - at) - vec2(0.045, 0.03);
       vec2 on = clamp(rim / px + 0.5, 0.0, 1.0);
       float slit = clamp((abs(at.y - 0.5) - 0.010) / px.y + 0.5, 0.0, 1.0);
       paint = mix(vec3(0.002), paint, on.x * on.y * mix(0.35, 1.0, slit)) * turned;
-      if (abs(row - pointed) < 0.5) paint = paint * 1.45 + vec3(0.020, 0.014, 0.005) * on.x * on.y;
+      if (abs(row - pointed) < 0.5) paint = mix(paint, vec3(0.9), 0.14 * on.x * on.y);
 
       // The lamps hang in front of the top of it, one to every sixth of its width.
       float along = abs(fract(vUv.x * 6.0) - 0.5);
@@ -255,9 +257,11 @@ const F = (n: number) => n.toFixed(2);
 /** Lamps in the soffit wash down the front, those in the canopy light the terrace, and neither is a light. */
 const STONEWORK = weather(new MeshLambertMaterial({ vertexColors: true }), {
   scale: 0.9, stain: 0.32,
-  head: 'uniform float lamps; uniform float streetLights; uniform float day;',
-  uniforms: { lamps: atmosphere.lamps, streetLights: switches.streetLights, day: atmosphere.day },
+  head: 'uniform float lamps; uniform float streetLights; uniform float day; uniform vec3 hue;',
+  uniforms: { hue: atmosphere.side, lamps: atmosphere.lamps, streetLights: switches.streetLights, day: atmosphere.day },
   extra: /* glsl */ `
+    // By day the letters on the roof are switched off, and painted.
+    if (lit && at.y > ${F(HALL.top + 0.6)}) diffuseColor.rgb = mix(diffuseColor.rgb, hue, day);
     // What is under a roof does not see the sky.
     float under = facing.y > -0.5 ? smoothstep(4.0, 0.0, ${F(HALL.top)} - at.y) * step(at.y, ${F(HALL.top + 0.1)}) * step(${F(-HALL.front - 1)}, at.z) : 0.0;
     float below = step(at.y, 4.25) * smoothstep(${F(-HALL.front + 4)}, ${F(-HALL.front + 1)}, at.z);

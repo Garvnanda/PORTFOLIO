@@ -1,0 +1,274 @@
+/* Behind the one word in the bar: everything there is to choose. */
+.menu {
+  position: fixed;
+  top: calc(var(--bar) + 8px);
+  right: 18px;
+  z-index: 6;
+  box-sizing: border-box;
+  width: min(470px, calc(100vw - 36px));
+  max-height: calc(100dvh - var(--bar) - 26px);
+  padding: 22px 26px 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--line) transparent;
+  background: var(--side);
+  color: var(--paper);
+  font: 400 15px/1.45 var(--sign);
+}
+.menu:focus {
+  outline: none;
+}
+.menu button,
+.choice button {
+  font: inherit;
+  cursor: pointer;
+}
+.menu .pill {
+  font-weight: 650;
+}
+.menu :focus-visible,
+.choice input:focus-visible + span,
+.choice button:focus-visible {
+  outline: 2px solid var(--paper);
+  outline-offset: 2px;
+}
+.menu p {
+  margin: 0 0 12px;
+}
+
+/* --- One of several --- */
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+  margin: 0 0 20px;
+  padding: 0;
+  border: 0;
+}
+.choice legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-weight: 650;
+}
+.choice input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.choice span,
+.choice button,
+.switch {
+  display: block;
+  box-sizing: border-box;
+  padding: 0.52em 1em;
+  border: 0;
+  border-radius: 99em;
+  background: color-mix(in srgb, currentcolor 13%, transparent);
+  color: inherit;
+  cursor: pointer;
+}
+.choice span::first-letter,
+.choice button::first-letter,
+.found button::first-letter {
+  text-transform: uppercase;
+}
+.choice label:hover span,
+.choice button:hover,
+.switch:hover {
+  background: color-mix(in srgb, currentcolor 26%, transparent);
+}
+.choice input:checked + span,
+.choice button[aria-pressed='true'],
+.switch[aria-checked='true'] {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.choice--sky div {
+  display: flex;
+  gap: 5px;
+  margin-right: 9px;
+}
+.choice--views {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.choice--views label:last-of-type {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+/* A picture is there to be looked at, and has corners. */
+.choice--views label:has(img) span {
+  padding: 0 0 8px;
+  border-radius: 0;
+  text-align: center;
+}
+.choice--views img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: 7px;
+}
+
+/* --- Switches --- */
+.switches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 20px;
+}
+.menu .switch {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  padding-left: 0.8em;
+}
+.switch__light {
+  flex: none;
+  box-sizing: border-box;
+  width: 13px;
+  height: 13px;
+  border: 2px solid currentcolor;
+  border-radius: 50%;
+}
+.switch[aria-checked='true'] .switch__light {
+  border-width: 4px;
+}
+
+/* --- What is folded away --- */
+.menu details {
+  border-top: 1px solid var(--line);
+}
+.menu summary {
+  display: flex;
+  gap: 0.7em;
+  align-items: baseline;
+  padding: 13px 0;
+  font-weight: 650;
+  cursor: pointer;
+  list-style: none;
+}
+.menu summary::-webkit-details-marker {
+  display: none;
+}
+.menu summary::after {
+  margin-left: auto;
+  font-weight: 400;
+  content: '+';
+}
+.menu details[open] > summary::after {
+  content: '\2013';
+}
+.menu summary span {
+  color: var(--soft);
+  font-weight: 400;
+}
+.menu details > :last-child {
+  margin-bottom: 18px;
+}
+.menu h3 {
+  margin: 18px 0 8px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--soft);
+}
+
+/* Everything in the cockpit. What has been tried is lit, as it is on the panel. */
+.found {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.found button {
+  display: block;
+  min-width: 2.2em;
+  padding: 0.3em 0.75em;
+  border: 0;
+  border-radius: 99em;
+  background: color-mix(in srgb, currentcolor 9%, transparent);
+  color: inherit;
+  font-size: 13px;
+}
+.found button[data-tried='true'] {
+  background: var(--paper);
+  color: var(--ink);
+}
+.found button:hover {
+  background: var(--sun);
+  color: var(--ink);
+}
+
+.logbook {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.logbook li {
+  display: grid;
+  gap: 3px;
+  padding: 10px 4px;
+  font-size: 12px;
+  text-align: center;
+}
+.logbook strong {
+  font-size: 22px;
+  font-weight: 700;
+}
+.menu__else {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.menu a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
+/* --- The keys, here and on the way in --- */
+.keys {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14em, 1fr));
+  gap: 0.7em 1.6em;
+  margin: 0 0 0.9em;
+}
+.keys div {
+  display: flex;
+  gap: 0.8em;
+  align-items: baseline;
+}
+.keys dt {
+  display: flex;
+  flex: none;
+  gap: 0.25em;
+  min-width: 4.6em;
+}
+.keys dd {
+  margin: 0;
+}
+.keys dt kbd {
+  min-width: 1em;
+  padding: 0.16em 0.55em;
+  border-radius: 0.5em;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 650;
+  text-align: center;
+}
+
+@media (max-width: 700px) {
+  .menu {
+    right: 0;
+    width: 100vw;
+    max-height: calc(100dvh - var(--bar));
+    top: var(--bar);
+    padding-inline: 18px;
+  }
+}

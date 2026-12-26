@@ -1,8 +1,9 @@
 import { create } from 'zustand';
-import { playSwitch, playVoice, readAloud, type Feel } from '../audio/sound';
+import { playFound, playSwitch, playVoice, readAloud, type Feel } from '../audio/sound';
 import {
   CDU_PAGES, CHOICES, CONTROLS, PRESETS, type Act, type CduLine, type CduPage, type Choice, type Command, type Control, type List, type Preset,
 } from '../content/cockpit';
+import { TOUR } from '../content/discover';
 import { AWARDS, EDUCATION, EXPERIENCE, PROFILE, PROJECTS, SECTIONS, SKILLS, CONTACT, type SectionId } from '../content/portfolio';
 import { RADIO, type RadioLine } from '../content/radio';
 import { switches, type SwitchName } from '../scene/switches';
@@ -14,7 +15,8 @@ import { cruising } from '../sim/route';
 import { CAREER, ENTRIES, find, labelOf, sectionAt, skillName, SKILL_LIST, usedIn, written, type Entry } from './library';
 import { byClock, outside } from './sky';
 import { useGame } from './useGame';
-import { nextStop, useLogbook } from './useLogbook';
+import { aboutHere } from './pilot';
+import { markTried, nextStop, useLogbook } from './useLogbook';
 import { useSettings, type Settings } from './useSettings';
 
 /**
@@ -35,7 +37,7 @@ interface CockpitState {
   readonly cut: Readonly<Partial<Record<SwitchName, boolean>>>;
   /** Everything with named settings, except what other stores keep: see `chosen`. */
   readonly choice: Readonly<Record<Choice, string>>;
-  /** Which project, which job and which group of skills the centre screens show. */
+  /** Which one of each its screen shows. */
   readonly project: number;
   readonly career: number;
   readonly group: number;
@@ -48,12 +50,18 @@ interface CockpitState {
   readonly found: readonly Entry[];
   /** Who does the flying, picked on the way in. Touching the controls takes them over. */
   readonly auto: boolean;
+  /** Flying by hand: whether arrows show the way to the next place, or nobody says anything about where to go. */
+  readonly arrows: boolean;
   /** Everything stopped where it is. */
   readonly hold: boolean;
   /** The last control worked, for the note beside the pointer. */
   readonly worked: number | null;
-  /** What is under the pointer: c + piece number, p + pane, or l + lever. */
+  /** What is under the pointer: c + piece number, p + pane, l + lever, or d for the lower panel. */
   readonly hover: string | null;
+  /** The control that is being pointed out, and whether the head goes there to look at it. */
+  readonly shown: { readonly id: number; readonly near: boolean } | null;
+  /** How far round the cockpit somebody is being shown, -1 for being asked whether to, or null. */
+  readonly tour: number | null;
 }
 
 const start = Object.fromEntries(Object.entries(switches).map(([k, v]) => [k, v.value])) as Record<SwitchName, number>;
@@ -74,9 +82,12 @@ export const useCockpit = create<CockpitState>(() => ({
   sought: '',
   found: [],
   auto: true,
+  arrows: true,
   hold: false,
   worked: null,
   hover: null,
+  shown: null,
+  tour: null,
 }));
 
 const { getState: read, setState: write } = useCockpit;
@@ -151,8 +162,9 @@ export function destination(): number {
 function script(section: SectionId, item: number): string {
   const posts = { experience: EXPERIENCE, education: EDUCATION };
   const words =
-    section === 'about' ? [PROFILE.name, PROFILE.role, PROFILE.summary, ...PROFILE.about, ...AWARDS.map((a) => `${a.what}, ${a.where}`)]
-    : section === 'projects' ? [PROJECTS[item].name, PROJECTS[item].summary, PROJECTS[item].role, ...PROJECTS[item].body, ...PROJECTS[item].results.map((r) => `${r.figure} ${r.what}`)]
+    section === 'about' ? [PROFILE.name, PROFILE.role, PROFILE.summary, ...PROFILE.about]
+    : section === 'awards' ? AWARDS.map((a) => `${a.what}, ${a.event}, ${a.by}`)
+    : section === 'projects' ? [PROJECTS[item].name, PROJECTS[item].summary, PROJECTS[item].role, ...PROJECTS[item].body]
     : section === 'skills' ? SKILLS.flatMap((g) => [g.name, g.skills.map((s) => written(s)).filter(Boolean).join(', ')])
     : section === 'contact' ? CONTACT.flatMap((c) => (written(c.value) ? [`${c.label}: ${c.value}`] : []))
     : posts[section].flatMap((p) => [p.what, p.where, p.when, ...p.body]);
@@ -230,7 +242,7 @@ const COMMANDS: Record<Command, (arg?: number | string) => void> = {
     if (lastCaption) say(lastCaption, 4000);
     else answer('NOTHING SAID YET');
   },
-  briefing: () => transmit(RADIO[game().pad].briefing),
+  briefing: () => game().say(aboutHere(game().pad, game().onPad), 6000),
   overhead: () => game().setOverhead(true),
   fullScreen: () => {
     // Refused outside a click, on phones, and by some browsers altogether.
@@ -245,7 +257,7 @@ export function understand(typed: string): Act | null {
   const words = typed.toUpperCase().replace(/\s+/g, ' ').trim();
   const stop = /^(?:PLACE ?)?([1-4])$/.exec(words);
   if (stop) return { run: 'depart', arg: Number(stop[1]) - 1 };
-  const section = SECTIONS.find((s) => s.label === words);
+  const section = SECTIONS.find((s) => s.label === words || s.id === words.toLowerCase());
   if (section) return { open: section.id };
   if (words === 'LIVE') return { set: 'live', to: 'ON' };
   if ((CHOICES.weather as readonly string[]).includes(words)) return { set: 'weather', to: words };
@@ -326,6 +338,25 @@ export function operate(id: number, way: 1 | -1 = 1, feel: Feel = 'key'): void {
   playSwitch(feel);
   write({ worked: id, answer: '' });
   perform(CONTROLS[id].act, way);
+  const found = markTried(id);
+  if (found) playFound(found);
+}
+
+/** Points a control out: the head goes round to it, and it is marked until it has been worked or let be. */
+export function pointOut(id: number): void {
+  if (game().phase === 'page') game().close();
+  game().choose('first');
+  write({ shown: { id, near: true } });
+}
+
+/**
+ * Round the cockpit, one thing at a time: see `ui/Tour.tsx`. -1 is the question whether to. In the
+ * air everything waits for as long as it takes.
+ */
+export function showRound(at: number | null = 0): void {
+  if (at === null || at >= TOUR.length) return write({ tour: null, shown: null, hold: false });
+  write({ tour: at, worked: null, hold: game().phase === 'flying' });
+  if (at >= 0) pointOut(TOUR[at].id);
 }
 
 /** Clicking a screen that is about the owner goes in to read it. False for the ones that are not. */

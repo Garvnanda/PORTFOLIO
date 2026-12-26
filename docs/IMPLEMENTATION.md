@@ -189,8 +189,11 @@ anybody can change, and the board and the cruise are gone.
 - [x] Day, dusk, night; clear, haze, rain; live
 - [x] Who flies, asked at the start; an instructor and rings on the way for whoever flies by hand; pads that
       can be seen from across town; a camera that cuts to whatever shows most (`PROGRESS.md`, 2026-12-25)
-- [x] The live city behind the name on the start screen; pages beside their places; one yellow button that
+- [x] The start screen: a studio with the name, the helicopter and the projects; pages beside their places; one button that
       leads through all four
+- [x] One palette for everything, taken from the start screen (`PROGRESS.md`, 2026-12-26)
+- [x] The story, a pilot who tells it, a choice of view, free flight, arrows, and a way round the cockpit. The
+      instructor and the rings are gone again (`PROGRESS.md`, 2026-12-26)
 
 **Exit:** all four fly end to end in one session with no load hitch between them.
 
@@ -235,7 +238,7 @@ Only if the owner wants it. The site must work identically without it.
 Owner's work, not the agent's.
 
 - [x] Organisation decided: six sections by subject, not four chapters (2026-12-25)
-- [x] ~~Four helipads named~~ — they are called what they hold: About, Projects, Experience, Contact
+- [x] ~~Four helipads named~~ — they are called what they hold: About, Projects, Achievements, Experience (Contact is with the last since 2026-12-26)
 - [x] `SKY_AT` in `content/portfolio.ts`: LIVE is the sky over New Delhi
 - [x] `content/portfolio.ts`: profile, projects, skills, experience, education, contact, CV, from the owner's
       resume (2026-12-25)

@@ -2,26 +2,42 @@
   position: fixed;
   inset: 0 auto auto 0;
   z-index: 6;
-  display: flex;
-  gap: 0.75em;
-  align-items: baseline;
-  padding: 0.5em 0.8em;
-  font: 600 12px/1.3 ui-monospace, Consolas, monospace;
-  letter-spacing: 0.08em;
-  white-space: nowrap;
-  color: #eef6f6;
-  background: rgb(6 10 12 / 88%);
-  border-left: 2px solid #ffc81e;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 300px;
+  padding: 10px 15px 11px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 15px/1.38 var(--sign);
   pointer-events: none;
 }
 .control-tip[data-on='false'] {
   visibility: hidden;
 }
+.control-tip p {
+  margin: 0;
+  text-wrap: pretty;
+}
+/* The names are those lettered on the panel, in capitals. */
+.control-tip strong,
+.control-tip span,
+.control-tip em {
+  display: inline-block;
+  text-transform: lowercase;
+}
+.control-tip :is(strong, span, em)::first-letter {
+  text-transform: uppercase;
+}
+.control-tip strong {
+  font-weight: 700;
+}
 .control-tip span {
-  color: #ffc81e;
+  margin-left: 0.35em;
+  color: var(--soft);
 }
 .control-tip em {
+  margin-top: 3px;
+  color: var(--soft);
+  font-size: 13px;
   font-style: normal;
-  font-size: 10px;
-  color: #93aeb6;
 }

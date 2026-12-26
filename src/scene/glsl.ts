@@ -30,7 +30,8 @@ export const BEAMS = /* glsl */ `
     float d2 = dot(to, to);
     if (d2 > 160000.0) return vec3(0.0);
     to *= inversesqrt(d2);
-    float facing = max(-dot(to, n), 0.0) / (d2 + 60.0);
+    // A wide lamp, not a point: standing on a deck it lights the paint, and does not burn it out.
+    float facing = max(-dot(to, n), 0.0) / (d2 + 260.0);
     float wide = smoothstep(0.80, 0.985, dot(to, landingDir));
     float tight = smoothstep(0.968, 0.992, dot(to, searchDir));
     return (vec3(1.0, 0.93, 0.80) * landing * wide * wide * 2200.0 + vec3(0.86, 0.94, 1.0) * search * tight * 9000.0) * facing;

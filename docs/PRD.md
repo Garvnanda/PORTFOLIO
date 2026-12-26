@@ -19,32 +19,35 @@ with the same care as the sim.
 ## Functional requirements
 
 ### FR1 — Start screen
-- Says whose site this is: name, role, one or two sentences. Behind it is the city itself, live, with the
-  helicopter going round over it
-- Two screens. The first says who this is and asks FLY or PORTFOLIO, which is the plain page. The second has
-  FLY YOURSELF, AUTOMATED and the sky, and nothing else. Either of the two is the way in, and the gesture that lets sound play.
-  A phone, which has nothing to fly with, has one START button. A link to the plain page is below
+- Says whose site this is: the name across the window, whole and readable in every window and hour, with the
+  helicopter in front of it. Role, one or two sentences and the links are small, round the edge
+- The projects go by behind the helicopter. A click on one opens it on the plain page
+- Two arrows change the hour of the day, and with it the colour, the helicopter's paint and the city to come.
+  The left and right keys do the same
+- The first screen asks Fly or Portfolio, which is the plain page. It starts at night
+- Fly goes on to three sheets, one thing on each: the story, with what there is to do; where to watch from, 1st, 2nd or
+  3rd person with a picture of each, and the sky; and who flies, with the keys. The last answer is the way in, and the
+  gesture that lets sound play. A phone, which has nothing to fly with, has the first two and a Start button
+- Nothing glows, and nothing moves for nothing. With reduced motion nothing moves at all
 - A loader stands in front of it: a helipad with the blades going round over it, a bar, and the link to the
   plain page. Everything is loaded, compiled and gone through once behind it, so that nothing stalls after it:
   no frame of 0.1 s, on the first screen, on the way in, on the first page or at take-off
-- Says in one line what the city is
-- AUTO DRIVE starts with the first page open, beside the first pad. MANUAL starts in the seat on that pad
+- All of them start on the first pad, in the view that was chosen. If the pilot flies, the first page opens after a
+  word of welcome
 
 ### FR2 — Flight
 - The aircraft is a helicopter; the landing sites are helipads
-- AUTO DRIVE: it flies itself to any place that is clicked, in 18 to 23 seconds, along one smooth curve
-  clear of every roof, shown from whichever camera shows it best. The stick, the keys, FLY IT YOURSELF or
-  MANUAL take over
-- MANUAL: clicking a place lifts it off and sets the course, and the visitor flies. SPACE gives it back,
+- The pilot flies: it flies itself to any place that is clicked, in 18 to 23 seconds, along one smooth curve
+  clear of every roof. The stick, the keys or the menu take over
+- You fly: clicking a place lifts it off and says which way, and the visitor flies. Nothing steers, holds back over a
+  pad, or goes anywhere by itself: with hands off it hovers. SPACE gives it back,
   or, over the pad, sets it down. The choice stays until it is changed
-- Somebody who has never flown gets there by pressing the key that is lit, and nothing else: an
-  instructor names one key at a time, and the six keys are on the screen and can be held there too
-- A ring of light on the way for each thing that is kept at the place it leads to. Flying through one
-  puts up a line about it, which opens it
+- Arrows run ahead of the aircraft to the next pad, over the roofs in between, low enough not to be in the way. In "You
+  fly, and explore" there are none, and nobody says where to
 - The cockpit's stick, collective and pedals follow the controls and can be dragged
 - Player controls cyclic (forward, back and turn) and collective only
 - Aircraft cannot crash or stall: by hand it cannot touch a building with any part of it, brakes before a wall, climbs over a roof, stays over the
-  city, and is drawn to the middle of a deck it is nearly down on
+  city, and is drawn to the middle of a deck while it is being set down on it
 - The pad it is bound for can be seen from anywhere in town, in any weather: a beam of light stands on it,
   its name shows how far it is, and at the side of the picture an arrow says which way it is. On the way
   down the H is in the picture from outside and from the nose; from the seat, the hover display shows it
@@ -54,34 +57,53 @@ with the same care as the sim.
 
 ### FR3 — Landing
 - A landing flown by hand is graded on sink rate, offset from the pad centre, drift, and heading
-- A score 0–100 and a one-line ATC-style verdict are shown, with the rings caught and the best so far
+- A score 0–100 and a one-line verdict are said by the pilot. The best of each pad are in the menu
 - No landing outcome blocks progress
 - Once the skids are down and settled, the context action becomes `READ` and what is kept here,
-  and after reading, `FLY TO` the next place
+  and after reading, `FLY TO` the next place. One button says so: "Press Space to explore this helipad".
+  When the pilot has flown there, the page also opens by itself after a moment. After a flight by hand it waits
 - Landing by hand on another pad than the one chosen opens that one instead. Landing anywhere else
   offers to be flown to a pad
 
 ### FR4 — The portfolio
-- One city, four places: ABOUT (with the skills), PROJECTS, EXPERIENCE (with the studies), CONTACT.
+- One city, four places: ABOUT (with the skills), EDUCATION + EXPERIENCE, PROJECTS, ACHIEVEMENTS (with
+  how to get in touch). In that order everywhere, with skills and contact last.
   Each has a pad and a terminal in front of it, with the real content on its split-flap board, one row
   for each thing there is to read
 - Everything opens from anywhere, at any time: a row of a board, a name over the city, the bar, the
   panel's screens, keys and lamps, the computer, or a landing
 - A section opens as a page down the right of the window. Beside it, live, is the place it is kept at: the
   terminal, and the aircraft on its pad. Closing it leaves the visitor there
-- The foot of a page flies to the next one. Whoever the autopilot has flown somewhere has the page there
-  open by itself a moment after landing, so that one button leads through the whole portfolio
-- The panel shows real content before anything is opened: a project, a skill group, a job
+- The foot of a page flies to the next one, and the page there opens by itself or on Space, so that one key leads through
+  the whole portfolio
+- The panel shows real content before anything is opened: the section, a project, a skill group, a job
 - A skill leads to the projects that used it. The computer searches everything written
 - Everything comes from one file, `content/portfolio.ts`
-- At rest the screen has on it the bar, what to do next, who flies, the sky and the camera. The choices of
-  sky and camera are a list behind each of those two words
+- At rest the screen has on it the bar, what the pilot says and five small buttons at the bottom right; on a pad, one button as well.
+- Those are the hour, the weather, the sound, the view (three, and the best one for right now) and the next helipad. A click is the next one along, and the picture on the
+  button acts it out. The last opens a list of the four pads. The name slides out for the mouse, the keyboard and a tap.
+- Dragging right looks right, and dragging down looks down, in every view. Everything that can be
+  chosen is behind Menu
 - The visitor chooses the sky: DAY, DUSK or NIGHT; CLEAR, HAZE or RAIN; or LIVE, which follows the
   real time and weather where they are (or, as it is set now, over the owner's city: `SKY_AT`). LIVE asks
   first, sends no more than a rough place (0.1°), and falls back to the clock
 
+### FR4a — The story, and finding out what is what
+- There is a pilot in the right-hand seat, seen from inside and outside, whose hands move with the levers and who looks
+  at whoever is being spoken to
+- The pilot tells the story in subtitles, one or two sentences at a time and nothing twice in a flight. It is about the
+  city and the helicopter. It never says which key is next, and nothing about the owner that is not in `portfolio.ts`
+- Pointing at any of the 196 controls says what it is called, what it is set to and what it is for
+- What has been tried is counted, kept, and seen on the panel by its lettering
+- In the seat, at every start, a card asks whether to have a quick look at the buttons. Yes goes round eight of them: each is
+  ringed, with its name and a sentence, and Next, Skip or working it goes on. No is flying at once. Nothing else happens meanwhile
+- "What do these do?" in the corner of the seat does the same later, also in the air, where the aircraft holds still for it
+- A click on the lower panel brings all of it close. A click beside it, the stick or taking off goes back
+- The menu lists all of them, and picking one shows where it is
+
 ### FR5 — Plain page
 - A permanently visible PLAIN PAGE link
+- The name large at the top. Who, the studies and the jobs are on cards like the projects. On paper it is a plain list
 - Routes to a static, fast, no-WebGL page containing all portfolio content
 - Fully keyboard navigable and screen-reader usable
 - Independently linkable and shareable
@@ -119,7 +141,7 @@ is left out.
 Six lists, by subject, kept at four places in one city. Decided with the owner's changes of direction
 on 2026-12-25; it replaces the four chapters and the four cities.
 
-The aircraft is a third-party model under CC BY 4.0, so its credit line has to stay on the site. It is at the foot of SETTINGS.
+The aircraft is a third-party model under CC BY 4.0, so its credit line has to stay on the site. It is at the foot of the menu.
 Everything else is our own.
 
 ## Success criteria

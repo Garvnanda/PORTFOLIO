@@ -26,11 +26,11 @@ export interface Settings {
 }
 
 const DEFAULTS: Settings = {
-  time: 'dusk',
+  time: 'night',
   weather: 'clear',
   live: false,
   quality: 'auto',
-  hud: true,
+  hud: false,
   subtitles: true,
   sound: true,
   sensitivity: DEFAULT_SENSITIVITY,
@@ -60,5 +60,8 @@ export const useSettings = create<Settings>()(
     name: 'flight-settings',
     storage: createJSONStorage(() => safeStorage),
     merge: (saved) => readSettings(saved),
+    // Night, and no numbers on the window, also for whoever was here when it was dusk with them.
+    version: 1,
+    migrate: (saved) => ({ ...readSettings(saved), time: DEFAULTS.time, live: false, hud: DEFAULTS.hud }),
   }),
 );

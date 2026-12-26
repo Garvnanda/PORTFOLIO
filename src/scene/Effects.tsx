@@ -58,7 +58,9 @@ const GRADE = new Effect(
     return fract((q.x + q.y) * q.z);
   }
   void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
-    vec3 c = max(inputColor.rgb, 0.0);
+    // The screens in the panel leave no alpha. They are writing: neither smoothed nor with a glow over it.
+    vec4 drawn = texture2D(inputBuffer, uv);
+    vec3 c = max(mix(drawn.rgb, inputColor.rgb, drawn.a), 0.0);
     c = mix(c, c * 1.2 * (c + 0.004) / (c + 0.028), contrast);
     c = max(c, 0.0);
     float light = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -76,7 +78,7 @@ const GRADE = new Effect(
     c *= 1.0 - vignette * 0.42 * smoothstep(0.35, 1.7, dot(off, off));
     // In the mid-tones, where film has it. On black it would be a grey veil.
     c *= 1.0 + noise * 0.09 * grain;
-    outputColor = vec4(max(c, 0.0), inputColor.a);
+    outputColor = vec4(max(c, 0.0), 1.0);
   }`,
   { uniforms: new Map(KNOBS.map((k) => [k, switches[k] as unknown as Uniform])) },
 );
@@ -91,7 +93,8 @@ const GRADE = new Effect(
  */
 export function Effects() {
   useFrame(({ gl }) => {
-    if (bloom) bloom.intensity = BLOOM * switches.bloom.value;
+    // Nothing on the start screen is a lamp, and a white word would glow like one.
+    if (bloom) bloom.intensity = useGame.getState().phase === 'boot' ? 0 : BLOOM * switches.bloom.value;
     const { width: w, height: h } = gl.domElement;
     unchanged = useGame.getState().phase === 'page' && w < h && w === width && h === height ? unchanged + 1 : 0;
     width = w;

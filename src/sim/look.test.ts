@@ -65,9 +65,9 @@ describe('stepSeatLook', () => {
   });
 
   it('clamps tighter than the orbit view and stays put when told to', () => {
-    applyDrag(-100_000, 0);
+    applyDrag(100_000, 0);
     for (let i = 0; i < 600; i++) stepSeatLook(1 / 60, false);
-    expect(look.yaw).toBeCloseTo(70 * DEG, 6);
+    expect(look.yaw).toBeCloseTo(-70 * DEG, 6);
   });
 });
 
@@ -82,6 +82,14 @@ describe('leaning in', () => {
     for (let i = 0; i < 600; i++) stepSeatLook(1 / 60, true);
     expect([look.yaw, look.pitch, look.zoom].map((v) => +v.toFixed(3))).toEqual([-0.4, -0.1, 0.3]);
     leanTo(-0.4, -0.1, 0.27); // the same screen, asked for through the wider lens of a faster aircraft
+    settle();
+    expect(look).toEqual({ yaw: expect.closeTo(0, 2), pitch: expect.closeTo(0, 2), zoom: 1 });
+  });
+
+  it('comes all the way back from far down, where the lens has hardly moved', () => {
+    leanTo(-0.2, -0.8, 0.95);
+    settle();
+    lookAhead();
     settle();
     expect(look).toEqual({ yaw: expect.closeTo(0, 2), pitch: expect.closeTo(0, 2), zoom: 1 });
   });

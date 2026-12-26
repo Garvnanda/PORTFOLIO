@@ -3,7 +3,7 @@ import { useThree } from '@react-three/fiber';
 import { Perf } from 'r3f-perf';
 import type { Mesh, MeshStandardMaterial, Texture } from 'three';
 import { switches } from '../scene/switches';
-import { look } from '../sim/look';
+import { lens, look, resetLook } from '../sim/look';
 import { flight } from '../sim/state';
 import { operate, useCockpit } from '../store/useCockpit';
 import { useGame } from '../store/useGame';
@@ -71,7 +71,7 @@ function DevBudget() {
        */
       __flight: flight,
       __game: useGame,
-      __cockpit: { operate, state: useCockpit, switches, look },
+      __cockpit: { operate, state: useCockpit, switches, look, lens, resetLook },
       __budget: () => {
         const textures = new Set<Texture>();
         scene.traverse((o) => {

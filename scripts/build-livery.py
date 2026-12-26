@@ -82,4 +82,42 @@ for name, (size, mask_size, bump_size) in SIZE.items():
     Image.fromarray((out * 255).astype(np.uint8)).save(f'{OUT}{key}_m.webp', quality=92)
     n = load(name, 'normal', bump_size)
     Image.fromarray((n * 255).astype(np.uint8)).save(f'{OUT}{key}_n.webp', quality=92)
+# The pilot: five textures on one sheet, where `CREW` in build-aircraft.mjs says. The source is a
+# rescue service again, red and white with its name and the emblem on the back. Ours is a flight
+# suit in grey-green, with the bands on it that shine back.
+def crew(name, kind, size):
+    im = Image.open(f'assets-src/ec135/x/textures/{name}_{kind}.png').convert('RGB')
+    return np.asarray(im.resize((size, size), Image.LANCZOS), dtype=np.float32) / 255
+
+
+SUIT, YOKE, BAND = np.array([0.235, 0.245, 0.205]), np.array([0.105, 0.112, 0.120]), np.array([0.60, 0.60, 0.57])
+SHEET = 1024
+for kind, key in (('baseColor', 'c'), ('metallicRoughness', 'm'), ('normal', 'n')):
+    sheet = np.zeros((SHEET, SHEET, 3), np.float32)
+    half = SHEET // 2
+    for name, x, y, size in (
+        ('ResucePilot_Top_Mat', 0, 0, half), ('ResucePilot_Bottoms_Mat', half, 0, half), ('Body6', 0, half, half),
+        ('ResucePilot_Helmet_Mat', half, half, half // 2), ('Shoes6', half + half // 2, half, half // 2),
+    ):
+        c = crew(name, kind, size)
+        if kind == 'baseColor' and ('Top' in name or 'Bottoms' in name):
+            r, g, b = c[..., 0], c[..., 1], c[..., 2]
+            if 'Top' in name:
+                # The emblem and the lettering on the back.
+                k = size / 400
+                for x0, y0, x1, y1, into in ((54, 266, 100, 312, (1, 0, 0)), (24, 342, 124, 366, (0.17, 0.23, 0.42))):
+                    c[int(y0 * k):int(y1 * k), int(x0 * k):int(x1 * k)] = into
+            red = np.clip((r - b) * 1.6, 0, 1)[..., None]
+            white = np.clip((np.minimum(np.minimum(r, g), b) - 0.45) * 3, 0, 1)[..., None]
+            shade = c.max(-1, keepdims=True)
+            c = (YOKE * (shade / 0.42) * (1 - red) + SUIT * shade * red) * (1 - white) + BAND * white * shade
+        elif kind == 'baseColor' and 'Helmet' in name:
+            c = c * np.array([0.56, 0.56, 0.54])
+        if kind == 'metallicRoughness':
+            c = np.stack([np.zeros_like(c[..., 1]), np.clip(c[..., 1], 0.28 if 'Helmet' in name else 0.62, 1), np.zeros_like(c[..., 1])], -1)
+        sheet[y:y + size, x:x + size] = c
+    size = SHEET if key == 'c' else SHEET // 2
+    out = Image.fromarray((np.clip(sheet, 0, 1) * 255).astype(np.uint8)).resize((size, size), Image.LANCZOS)
+    out.save(f'{OUT}pilot_{key}.webp', quality=88 if key == 'c' else 92)
+
 print(sum(os.path.getsize(OUT + f) for f in os.listdir(OUT)) / 1e6, 'MB')

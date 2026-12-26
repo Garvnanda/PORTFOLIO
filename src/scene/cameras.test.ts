@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest';
 import { PADS } from '../sim/pad';
-import { circle, engage, LAP, planRoute, route, stepRoute } from '../sim/route';
+import { engage, planRoute, route, stepRoute } from '../sim/route';
 import { roofAt } from '../sim/site';
 import { flight, park } from '../sim/state';
 import { CITY } from './city';
@@ -40,21 +40,6 @@ test('a flight is shown from the ground, from behind, from the seat and from bes
     for (const s of shots.slice(1)) expect(s.seconds).toBeGreaterThan(2.5);
     expect(stand.pad).toBe(PADS[b]);
   }
-});
-
-test('the lap behind the start screen is clear of every roof, the camera beside it too, and joins up', () => {
-  const times = (2 * Math.PI * LAP.radius) / LAP.speed;
-  let start = { x: 0, z: 0 };
-  for (let t = 0; t < times; t += 0.1) {
-    circle(flight, 0.1);
-    if (t === 0) start = { ...flight.pos };
-    // The camera is inside or outside of it by as much as 23 m, and a little higher.
-    for (const [dx, dz] of [[0, 0], [23, 0], [-23, 0], [0, 23], [0, -23], [16, 16], [-16, -16], [16, -16], [-16, 16]]) {
-      expect(roofAt(flight.pos.x + dx, flight.pos.z + dz)).toBeLessThan(flight.pos.y - 12);
-    }
-    expect(Math.hypot(flight.pos.x - flight.prevPos.x, flight.pos.z - flight.prevPos.z)).toBeLessThan(LAP.speed * 0.11 + (t === 0 ? 1e9 : 0));
-  }
-  expect(Math.hypot(flight.pos.x - start.x, flight.pos.z - start.z)).toBeLessThan(5);
 });
 
 test('by hand it stays behind, on the pad it goes back to the seat, and nobody who asked for calm sees a cut', () => {

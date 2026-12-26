@@ -1,4 +1,5 @@
 import { Color } from 'three';
+import { HOURS } from '../palette';
 import type { Time, Weather } from '../store/useSettings';
 
 /**
@@ -11,6 +12,9 @@ import type { Time, Weather } from '../store/useSettings';
 export interface Theme {
   horizon: Color;
   zenith: Color;
+  /** The pair the hour is painted in: see `palette.ts`. */
+  side: Color;
+  middle: Color;
   /** Sun or moon: direction it comes *from*, its colour, and how hard it hits. */
   sunX: number;
   sunY: number;
@@ -35,12 +39,14 @@ export interface Theme {
 }
 
 const c = (hex: string) => new Color(hex);
+const pair = (time: Time) => ({ side: c(HOURS[time].side), middle: c(HOURS[time].middle) });
 
 /** Where the sun is by day. The shadows on the ground are drawn for it: see Ground.tsx. */
 export const DAY_SUN = { x: 0.62, y: 0.6, z: -0.5 } as const;
 
 export const THEMES: Readonly<Record<Time, Theme>> = {
   day: {
+    ...pair('day'),
     // Mid-morning, the sun over the pilot's shoulder and on the fronts of everything.
     horizon: c('#b4c6d2'), zenith: c('#2f68ac'),
     sunX: DAY_SUN.x, sunY: DAY_SUN.y, sunZ: DAY_SUN.z,
@@ -51,6 +57,7 @@ export const THEMES: Readonly<Record<Time, Theme>> = {
     day: 1, stars: 0, lamps: 0,
   },
   dusk: {
+    ...pair('dusk'),
     // A strip of sun under a cold sky. The one everybody sees first.
     horizon: c('#333f4d'), zenith: c('#0c1522'),
     sunX: 0.3, sunY: 0.035, sunZ: 0.95,
@@ -61,6 +68,7 @@ export const THEMES: Readonly<Record<Time, Theme>> = {
     day: 0, stars: 0.3, lamps: 0.8,
   },
   night: {
+    ...pair('night'),
     // Moonlight, and the lamps do the work.
     horizon: c('#121c2a'), zenith: c('#03060d'),
     sunX: -0.45, sunY: 0.5, sunZ: 0.72,

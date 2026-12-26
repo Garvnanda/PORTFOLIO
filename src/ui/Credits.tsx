@@ -8,7 +8,7 @@ export function Credits() {
     <p className="credits">
       {CREDITS.map((c) => (
         <span key={c.source}>
-          {c.what}: <a href={c.source} {...away}>{c.title}</a> BY <a href={c.profile} {...away}>{c.author}</a>, <a href={c.terms} {...away}>{c.licence}</a>, MODIFIED
+          {c.what}: <a href={c.source} {...away}>{c.title}</a> by <a href={c.profile} {...away}>{c.author}</a>, <a href={c.terms} {...away}>{c.licence}</a>, modified
         </span>
       ))}
     </p>
