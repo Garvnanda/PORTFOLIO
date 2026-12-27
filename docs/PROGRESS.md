@@ -17,7 +17,7 @@ owner for four things, and on nothing else:
 ## 2026-12-27: the new resume
 
 - `public/resume.pdf` is the owner's latest one. It and the site say the same again: "5x hackathon awardee" in About, and Ctrl+Alt+Vibe in
-  November 2025.
+  November 2025. BundleFlow, the project that won there, says 2025 too (owner).
 
 ---
 
