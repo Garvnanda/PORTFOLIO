@@ -145,6 +145,10 @@ in a build. It writes `portfolio.json`, `public/resume.pdf` and `public/projects
 - **`admin/check.ts`** is the form of the file and what is wrong with what is in it. The panel shows it, the server refuses what
   the site could not start with, and `npm test` holds the file itself to it.
 - **The board rows** in the form are made by `scene/board.ts`, the same code that puts them on the board in the city.
+- **Sections of the owner's own** are in `own` in the file, which is not there for as long as there are none. Those with a `pad`
+  follow `STANDING` in `SECTIONS`, and with that they are on the lamps, the knob, the bar and in the search; the ones without are on
+  the plain page only. The panel picks the pad (`quietest` in `check.ts`) and writes it down, so a section does not move to another
+  helipad because something else has become longer.
 - **The door**: the server listens on 127.0.0.1, answers only requests that come from its own page, and wants the password. A
   scrambled copy of that is in `.env.admin.local`, which git ignores and Vite gives to nobody. Five wrong tries cost a minute.
 
@@ -200,7 +204,7 @@ them. Each stands on a different piece of the same city, which is what tells the
 | 3 | The second island, 576 m up the river | PROJECTS |
 | 4 | The park on the west bank | ACHIEVEMENTS, CONTACT |
 
-`SECTIONS` in `content/portfolio.ts` says which section is at which pad, and `PAGES` which of them have a page of
+`STANDING` in `content/portfolio.ts` says which section is at which pad (`SECTIONS` is those and the ones the owner has added), and `PAGES` which of them have a page of
 their own: the first at each pad, and CONTACT. `PLACES` is what the pads are called. Everything else follows from
 those three lists: the terminals, their boards, the labels, the map, the computer, the order of the tour.
 

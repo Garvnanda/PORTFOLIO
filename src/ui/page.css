@@ -310,11 +310,11 @@
 }
 
 /* A line with its stops, as on the wall of a station. */
-.timeline li {
+.timeline > li {
   position: relative;
   padding: 0 0 3em 2.6em;
 }
-.timeline li::before {
+.timeline > li::before {
   position: absolute;
   top: 0.6em;
   bottom: -0.6em;
@@ -323,10 +323,10 @@
   background: currentcolor;
   content: '';
 }
-.timeline li:last-child::before {
+.timeline > li:last-child::before {
   display: none;
 }
-.timeline li::after {
+.timeline > li::after {
   position: absolute;
   top: 0.32em;
   left: 0;

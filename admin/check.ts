@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Content } from '../src/content/portfolio.ts';
+import { idOf, STANDING, type Content, type Own } from '../src/content/portfolio.ts';
 import { drawn } from '../src/letters.ts';
 
 /**
@@ -12,6 +12,7 @@ const lines = z.array(text).max(100).transform((all) => all.filter(Boolean));
 const hidden = z.boolean().optional().transform((is) => is || undefined);
 const post = z.object({ what: text, where: text, when: text, body: lines, hidden });
 const list = <T extends z.ZodType>(of: T) => z.array(of).max(100);
+const links = list(z.object({ label: text, href: text })).transform((all) => all.filter((l) => l.label || l.href));
 
 export const SHAPE = z.object({
   site: z.object({ title: text, description: text, share: text }),
@@ -20,9 +21,7 @@ export const SHAPE = z.object({
   experience: list(post),
   projects: list(
     z.object({
-      name: text, year: text, summary: text, role: text, body: lines, skills: lines,
-      links: list(z.object({ label: text, href: text })).transform((all) => all.filter((l) => l.label || l.href)),
-      image: text, hidden,
+      name: text, year: text, summary: text, role: text, body: lines, skills: lines, links, image: text, hidden,
     }),
   ),
   awards: list(z.object({ what: text, event: text, by: text, note: text, when: text, project: text, hidden })),
@@ -30,10 +29,11 @@ export const SHAPE = z.object({
   band: lines,
   contact: list(z.object({ label: text, value: text, href: text, hidden })),
   phone: text,
+  own: list(z.object({ name: text, pad: z.number().int().min(0).max(3).nullable(), entries: list(post.extend({ image: text, links })), hidden })).optional().transform((all) => (all?.length ? all : undefined)),
 }) satisfies z.ZodType<Content>;
 
 /** The parts of the panel, in the order of the site. */
-export const PARTS = ['about', 'education', 'experience', 'projects', 'awards', 'skills', 'contact', 'google'] as const;
+export const PARTS = ['about', 'education', 'experience', 'projects', 'awards', 'skills', 'contact', 'own', 'google'] as const;
 export type Part = (typeof PARTS)[number];
 
 export interface Problem {
@@ -47,6 +47,10 @@ export interface Problem {
 export const PROJECT_KEYS = 12;
 export const GROUP_KEYS = 4;
 
+/** For the sections the owner adds: a name has to go on a lamp and a button, and every one takes a row of a board. */
+const NAME_FITS = 24; // letters
+export const CITY_FITS = 4;
+
 /** Six lines of it stand clear of the band of skills on a laptop. */
 const SUMMARY_FITS = 220; // letters
 
@@ -56,7 +60,27 @@ const shown = <T extends { readonly hidden?: boolean }>(all: readonly T[]): T[] 
 
 const repeated = (all: readonly string[]): string | undefined => all.find((v, i) => all.indexOf(v) !== i);
 
+/** How much there is to read in it, without the addresses and what is hidden. */
+function letters(of: unknown): number {
+  if (typeof of === 'string') return of.length;
+  if (typeof of !== 'object' || of === null || ('hidden' in of && of.hidden)) return 0;
+  return Object.entries(of).reduce((sum, [key, value]) => sum + (key === 'href' || key === 'image' ? 0 : letters(value)), 0);
+}
+
+/** Which of the four places has the least to read: that is where the next section goes. */
+export function quietest(c: Content, next?: Own): number {
+  const read = [[c.profile.summary, c.profile.about, c.skills], [c.education, c.experience], c.projects, [c.awards, c.contact]].map(letters);
+  for (const s of c.own ?? []) if (s !== next && s.pad !== null) read[s.pad] += letters(s);
+  return read.indexOf(Math.min(...read));
+}
+
+/** Without these there would be a hole on the page, or words on it that are meant for the owner. By the names they have in the panel. */
+const NEEDED = {
+  education: { what: 'what' }, experience: { what: 'what' }, projects: { name: 'name' }, awards: { event: 'event', what: 'place' }, skills: { name: 'name' }, contact: { label: 'name', value: 'shown as' }, own: { name: 'name' },
+} as const satisfies Partial<Record<Part, Readonly<Record<string, string>>>>;
+
 export function check(c: Content): Problem[] {
+  const own = c.own ?? [];
   const found: Problem[] = [];
   const stop = (part: Part, text: string) => found.push({ part, text, stop: true });
   const note = (part: Part, text: string) => found.push({ part, text });
@@ -64,25 +88,34 @@ export function check(c: Content): Problem[] {
     if (href && !LINK.test(href)) stop(part, `The link of "${of}" has to start with https:// or mailto:`);
   };
 
-  if (!c.profile.name) stop('about', 'Your name is empty');
+  for (const [key, label] of [['name', 'name'], ['role', 'in a few words'], ['summary', 'short']] as const) if (!c.profile[key]) stop('about', `"${label}" is empty`);
   // It stands on the start screen in letters that are drawn one by one. Every other title can be typed instead.
   const missing = [...new Set(c.profile.name.toUpperCase())].filter((letter) => !drawn(letter));
   if (missing.length) stop('about', `Your name cannot have ${missing.join(' ')} in it: there is no 3D letter for that yet`);
   if (c.profile.summary.length > SUMMARY_FITS) note('about', `The short text has ${c.profile.summary.length} letters. Over ${SUMMARY_FITS} it runs into the helicopter on the start screen`);
   if (!c.site.title) stop('google', 'The title is empty');
 
-  const lists = [
-    ['education', c.education, (i: number) => c.education[i].what],
-    ['experience', c.experience, (i: number) => c.experience[i].what],
-    ['projects', c.projects, (i: number) => c.projects[i].name],
-    ['awards', c.awards, (i: number) => c.awards[i].event && c.awards[i].what],
-    ['skills', c.skills, (i: number) => c.skills[i].name],
-    ['contact', c.contact, (i: number) => c.contact[i].label],
-  ] as const;
-  for (const [part, all, name] of lists) {
-    if (shown<{ hidden?: boolean }>(all).length === 0) stop(part, 'The site needs at least one here that is not hidden');
-    all.forEach((v, i) => !v.hidden && !name(i) && stop(part, `Number ${i + 1} has no name yet. Give it one, or hide it`));
+  const filled = (part: Part, of: string, all: readonly { readonly hidden?: boolean }[], needed: Readonly<Record<string, string>>) =>
+    all.forEach((v, i) => {
+      for (const [key, label] of Object.entries(needed)) if (!v.hidden && !(v as Readonly<Record<string, unknown>>)[key]) stop(part, `${of}${i + 1}: "${label}" is empty. Fill it in, or hide this one`);
+    });
+  for (const [part, needed] of Object.entries(NEEDED) as [keyof typeof NEEDED, Readonly<Record<string, string>>][]) {
+    const all: readonly { readonly hidden?: boolean }[] = c[part] ?? [];
+    if (part !== 'own' && shown(all).length === 0) stop(part, 'The site needs at least one here that is not hidden');
+    filled(part, 'Number ', all, needed);
   }
+
+  for (const s of shown(own)) {
+    const of = s.name || 'The new one';
+    if (shown(s.entries).length === 0) stop('own', `${of}: there is nothing in it yet. Add an entry, or hide it`);
+    if (s.name.length > NAME_FITS) stop('own', `${of}: the name has ${s.name.length} letters. ${NAME_FITS} is the most there is room for on a button`);
+    filled('own', `${of}, number `, s.entries, { what: 'what' });
+    for (const e of s.entries) for (const l of e.links) link('own', l.label || e.what, l.href);
+  }
+  const names = [...STANDING.map((s) => s.label as string), ...own.map((s) => s.name).filter(Boolean)].map(idOf);
+  const twice = names.findIndex((id, i) => names.indexOf(id) !== i);
+  if (twice >= 0) stop('own', `There is a section called "${own.filter((s) => s.name)[twice - STANDING.length].name}" already`);
+  if (shown(own).filter((s) => s.pad !== null).length > CITY_FITS) stop('own', `The city has room for ${CITY_FITS} of them. Show the others on the page only`);
 
   // A project and a skill are found by their names.
   const project = repeated(c.projects.map((p) => p.name).filter(Boolean));

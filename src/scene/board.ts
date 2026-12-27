@@ -1,4 +1,4 @@
-import type { Award, SectionId } from '../content/portfolio';
+import type { Award, Own, SectionId } from '../content/portfolio';
 
 /** How words are put on the rows of a split-flap board. The panel in `admin/` shows the same rows, so nothing here is drawn or loaded. */
 export const COLUMNS = 26;
@@ -36,6 +36,9 @@ export function wrap(value: string, most: number): string[] {
   if (lines.length > most) lines[most - 1] = cut(`${lines[most - 1]} ${lines[most]}`, COLUMNS);
   return lines.slice(0, most);
 }
+
+/** What the owner has added has one row, at the foot of the board it is on: its name, and how much is in it. */
+export const ownRow = ({ name, entries }: Pick<Own, 'name' | 'entries'>, open: Open): Row => ends(name, `${entries.length}`, open);
 
 /** An award in two words or so, for a row of a board: as many whole words of the event as there is room for. */
 export function awardRow({ what, event }: Pick<Award, 'what' | 'event'>): readonly [event: string, what: string] {

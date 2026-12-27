@@ -1,6 +1,6 @@
 import { useEffect, useRef, type CSSProperties, type KeyboardEvent } from 'react';
 import { CHOICES } from '../content/cockpit';
-import { EDUCATION, EXPERIENCE, PAGES, PLACES, PROFILE, PROJECTS, SKILLS, type SectionId } from '../content/portfolio';
+import { EDUCATION, EXPERIENCE, OWN, PAGES, PLACES, PROFILE, PROJECTS, SKILLS, type SectionId } from '../content/portfolio';
 import { RAILS } from '../device';
 import { ENTRIES, padOf, pageOf, written } from '../store/library';
 import { flyTo, useCockpit } from '../store/useCockpit';
@@ -46,7 +46,7 @@ function Reading() {
   useEffect(() => {
     body.current?.focus({ preventScroll: true });
     body.current?.scrollTo(0, 0);
-    if (item > 0 || section === 'skills' || section === 'experience') body.current?.querySelector('[data-marked="true"]')?.scrollIntoView();
+    if (item > 0 || section !== pageOf(section)) body.current?.querySelector('[data-marked="true"]')?.scrollIntoView();
   }, [section, item]);
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -73,7 +73,13 @@ function Reading() {
             Close {!RAILS && <kbd>Space</kbd>}
           </button>
         </header>
-        <Content section={section} item={item} />
+        <Content section={section} item={OWN.some((s) => s.id === section) ? -1 : item} />
+        {OWN.map((s) => s.pad !== null && pageOf(s.id) === page && (
+          <section key={s.id} data-marked={section === s.id && item === 0}>
+            <h2 className="also">{s.name}</h2>
+            <Timeline of={s.entries} kind={s.name} marked={section === s.id ? item : undefined} />
+          </section>
+        ))}
       </div>
       <footer className="page__foot">
         {before ? <button type="button" className="pill pill--less" onClick={() => go(before)}>Back to {titleOf(before)}</button> : <span />}
@@ -103,9 +109,8 @@ function Reading() {
 function Content({ section, item }: { section: SectionId; item: number }) {
   const go = useGame.getState().open;
   // Two of the four hold two kinds of thing, one under the other.
-  switch (section) {
+  switch (pageOf(section)) {
     case 'about':
-    case 'skills':
       return (
         <div className="about">
           <h2>{ENTRIES.about[0].name}</h2>
@@ -148,7 +153,6 @@ function Content({ section, item }: { section: SectionId; item: number }) {
       );
     case 'awards':
       return <Awards marked={item} onProject={(i) => go('projects', i)} />;
-    case 'experience':
     case 'education':
       return (
         <>

@@ -6,7 +6,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import file from '../src/content/portfolio.json?raw';
 import { CONTROLS } from '../src/content/cockpit';
-import { check, GROUP_KEYS, inspect, PROJECT_KEYS } from './check';
+import type { Own } from '../src/content/portfolio';
+import { check, CITY_FITS, GROUP_KEYS, inspect, PROJECT_KEYS, quietest } from './check';
 import { desk } from './server';
 
 const real = JSON.parse(file);
@@ -31,14 +32,16 @@ describe('what is wrong with it', () => {
       expect(said(but((c) => c[part].forEach((v: { hidden?: boolean }) => (v.hidden = true)))), part).toContain(`stop ${part}: The site needs at least one here that is not hidden`);
     }
     expect(said(but((c) => (c.band = [' '])))).toContain('stop skills: The start screen needs at least one word');
-    expect(said(but((c) => (c.profile.name = '  ')))).toContain('stop about: Your name is empty');
+    expect(said(but((c) => (c.profile.name = '  ')))).toContain('stop about: "name" is empty');
     expect(said(but((c) => (c.profile.name = 'Q. Nanda')))).toContain('stop about: Your name cannot have Q . in it: there is no 3D letter for that yet');
   });
 
   it('stops a name that is there twice, or not at all', () => {
     expect(said(but((c) => (c.projects[1].name = c.projects[0].name)))[0]).toMatch(/^stop projects: Two projects are called/);
     expect(said(but((c) => c.skills[1].skills.push(c.skills[0].skills[0])))[0]).toMatch(/^stop skills: .* is in there twice$/);
-    expect(said(but((c) => (c.awards[0].event = '')))).toContain('stop awards: Number 1 has no name yet. Give it one, or hide it');
+    expect(said(but((c) => (c.awards[0].event = '')))).toContain('stop awards: Number 1: "event" is empty. Fill it in, or hide this one');
+    expect(said(but((c) => Object.assign(c.awards[0], { event: '', hidden: true }))).filter((s) => s.startsWith('stop'))).toEqual([]);
+    expect(said(but((c) => (c.contact[1].value = ' ')))).toContain('stop contact: Number 2: "shown as" is empty. Fill it in, or hide this one');
   });
 
   it('stops a link that leads nowhere, or runs something', () => {
@@ -50,6 +53,42 @@ describe('what is wrong with it', () => {
     expect(said(but((c) => (c.projects[0].skills = ['Knitting'])))).toContain('note projects: Anchor: "Knitting" is not in Skills');
     expect(said(but((c) => (c.projects[0].hidden = true))).filter((s) => s.startsWith('note awards'))).toHaveLength(2);
     expect(said(but((c) => (c.projects = Array.from({ length: 13 }, (_, i) => ({ ...c.projects[0], name: `P${i}` })))))[0]).toMatch(/^note projects: The cockpit has keys for the first 12/);
+  });
+
+  const own = (name: string, more: object = {}): Own => ({ name, pad: null, entries: [{ what: 'One', where: '', when: '', body: [], image: '', links: [] }], ...more });
+
+  it('takes a section of the owner, once there is something in it', () => {
+    const problems = (...all: Own[]) => said(but((c) => (c.own = all))).filter((s) => s.startsWith('stop'));
+    expect(problems(own('Volunteering'), own('Talks', { pad: 3 }))).toEqual([]);
+    expect(problems(own('', { entries: [] }))).toEqual(['stop own: Number 1: "name" is empty. Fill it in, or hide this one', 'stop own: The new one: there is nothing in it yet. Add an entry, or hide it']);
+    expect(problems(own('', { entries: [], hidden: true }))).toEqual([]);
+    expect(problems(own('Talks', { entries: [...own('').entries, { ...own('').entries[0], what: '', links: [{ label: 'X', href: 'x.y' }] }] }))).toEqual([
+      'stop own: Talks, number 2: "what" is empty. Fill it in, or hide this one', 'stop own: The link of "X" has to start with https:// or mailto:',
+    ]);
+    // They would have the same address, and the search in the cockpit goes by the name.
+    expect(problems(own('Talks'), own('talks'))).toEqual(['stop own: There is a section called "talks" already']);
+    expect(problems(own('Talks'), own('Achievements'))).toEqual(['stop own: There is a section called "Achievements" already']);
+    expect(problems(own('A name that is far too long for it'))[0]).toMatch(/the name has 34 letters. 24 is the most/);
+    const many = Array.from({ length: CITY_FITS + 1 }, (_, i) => own(`N${i}`, { pad: 1 }));
+    expect(problems(...many)).toEqual([`stop own: The city has room for ${CITY_FITS} of them. Show the others on the page only`]);
+    expect(problems(...many.slice(1), { ...many[0], pad: null })).toEqual([]);
+    expect(problems(own('X', { pad: 4 }))).toEqual(['stop own: Something here is too long']);
+  });
+
+  it('goes to the place with the least to read, and what is added there counts', () => {
+    const bare = but((c) => {
+      for (const part of ['education', 'experience', 'projects', 'awards', 'contact']) c[part] = c[part].slice(0, 1);
+      c.awards[0].note = 'x'.repeat(3000);
+      c.education[0].body = [];
+      c.experience[0].body = ['x'.repeat(2000)];
+      c.experience[0].hidden = true;
+    });
+    expect(quietest(bare)).toBe(1);
+    const talks = own('Talks', { pad: 1, entries: [{ ...own('').entries[0], body: ['x'.repeat(4000)] }] });
+    expect(quietest({ ...bare, own: [talks] })).not.toBe(1);
+    // It does not count itself, and nothing that is hidden or on the page only.
+    expect(quietest({ ...bare, own: [talks] }, talks)).toBe(1);
+    for (const as of [{ hidden: true }, { pad: null }]) expect(quietest({ ...bare, own: [{ ...talks, ...as }] })).toBe(1);
   });
 
   it('counts the keys there are', () => {
@@ -193,6 +232,10 @@ describe('the server of the panel', () => {
 
     // Hidden is not gone. Nothing outside its own files is touched, whatever a field says.
     ({ base } = await ask('save', { content: but((c) => Object.assign(c.projects[0], { image: picture.url, hidden: true })), base }));
+    expect(existsSync(there)).toBe(true);
+    // In a section of the owner's own as well.
+    const mine = { name: 'Talks', pad: null, entries: [{ what: 'One', where: '', when: '', body: [], image: picture.url, links: [] }] };
+    ({ base } = await ask('save', { content: but((c) => (c.own = [mine])), base }));
     expect(existsSync(there)).toBe(true);
     ({ base } = await ask('save', { content: but((c) => (c.projects[0].image = '/../src/content/portfolio.json')), base }));
     expect(existsSync(there)).toBe(false);

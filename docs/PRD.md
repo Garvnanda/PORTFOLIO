@@ -79,6 +79,7 @@ with the same care as the sim.
 - The panel shows real content before anything is opened: the section, a project, a skill group, a job
 - A skill leads to the projects that used it. The computer searches everything written
 - Everything comes from one file, `content/portfolio.json`
+- The owner can add sections. Up to four of them are in the city, each at the helipad with the least to read
 - At rest the screen has on it the bar, what the pilot says and five small buttons at the bottom right; on a pad, one button as well.
 - Those are the hour, the weather, the sound, the view (three, and the best one for right now) and the next helipad. A click is the next one along, and the picture on the
   button acts it out. The last opens a list of the four pads. The name slides out for the mouse, the keyboard and a tap.

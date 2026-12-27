@@ -1,7 +1,8 @@
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import type { Award, Content, Post, Project } from '../src/content/portfolio';
-import { awardRow, COLUMNS, ends, ROWS } from '../src/scene/board';
+import { PLACES, type Award, type Content, type Own, type OwnPost, type Post, type Project } from '../src/content/portfolio';
+import { awardRow, COLUMNS, ends, ownRow, ROWS } from '../src/scene/board';
+import { quietest } from './check';
 
 /**
  * One kind of form for everything on the site there can be more of: a row for each, and under the
@@ -14,16 +15,16 @@ let ids = 0;
 export type Item = { readonly [ID]?: number; readonly hidden?: boolean; readonly [key: string]: unknown };
 export const marked = <T extends object>(value: T): T => ({ ...value, [ID]: ++ids });
 
-export type ListPart = 'education' | 'experience' | 'projects' | 'awards' | 'skills' | 'contact';
+export type ListPart = 'education' | 'experience' | 'projects' | 'awards' | 'skills' | 'contact' | 'own';
 
 interface Field {
   readonly key: string;
   readonly label: string;
-  readonly kind?: 'text' | 'long' | 'paragraphs' | 'lines' | 'links' | 'skills' | 'project' | 'picture';
+  readonly kind?: 'text' | 'long' | 'paragraphs' | 'lines' | 'links' | 'skills' | 'project' | 'picture' | 'where' | 'entries';
   readonly help?: string;
   readonly choices?: readonly string[];
 }
-interface Kind {
+export interface Kind {
   readonly one: string;
   readonly blank: object;
   /** Where a new one goes: what has a date has the newest first. */
@@ -46,6 +47,20 @@ const POST = (one: string): Kind => ({
     { key: 'body', label: 'text', kind: 'paragraphs' },
   ],
 });
+
+/** What is in a section of the owner's own: the same as a study, with a picture and links. */
+const ENTRY: Kind = {
+  ...POST('entry'),
+  blank: { what: '', where: '', when: '', body: [], image: '', links: [] } satisfies OwnPost,
+  fields: [
+    { key: 'what', label: 'what' },
+    { key: 'where', label: 'where', help: 'Only if it has a place' },
+    { key: 'when', label: 'when', help: 'Only if it has a date' },
+    { key: 'body', label: 'text', kind: 'paragraphs' },
+    { key: 'links', label: 'links', kind: 'links', help: 'Without an address it is shown as plain text' },
+    { key: 'image', label: 'picture', kind: 'picture' },
+  ],
+};
 
 export const LISTS: Readonly<Record<ListPart, Kind>> = {
   education: POST('study'),
@@ -105,19 +120,38 @@ export const LISTS: Readonly<Record<ListPart, Kind>> = {
       { key: 'href', label: 'goes to', help: 'Starts with https:// or mailto:' },
     ],
   },
+  own: {
+    one: 'section',
+    blank: { name: '', pad: null, entries: [] } satisfies Own,
+    first: false,
+    name: 'name',
+    side: (v) => `${(v.entries as Item[]).length} in it, ${v.pad === null ? 'page only' : 'page and city'}`,
+    fields: [
+      { key: 'name', label: 'name', help: 'Its title, like Volunteering' },
+      { key: 'pad', label: 'shown', kind: 'where' },
+      { key: 'entries', label: 'in it', kind: 'entries' },
+    ],
+  },
 };
 
 const inUse = (all: readonly Item[]) => all.filter((v) => !v.hidden);
 
 /** The row it gets on the board in the city, exactly as it is there, or why there is none. */
-function boardRow(part: ListPart, c: Content, item: Item): { text: string; whole: boolean } | null {
+export function boardRow(part: ListPart, c: Content, item: Item): { text: string; whole: boolean } | null {
   if (item.hidden || part === 'skills' || part === 'contact') return null;
+  if (part === 'own') {
+    const { name, pad, entries } = item as unknown as Own;
+    const { text } = ownRow({ name, entries: entries.filter((e) => !e.hidden) }, null);
+    return pad === null ? null : { text, whole: !text.includes('..') };
+  }
   const nth = inUse(c[part] as unknown as readonly Item[]).indexOf(item);
   const [row, before, all] =
     part === 'projects' ? [ends(`${nth + 1} ${item.name}`, String(item.year), null), 0, inUse(c.projects as unknown as readonly Item[]).length]
     : part === 'awards' ? [ends(...awardRow(item as unknown as Award), null), 0, 0]
     : [ends(String(item.what), String(item.when), null), part === 'experience' ? inUse(c.education as unknown as readonly Item[]).length : 0, inUse([...c.education, ...c.experience] as unknown as readonly Item[]).length];
-  const room = all > ROWS ? ROWS - 1 : ROWS;
+  const pad = part === 'projects' ? 2 : part === 'awards' ? 3 : 1;
+  const rows = ROWS - (c.own ?? []).filter((s) => !s.hidden && s.pad === pad).length;
+  const room = all > rows ? rows - 1 : rows;
   return before + nth < room ? { text: row.text, whole: !row.text.includes('..') } : { text: '', whole: false };
 }
 
@@ -286,6 +320,35 @@ export function FileField({ label, value, accept, name, upload, onChange, help }
   );
 }
 
+const NTH = ['first', 'second', 'third', 'fourth'];
+
+/** On the page only, or in the city as well. Where in the city is not asked: it goes to the place with the least to read. */
+function Where({ label, content, item, onChange }: { label: string; content: Content; item: Own; onChange: (to: number | null) => void }) {
+  const { pad } = item;
+  return (
+    <div className="field">
+      <span className="field__label">{label}</span>
+      <div>
+        <div className="either" role="group" aria-label="Where it is shown">
+          <button type="button" className="act" aria-pressed={pad === null} onClick={() => onChange(null)}>on the page only</button>
+          <button type="button" className="act" aria-pressed={pad !== null} onClick={() => pad === null && onChange(quietest(content, item))}>also in the city</button>
+        </div>
+        <p className="help" role="status">{pad === null ? 'On the plain page, after Skills' : `On the plain page, and at the ${NTH[pad]} helipad under ${PLACES[pad]}, which had the least to read`}</p>
+      </div>
+    </div>
+  );
+}
+
+/** A list in a list, with one open at a time as well. */
+function Entries(props: Omit<ListProps, 'open' | 'onOpen'>) {
+  const [open, setOpen] = useState<number | null>(null);
+  return (
+    <div className="entries">
+      <List {...props} open={open} onOpen={setOpen} />
+    </div>
+  );
+}
+
 // --- The list --------------------------------------------------------------
 
 /** What is moved goes there, for whoever has not asked for less of that. */
@@ -294,9 +357,12 @@ function smoothly(change: () => void): void {
   else document.startViewTransition(() => flushSync(change));
 }
 
-export function List({ part, content, open, onOpen, onChange, onRename, upload, children }: {
-  part: ListPart;
+interface ListProps {
+  kind: Kind;
+  items: readonly Item[];
   content: Content;
+  /** What it says on the board about the one that is open. */
+  board?: (item: Item) => ReturnType<typeof boardRow>;
   /** The one that is open, by its ID. */
   open: number | null;
   onOpen: (id: number | null) => void;
@@ -305,9 +371,9 @@ export function List({ part, content, open, onOpen, onChange, onRename, upload, 
   onRename: (what: 'project' | 'skill', from: string, to: string) => void;
   upload: Upload;
   children?: ReactNode;
-}) {
-  const kind = LISTS[part];
-  const items = content[part] as unknown as readonly Item[];
+}
+
+export function List({ kind, items, content, board, open, onOpen, onChange, onRename, upload, children }: ListProps) {
   const [asked, setAsked] = useState<number | null>(null);
   const [added, setAdded] = useState<number | null>(null);
   const adder = useRef<HTMLButtonElement>(null);
@@ -352,7 +418,16 @@ export function List({ part, content, open, onOpen, onChange, onRename, upload, 
       case 'skills':
         return <Words key={f.key} {...shared} value={value as string[]} choices={skills} onChange={set} />;
       case 'picture':
-        return <FileField key={f.key} {...shared} value={String(value)} accept="image/*" name={String(item.name)} upload={upload} onChange={set} />;
+        return <FileField key={f.key} {...shared} value={String(value)} accept="image/*" name={String(item[kind.name])} upload={upload} onChange={set} />;
+      case 'where':
+        return <Where key={f.key} label={f.label} content={content} item={item as unknown as Own} onChange={set} />;
+      case 'entries':
+        return (
+          <Entries
+            key={f.key} kind={ENTRY} items={value as Item[]} content={content} onRename={onRename} upload={upload}
+            onChange={(to) => onChange((now) => now.map((v) => (v[ID] === id ? { ...v, [f.key]: to(v[f.key] as Item[]) } : v)))}
+          />
+        );
       case 'project': {
         const names = content.projects.map((p) => p.name).filter(Boolean);
         const all = value && !names.includes(String(value)) ? [String(value), ...names] : names;
@@ -370,7 +445,7 @@ export function List({ part, content, open, onOpen, onChange, onRename, upload, 
         return (
           <Text
             key={f.key} {...shared} long={f.kind === 'long'} choices={f.choices} value={String(value)} focus={id === added && f === kind.fields[0]} onChange={set}
-            onDone={part === 'projects' && f.key === 'name' ? (from, to) => from.trim() && to.trim() && onRename('project', from.trim(), to.trim()) : undefined}
+            onDone={kind === LISTS.projects && f.key === 'name' ? (from, to) => from.trim() && to.trim() && onRename('project', from.trim(), to.trim()) : undefined}
           />
         );
     }
@@ -384,7 +459,7 @@ export function List({ part, content, open, onOpen, onChange, onRename, upload, 
           const id = item[ID]!;
           const name = String(item[kind.name]) || `new ${kind.one}`;
           const isOpen = open === id;
-          const row = isOpen ? boardRow(part, content, item) : null;
+          const row = isOpen ? board?.(item) : null;
           return (
             <li key={id} className="item" data-open={isOpen} data-hidden={item.hidden === true} style={{ viewTransitionName: `item-${id}` }}>
               <div className="item__row">

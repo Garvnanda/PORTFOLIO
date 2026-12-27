@@ -67,6 +67,21 @@ export interface Post extends Item {
   readonly body: readonly string[];
 }
 
+/** The same with something to look at and somewhere to go. Here nothing but `what` has to be there. */
+export interface OwnPost extends Post {
+  /** File in `public/`, or empty for none. */
+  readonly image: string;
+  readonly links: readonly Link[];
+}
+
+/** A section the owner has added. It is laid out like the studies, whatever is in it. */
+export interface Own extends Item {
+  readonly name: string;
+  /** Which of the four places it is kept at. `null`: it is on the plain page and not in the city. */
+  readonly pad: number | null;
+  readonly entries: readonly OwnPost[];
+}
+
 export interface Contact extends Item {
   readonly label: string;
   readonly value: string;
@@ -99,6 +114,8 @@ export interface Content {
    * wants it there for whoever looks for it, and not on show. Empty, there is no such line.
    */
   readonly phone: string;
+  /** After all the others, in this order. The file does not have it for as long as there are none. */
+  readonly own?: readonly Own[];
 }
 
 const content: Content = data;
@@ -122,11 +139,11 @@ export const WON = 'Winner';
 export const SKY_AT: { readonly name: string; readonly latitude: number; readonly longitude: number } | null = { name: 'New Delhi', latitude: 28.6, longitude: 77.2 };
 
 /**
- * What there is to read, in the order it is read, and which of the four places in the city
+ * What there always is to read, in the order it is read, and which of the four places in the city
  * it is kept at: see `PADS` in `sim/pad.ts`. The first of the sections at a place is what
  * the place is called.
  */
-export const SECTIONS = [
+export const STANDING = [
   { id: 'about', label: 'ABOUT', pad: 0 },
   { id: 'education', label: 'EDUCATION', pad: 1 },
   { id: 'experience', label: 'EXPERIENCE', pad: 1 },
@@ -135,7 +152,17 @@ export const SECTIONS = [
   { id: 'skills', label: 'SKILLS', pad: 0 },
   { id: 'contact', label: 'CONTACT', pad: 3 },
 ] as const;
-export type SectionId = (typeof SECTIONS)[number]['id'];
+
+/** Its address on the plain page. The start keeps it apart from the ones above. */
+export const idOf = (name: string): `my-${string}` => `my-${name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-')}`;
+export const OWN = (content.own ?? []).map((s) => ({ ...s, id: idOf(s.name) }));
+
+export type SectionId = (typeof STANDING)[number]['id'] | (typeof OWN)[number]['id'];
+/** Everything there is in the city. What the owner has added comes last: what has been read is remembered by number. */
+export const SECTIONS: readonly { readonly id: SectionId; readonly label: string; readonly pad: number }[] = [
+  ...STANDING,
+  ...OWN.flatMap(({ id, name, pad }) => (pad === null ? [] : [{ id, label: name.toUpperCase(), pad }])),
+];
 
 /** The pages there are, in the order they are read: the first at each of the four places, and how to get in touch. */
 export const PAGES = ['about', 'education', 'projects', 'awards', 'contact'] as const satisfies readonly SectionId[];

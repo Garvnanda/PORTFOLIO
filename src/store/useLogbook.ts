@@ -10,7 +10,11 @@ export interface Logbook {
   flights: number;
   /** Best score per pad, null until it has been landed at. */
   best: (number | null)[];
-  /** Which sections have been opened, in the order of SECTIONS. */
+  /**
+   * Which sections have been opened, in the order of SECTIONS.
+   * ponytail: by number, so when the owner puts sections of their own in another order, a visitor who comes back can find the
+   * wrong one of those marked as read. By id if that ever matters.
+   */
   read: boolean[];
   /** Every control that has been worked at least once, by number, in the order they were found. */
   tried: readonly number[];

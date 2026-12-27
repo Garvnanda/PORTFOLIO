@@ -14,6 +14,23 @@ owner for four things, and on nothing else:
 
 ---
 
+## 2026-12-27: sections of the owner's own, step 2
+
+- **"Will add one more section even if possible."** In the panel, under "own sections": a name, and entries with title, place, date,
+  text, links and a picture, laid out like Education. For each section the owner says whether it is on the plain page only or in the
+  city as well. Which helipad is not asked: it is the one with the least to read, worked out when it is put in the city, and it
+  stays there.
+- In the city it is a section like the others: a row at the foot of the board, a name in the bar, a lamp, a stop on the knob, in the
+  search, read aloud, and on the page of its helipad under what is there. Four at most, because each takes a row of a board.
+- They come after all the others. Nothing that was there has moved, and with none of them the site is as it was.
+- **What is left empty is left out now.** A study without a place said "Where it was goes here." to visitors. What cannot be left out,
+  such as the short text about the owner, the panel does not save empty.
+- The last row of the Education board, when there is more than fits, opened a study that does not exist. It opens the first that is not
+  on the board.
+- Built and tested in a copy: the owner had the panel open in this folder at the time.
+
+---
+
 ## 2026-12-27: a panel for the owner, step 1
 
 - **"Let's make an admin panel that will handle all of it: add, remove anything, change content on my behalf."** `npm run admin`. The

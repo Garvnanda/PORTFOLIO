@@ -1,9 +1,9 @@
 import { StrictMode, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
-import type { Content } from '../src/content/portfolio';
+import { idOf, type Content } from '../src/content/portfolio';
 import { inspect, PARTS, type Part } from './check';
-import { FileField, ID, List, LISTS, marked, Several, Text, Words, type Item, type ListPart } from './List';
+import { boardRow, FileField, ID, List, LISTS, marked, Several, Text, Words, type Item, type ListPart } from './List';
 
 /** The panel: `server.ts` says what it is for. The words are here until they are saved, and the server has a copy. */
 
@@ -38,7 +38,7 @@ interface Kept {
 type State = ({ readonly open: true } & Kept) | { readonly open: false; readonly first: boolean };
 
 const NAMES: Readonly<Record<Part, string>> = {
-  about: 'about', education: 'education', experience: 'experience', projects: 'projects', awards: 'achievements', skills: 'skills', contact: 'contact', google: 'google',
+  about: 'about', education: 'education', experience: 'experience', projects: 'projects', awards: 'achievements', skills: 'skills', contact: 'contact', own: 'own sections', google: 'google',
 };
 const SAID: Readonly<Record<Part, string>> = {
   about: 'Who you are. Shown on the start screen, at the first helipad and at the top of the plain page.',
@@ -48,6 +48,7 @@ const SAID: Readonly<Record<Part, string>> = {
   awards: 'At the fourth helipad, in this order.',
   skills: 'At the first helipad, under About.',
   contact: 'At the fourth helipad, and at the top of the plain page.',
+  own: 'Sections you add yourself, laid out like Education. After all the others, in this order.',
   google: 'What Google shows, and what LinkedIn or WhatsApp show under a link to the site.',
 };
 /** Google cuts what is longer than about this. */
@@ -57,9 +58,9 @@ const DESCRIPTION_FITS = 160;
 const isList = (part: Part): part is ListPart => part in LISTS;
 const same = (content: unknown): string => JSON.stringify(inspect(content).content);
 const withIds = (c: Content): Content => ({
-  ...c, education: c.education.map(marked), experience: c.experience.map(marked), projects: c.projects.map(marked), awards: c.awards.map(marked), skills: c.skills.map(marked), contact: c.contact.map(marked),
+  ...c, education: c.education.map(marked), experience: c.experience.map(marked), projects: c.projects.map(marked), awards: c.awards.map(marked), skills: c.skills.map(marked), contact: c.contact.map(marked), own: (c.own ?? []).map((s) => marked({ ...s, entries: s.entries.map(marked) })),
 });
-const itemsOf = (c: Content, part: ListPart) => c[part] as unknown as readonly Item[];
+const itemsOf = (c: Content, part: ListPart) => (c[part] ?? []) as unknown as readonly Item[];
 
 function App() {
   const [state, setState] = useState<State | null>(null);
@@ -283,7 +284,7 @@ function Desk({ start, visit, onShut }: { start: Kept; visit: number; onShut: ()
           </>
         )}
         {isList(part) && (
-          <List part={part} content={c} open={open} onOpen={setOpen} onRename={rename} upload={upload} onChange={(to) => setC((all) => ({ ...all, [part]: to(itemsOf(all, part)) }))}>
+          <List kind={LISTS[part]} items={itemsOf(c, part)} content={c} board={(item) => boardRow(part, c, item)} open={open} onOpen={setOpen} onRename={rename} upload={upload} onChange={(to) => setC((all) => ({ ...all, [part]: to(itemsOf(all, part)) }))}>
             {part === 'skills' && (
               <Words label="start screen" value={c.band} onChange={(band) => setC((all) => ({ ...all, band }))} help="The words that go by behind the helicopter. Short ones of much the same length look best" />
             )}
@@ -351,6 +352,7 @@ const itemAt = (c: Content, part: Part, open: number | null): number => (isList(
 
 /** Where on the plain page it is. */
 function anchor(c: Content, part: Part, nth: number): string {
+  if (part === 'own') return idOf([c.own?.[nth], ...(c.own ?? [])].find((s) => s && !s.hidden)?.name ?? '');
   if (nth < 0 || (part !== 'projects' && part !== 'awards') || c[part][nth].hidden) return part;
   return `${part === 'projects' ? 'project' : 'award'}-${c[part].slice(0, nth).filter((v) => !v.hidden).length + 1}`;
 }

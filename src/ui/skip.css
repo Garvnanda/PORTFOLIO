@@ -261,7 +261,7 @@ html[data-route='page'] {
     gap: 12px;
   }
   #about,
-  #education .timeline {
+  .leg--cards .timeline {
     grid-template-columns: 1.62fr 1fr;
   }
   #about h2 {
@@ -269,16 +269,31 @@ html[data-route='page'] {
     margin-bottom: clamp(10px, 1.8vw, 26px);
   }
   .leg#about p,
-  .timeline li {
+  .timeline > li {
     max-width: none;
     margin: 0;
     padding: 26px 28px;
     background: var(--slate);
   }
   .leg#about .lead,
-  #education li:first-child {
+  .leg--cards .timeline > li:first-child {
     grid-row: span 2;
     align-content: end;
+  }
+  /* However many there are, there is no hole at the end. */
+  .leg--cards .timeline > li:first-child:last-child,
+  .leg--cards .timeline > li:nth-child(even):last-child {
+    grid-column: 1 / -1;
+  }
+  .leg--cards .timeline > li:nth-child(2):last-child {
+    grid-row: span 2;
+    grid-column: auto;
+  }
+  .leg .timeline img {
+    width: 100%;
+    max-height: 420px;
+    margin: 4px 0 16px;
+    object-fit: cover;
   }
   .leg#about .lead,
   #experience li:first-child {
@@ -286,7 +301,7 @@ html[data-route='page'] {
     color: var(--ink);
   }
   .leg#about .lead ~ p:last-child,
-  #education li:first-child {
+  .leg--cards .timeline > li:first-child {
     background: var(--paper);
     color: var(--ink);
   }
@@ -297,7 +312,7 @@ html[data-route='page'] {
     line-height: 1.16;
     letter-spacing: -0.02em;
   }
-  #education li {
+  .leg--cards .timeline > li {
     display: flex;
     flex-direction: column;
     gap: 14px;
@@ -314,7 +329,7 @@ html[data-route='page'] {
     letter-spacing: -0.02em;
   }
   #experience .timeline h3,
-  #education li:first-child h3 {
+  .leg--cards .timeline > li:first-child h3 {
     font-size: clamp(27px, 3.4vw, 44px);
   }
   .leg .timeline p:last-child {
@@ -344,7 +359,7 @@ html[data-route='page'] {
   }
   @media (max-width: 760px) {
     #about,
-    #education .timeline,
+    .leg--cards .timeline,
     #experience li {
       grid-template-columns: minmax(0, 1fr);
     }
@@ -387,7 +402,7 @@ html[data-route='page'] {
   .plate__index {
     display: none;
   }
-  .timeline li {
+  .timeline > li {
     display: grid;
     grid-template-columns: 170px minmax(0, 1fr);
     padding: 16px 0;

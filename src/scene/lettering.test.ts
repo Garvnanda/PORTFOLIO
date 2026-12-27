@@ -1,12 +1,12 @@
 import { expect, test } from 'vitest';
 import { ShapeGeometry } from 'three';
-import { PLACES, SECTIONS } from '../content/portfolio';
+import { PLACES, STANDING } from '../content/portfolio';
 import { drawn, setLine } from '../letters';
 import { ENTRIES } from '../store/library';
 import { TIMES } from '../store/useSettings';
 import { outlines } from './lettering';
 
-const SAID = [ENTRIES.about[0].name, ...TIMES, ...SECTIONS.map((s) => s.label), ...PLACES].map((t) => t.toUpperCase());
+const SAID = [ENTRIES.about[0].name, ...TIMES, ...STANDING.map((s) => s.label), ...PLACES].map((t) => t.toUpperCase());
 
 test('every letter the start screen, the roofs and the titles have to say is drawn', () => {
   expect([...new Set(SAID.join(''))].filter((l) => !drawn(l))).toEqual([]);

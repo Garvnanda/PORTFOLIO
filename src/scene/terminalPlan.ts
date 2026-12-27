@@ -1,8 +1,8 @@
 import { BufferGeometry, ExtrudeGeometry, Float32BufferAttribute, Vector3, type Color } from 'three';
-import { AWARDS, EDUCATION, EXPERIENCE, PLACES, PROFILE, PROJECTS, SKILLS, WON, type SectionId } from '../content/portfolio';
+import { AWARDS, EDUCATION, EXPERIENCE, OWN, PLACES, PROFILE, PROJECTS, SKILLS, WON } from '../content/portfolio';
 import { setLine } from '../letters';
 import { ENTRIES, written } from '../store/library';
-import { awardRow, COLUMNS, cut, ends, ROWS, wrap, type Open, type Row } from './board';
+import { awardRow, COLUMNS, cut, ends, ownRow, ROWS, wrap, type Open, type Row } from './board';
 import { HALL } from './city';
 import { outlines } from './lettering';
 import { hex, MeshBuilder } from './meshKit';
@@ -19,6 +19,10 @@ import { lit } from './surface';
 
 // --- What the board says --------------------------------------------------
 
+/** What the owner has added at each of the four, under the rest. */
+const ADDED = PLACES.map((_, pad) => OWN.filter((s) => s.pad === pad).map((s) => ownRow(s, { section: s.id, item: 0 })));
+const room = (pad: number): number => ROWS - ADDED[pad].length;
+
 function about(): Row[] {
   const open: Open = { section: 'about', item: 0 };
   const line = (text: string, paler: boolean): Row => ({ text, less: paler ? [0, COLUMNS] : [0, 0], open });
@@ -27,17 +31,17 @@ function about(): Row[] {
   // Whole ones only, and of the first group, which is the one it is about.
   const skills = (SKILLS[0]?.skills ?? []).map((s) => written(s)).filter(Boolean)
     .reduce((all, s) => (all.length + 1 + s.length > COLUMNS - 7 ? all : `${all} ${s}`.trim()), '');
-  const left = ROWS - rows.length - 1;
-  rows.push(...wrap(written(PROFILE.summary, 'One or two sentences on what you do go here'), left).map((t) => line(t, false)));
-  while (rows.length < ROWS - 1) rows.push(line('', false));
-  return [...rows, { ...ends('Skills', '', { section: 'skills', item: 0 }), text: cut(`SKILLS ${skills || 'ALL OF THEM'}`.toUpperCase(), COLUMNS), less: [7, COLUMNS] }];
+  const last = room(0) - 1;
+  rows.push(...wrap(written(PROFILE.summary, 'One or two sentences on what you do go here'), Math.max(last - rows.length, 0)).map((t) => line(t, false)));
+  while (rows.length < last) rows.push(line('', false));
+  return [...rows.slice(0, last), { ...ends('Skills', '', { section: 'skills', item: 0 }), text: cut(`SKILLS ${skills || 'ALL OF THEM'}`.toUpperCase(), COLUMNS), less: [7, COLUMNS] }];
 }
 
 /** A row each, and a second for as many as there is room for. What does not fit is still on the page, and the last row says how much that is. */
-function list(rows: readonly Row[], notes: readonly string[], what: string, section: SectionId): Row[] {
-  const spare = ROWS - rows.length;
+function list(rows: readonly Row[], notes: readonly string[], what: string, most: number): Row[] {
+  const spare = most - rows.length;
   if (spare >= 0) return rows.flatMap((r, i): Row[] => (i < spare ? [r, { text: cut(`  ${notes[i].toUpperCase()}`, COLUMNS), less: [0, COLUMNS], open: r.open }] : [r]));
-  return [...rows.slice(0, ROWS - 1), ends(`And ${rows.length - ROWS + 1} more ${what}`, '', { section, item: ROWS - 1 })];
+  return [...rows.slice(0, most - 1), ends(`And ${rows.length - most + 1} more ${what}`, '', rows[most - 1].open)];
 }
 
 const BLANK: Row = { text: '', less: [0, 0], open: null };
@@ -48,12 +52,12 @@ export const BOARDS: readonly (readonly Row[])[] = [
       ...EDUCATION.map((p, item) => ends(ENTRIES.education[item].name, written(p.when), { section: 'education', item })),
       ...EXPERIENCE.map((p, item) => ends(ENTRIES.experience[item].name, written(p.when), { section: 'experience', item })),
     ],
-    [...EDUCATION, ...EXPERIENCE].map((p) => written(p.where, 'Where it was')), 'here', 'education',
+    [...EDUCATION, ...EXPERIENCE].map((p) => written(p.where, 'Where it was')), 'here', room(1),
   ),
-  list(PROJECTS.map((p, item) => ends(`${item + 1} ${ENTRIES.projects[item].name}`, written(p.year), { section: 'projects', item })), PROJECTS.map((p) => written(p.summary, 'One line on what it is')), 'projects', 'projects'),
+  list(PROJECTS.map((p, item) => ends(`${item + 1} ${ENTRIES.projects[item].name}`, written(p.year), { section: 'projects', item })), PROJECTS.map((p) => written(p.summary, 'One line on what it is')), 'projects', room(2)),
   // The page has all of them, the board as many as there is room for.
-  AWARDS.slice(0, ROWS).map((a, item) => ({ ...ends(...awardRow(a), { section: 'awards', item }), gold: a.what === WON })),
-].map((rows) => Array.from({ length: ROWS }, (_, i) => rows[i] ?? BLANK));
+  AWARDS.slice(0, room(3)).map((a, item) => ({ ...ends(...awardRow(a), { section: 'awards', item }), gold: a.what === WON })),
+].map((rows, pad) => [...Array.from({ length: room(pad) }, (_, i) => rows[i] ?? BLANK), ...ADDED[pad]]);
 
 // --- What it is built of ---------------------------------------------------
 

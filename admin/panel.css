@@ -120,6 +120,10 @@ textarea { field-sizing: content; min-height: 3.1em; resize: none; }
 .file input::file-selector-button:hover { border-color: var(--sun); }
 .picture { display: block; width: min(320px, 100%); border-radius: 3px; }
 
+.either { display: flex; flex-wrap: wrap; gap: 4px; margin-left: -8px; }
+.entries { margin-bottom: 14px; padding-left: 16px; border-left: 1px solid var(--line); }
+.entries .list { margin-bottom: 0; }
+
 /* A row of the board in the city, flap by flap. */
 .flaps { display: flex; padding-top: 2px; overflow: hidden; }
 .flaps i { flex: 0 1 17px; min-width: 0; margin-right: 1px; padding: 3px 0; background: linear-gradient(#2b2f35 49%, #0a0b0d 49% 52%, #23262b 52%); color: var(--bright); font-style: normal; text-align: center; }

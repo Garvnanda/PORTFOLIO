@@ -1,4 +1,4 @@
-import { AWARDS, CONTACT, PHONE, PROJECTS, SKILLS, WON, type Link, type Post, type SectionId } from '../content/portfolio';
+import { AWARDS, CONTACT, OWN, PHONE, PROJECTS, SKILLS, WON, type Link, type OwnPost, type Post, type SectionId } from '../content/portfolio';
 import { ENTRIES, written } from '../store/library';
 
 /**
@@ -28,8 +28,8 @@ export function ProjectBody({ item, onSkill }: { item: number; onSkill?: (skill:
   const p = PROJECTS[item];
   return (
     <>
-      <p className="lead">{written(p.summary, 'One line on what it is goes here.')}</p>
-      <p className="when">{[written(p.year), written(p.role)].filter(Boolean).join(', ')}</p>
+      {p.summary && <p className="lead">{written(p.summary, 'One line on what it is goes here.')}</p>}
+      {(p.year || p.role) && <p className="when">{[written(p.year), written(p.role)].filter(Boolean).join(', ')}</p>}
       <Won by={p.name} />
       <Words of={p.body} />
       <ul className="tags" aria-label="Skills used">
@@ -109,20 +109,23 @@ export function SkillGroups({ marked, onProject }: { marked?: number; onProject?
   );
 }
 
-export function Timeline({ of, kind, marked }: { of: readonly Post[]; kind: string; marked?: number }) {
+/** What is empty is left out: not everything somebody lists has a place or a date. */
+export function Timeline({ of, kind, marked }: { of: readonly (Post & Partial<OwnPost>)[]; kind: string; marked?: number }) {
   return (
     <ol className="timeline">
       {of.map((p, i) => (
         <li key={i} data-marked={i === marked}>
-          <time>{written(p.when, 'When')}</time>
+          {p.when && <time>{written(p.when, 'When')}</time>}
           <div>
             <h3>{written(p.what, `${kind} ${i + 1}`)}</h3>
-            <p className="where">{written(p.where, 'Where it was goes here.')}</p>
+            {p.where && <p className="where">{written(p.where, 'Where it was goes here.')}</p>}
+            {p.image && <img src={p.image} alt="" loading="lazy" />}
             {p.body.length > 0 && (
               <div className="what">
                 <Words of={p.body} />
               </div>
             )}
+            {p.links && <Links of={p.links} />}
           </div>
         </li>
       ))}
@@ -157,4 +160,5 @@ export const SPELLED: Readonly<Record<string, string>> = { EMAIL: 'Email', GITHU
 /** What a section is called when it is a heading and not a button. */
 export const TITLE: Readonly<Record<SectionId, string>> = {
   about: 'About', awards: 'Achievements', projects: 'Projects', skills: 'Skills', experience: 'Experience', education: 'Education', contact: 'Contact',
+  ...Object.fromEntries(OWN.map((s) => [s.id, s.name])),
 };

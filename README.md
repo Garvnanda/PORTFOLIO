@@ -56,13 +56,13 @@ set down for you. R is a landing to practise.
     npm run admin
 
 opens a panel in the browser where everything the site says about its owner can be changed: add, edit, hide, delete, put in
-another order, choose a picture or a new CV, and see the real page beside it while typing. The first time, it asks for a
+another order, choose a picture or a new CV, add sections of your own, and see the real page beside it while typing. The first time, it asks for a
 password of your own. It runs on this computer only and is not part of the site. **Save** writes to the project on this computer;
 the panel then shows what to type to put it online. Forgot the password? Delete `.env.admin.local` and open the panel again.
 
 **All of it is in one file, `src/content/portfolio.json`**, which can be edited by hand as well; what each field is for is in
 `portfolio.ts` beside it. The boards on the terminals, the cockpit, the pages, the search and the plain page all follow. Lists
-can be any length but empty. Pictures and the CV are in `public/`. What has `"hidden": true` stays in the file and is left out of the
+can be any length but empty, except `own`, the sections you add yourself. Pictures and the CV are in `public/`. What has `"hidden": true` stays in the file and is left out of the
 site, but whoever can read the repository can read it. What is still `PLACEHOLDER` shows as a neutral
 stand-in ("PROJECT 1"), never as the word.
 

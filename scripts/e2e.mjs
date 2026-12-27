@@ -12,7 +12,7 @@ import { chromium } from 'playwright-core';
 import { build, preview } from 'vite';
 import { CONTROLS as COCKPIT } from '../src/content/cockpit.ts';
 import { ASK, LOWER_PANEL, TOUR } from '../src/content/discover.ts';
-import { PLACES as NAMES, PROJECTS, SECTIONS, SKY_AT } from '../src/content/portfolio.ts';
+import { OWN, PLACES as NAMES, PROJECTS, SECTIONS, SKY_AT } from '../src/content/portfolio.ts';
 import { STORY, WAYS } from '../src/content/story.ts';
 import { PADS } from '../src/sim/pad.ts';
 import { SEAT, VIEWS } from '../src/scene/views.ts';
@@ -472,9 +472,11 @@ test('bar: every place opens in flight, and closing it leaves you standing there
   await p.phase('landed');
   await p.wait(1400);
   const g = await p.game();
-  ok(g.pad === 3 && g.onPad && g.prompt === 'NEXT', `left at pad ${g.pad + 1} with ${g.prompt}`);
+  // Where the last of them is kept, which is another place once the owner has added some.
+  const { pad } = all.at(-1);
+  ok(g.pad === pad && g.onPad && g.prompt === 'NEXT', `left at pad ${g.pad + 1} with ${g.prompt}`);
   const f = await p.flight();
-  ok(f.onGround && f.pos.x === -149 && f.pos.z === 240, `the aircraft is at ${f.pos.x}, ${f.pos.z}`);
+  ok(f.onGround && f.pos.x === PADS[pad].x && f.pos.z === PADS[pad].z, `the aircraft is at ${f.pos.x}, ${f.pos.z}`);
   const off = await p.page.evaluate(() => {
     const c = window.__camera.position, f = window.__flight.pos;
     return Math.hypot(c.x - f.x, c.z - f.z);
@@ -485,7 +487,8 @@ test('bar: every place opens in flight, and closing it leaves you standing there
 test('board: pointing at a row puts it on the panel, a click opens it, a drag does not', async (p) => {
   await p.boot();
   await p.wait(400);
-  const [x, y] = await p.board(5); // SKILLS, the last row
+  const row = 5 - SECTIONS.filter((s) => s.pad === 0 && s.id.startsWith('my-')).length; // SKILLS, over what the owner has added
+  const [x, y] = await p.board(row);
   await p.page.mouse.move(x - 2, y);
   await p.page.mouse.move(x, y);
   await p.wait(150);
@@ -499,7 +502,7 @@ test('board: pointing at a row puts it on the panel, a click opens it, a drag do
   ok((await p.game()).phase === 'landed', 'looking round counted as a click');
   await p.page.mouse.dblclick(30, 200); // eyes front, on nothing in particular
   await p.wait(1200);
-  await p.page.mouse.click(...(await p.board(5)));
+  await p.page.mouse.click(...(await p.board(row)));
   await p.reading('skills');
 });
 
@@ -1477,7 +1480,7 @@ for (const [name, context] of [['desktop', {}], ['phone', PHONE]]) {
     ok(facts.h1 === 1 && facts.lang === 'en', 'document structure');
     ok(!facts.wide && facts.tall, 'should scroll down and never sideways');
     const order = await page.evaluate(() => [...document.querySelectorAll('.leg')].map((e) => e.id).join());
-    ok(order === 'about,education,experience,projects,awards,skills', order);
+    ok(order === ['about', 'education', 'experience', 'projects', 'awards', 'skills', ...OWN.map((s) => s.id)].join(), order);
     await page.click('text=Fly it instead');
     await page.click('.boot a[href="/portfolio"]');
     await page.waitForSelector('.plate');

@@ -1,5 +1,5 @@
 import {
-  AWARDS, CONTACT, EDUCATION, EXPERIENCE, PAGES, PROFILE, PROJECTS, SECTIONS, SKILLS, WON, type Post, type SectionId,
+  AWARDS, CONTACT, EDUCATION, EXPERIENCE, OWN, PAGES, PROFILE, PROJECTS, SECTIONS, SKILLS, STANDING, WON, type Post, type SectionId,
 } from '../content/portfolio';
 
 /**
@@ -28,6 +28,8 @@ export const ENTRIES: Readonly<Record<SectionId, readonly Entry[]>> = {
   experience: posts('experience', EXPERIENCE, 'JOB'),
   education: posts('education', EDUCATION, 'STUDY'),
   contact: CONTACT.map((c, item) => ({ section: 'contact', item, name: c.label, note: written(c.value) })),
+  // The ones in the city: from here nobody gets to the others.
+  ...Object.fromEntries(OWN.filter((s) => s.pad !== null).map((s) => [s.id, posts(s.id, s.entries, s.name)])),
 };
 
 /** Jobs and studies in one list, for the screen that shows both. */
@@ -39,7 +41,7 @@ export const skillName = (n: number): string => written(SKILL_LIST[n] ?? '', `SK
 
 export const labelOf = (id: SectionId): string => SECTIONS.find((s) => s.id === id)!.label;
 /** What a place opens with, and is called where there is little room: the first of the sections kept there. */
-export const sectionAt = (pad: number): (typeof SECTIONS)[number] => SECTIONS.find((s) => s.pad === pad)!;
+export const sectionAt = (pad: number): (typeof STANDING)[number] => STANDING.find((s) => s.pad === pad)!;
 export const padOf = (id: SectionId): number => SECTIONS.find((s) => s.id === id)!.pad;
 /** The page a section is on. */
 export const pageOf = (id: SectionId): (typeof PAGES)[number] => PAGES.find((p) => p === id) ?? (sectionAt(padOf(id)).id as (typeof PAGES)[number]);
@@ -53,7 +55,7 @@ export const HOLDS: readonly string[] = [
   [count(EDUCATION.length, 'study', 'studies'), count(EXPERIENCE.length, 'job')],
   [count(PROJECTS.length, 'project')],
   [count(won((a) => a === WON), 'hackathon win'), count(won((a) => RUNNER_UP.test(a)), 'runner-up place'), count(won((a) => a !== WON && !RUNNER_UP.test(a)), 'other award'), 'how to get in touch'],
-].map((parts) => parts.filter(Boolean).join(', '));
+].map((parts, pad) => [...parts, ...OWN.filter((s) => s.pad === pad).map((s) => s.name)].filter(Boolean).join(', '));
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 /** The projects a skill was used in. */
@@ -66,7 +68,7 @@ const TEXT = new Map<Entry, string>(
     const { section, item } = e;
     const source: unknown =
       section === 'about' ? PROFILE : section === 'awards' ? AWARDS[item] : section === 'projects' ? { ...PROJECTS[item], won: AWARDS.filter((a) => a.project === PROJECTS[item].name) } : section === 'skills' ? SKILLS[item]
-      : section === 'experience' ? EXPERIENCE[item] : section === 'education' ? EDUCATION[item] : CONTACT[item];
+      : section === 'experience' ? EXPERIENCE[item] : section === 'education' ? EDUCATION[item] : section === 'contact' ? CONTACT[item] : OWN.find((s) => s.id === section)!.entries[item];
     const words = JSON.stringify(Object.values(source as object));
     return [e, `${labelOf(section)} ${e.name} ${words}`.toLowerCase()];
   }),

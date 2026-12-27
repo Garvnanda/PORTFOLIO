@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { dirname, join } from 'node:path';
 import { createServer } from 'vite';
+import type { Content } from '../src/content/portfolio.ts';
 import { inspect } from './check.ts';
 
 /**
@@ -129,7 +130,7 @@ export function desk(root: string, onDraft: () => void = () => {}) {
     const { content, problems } = inspect(sent);
     const stop = problems.find((p) => p.stop);
     if (!content || stop) throw new Refused(400, stop?.text ?? 'This cannot be saved');
-    const used = (c: { profile: { cv: string }; projects: readonly { image: string }[] }) => [c.profile.cv, ...c.projects.map((p) => p.image)].filter((url) => UPLOADED.test(url));
+    const used = (c: Pick<Content, 'profile' | 'projects' | 'own'>) => [c.profile.cv, ...[...c.projects, ...(c.own ?? []).flatMap((s) => s.entries)].map((p) => p.image)].filter((url) => UPLOADED.test(url));
     const wanted = new Set(used(content));
     for (const url of wanted) if (!files.has(url) && !existsSync(at(`public${url}`))) throw new Refused(400, `The file ${url} is gone. Choose it again`);
     for (const url of wanted) {

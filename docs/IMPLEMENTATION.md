@@ -255,7 +255,7 @@ Asked for by the owner on 2026-12-27, who chose all of this: on the owner's lapt
 laptop and the owner commits; dark, like a terminal, smooth but with little movement. The look and the flying do not change.
 
 - [x] **1.** Everything about the owner, with a preview, order, hiding, pictures and the CV
-- [ ] **2.** Sections of the owner's own: a name and entries with title, place, date, text, link and picture, laid out like
+- [x] **2.** Sections of the owner's own: a name and entries with title, place, date, text, link and picture, laid out like
       Education. For each, a choice: on the plain page only, or in the city as well, at the helipad with the least to read
 - [ ] **3.** The pilot's lines, the hour and the view a visitor starts with, and the colours of `palette.ts`, with a way back to
       today's and a warning when text gets hard to read. The city itself keeps its colours

@@ -1,12 +1,12 @@
 import { useEffect } from 'react';
-import { EDUCATION, EXPERIENCE, PROFILE, PROJECTS, type SectionId } from '../content/portfolio';
+import { EDUCATION, EXPERIENCE, OWN, PROFILE, PROJECTS, type SectionId } from '../content/portfolio';
 import { ENTRIES, written } from '../store/library';
 import { Awards, ContactList, ProjectBody, SkillGroups, Timeline, TITLE, Words } from './parts';
 import { Word } from './Word';
 import './skip.css';
 
 /** In the order of the page. How to get in touch is at the top of it. */
-const LEGS: readonly SectionId[] = ['about', 'education', 'experience', 'projects', 'awards', 'skills'];
+const LEGS: readonly SectionId[] = ['about', 'education', 'experience', 'projects', 'awards', 'skills', ...OWN.map((s) => s.id)];
 
 /**
  * Everything the city holds, without the city: who, how to reach them, then the detail in
@@ -55,7 +55,7 @@ export default function SkipPage() {
           <p className="lead">{written(PROFILE.summary, 'One or two sentences on what you do go here.')}</p>
           <Words of={PROFILE.about} />
         </Leg>
-        <Leg id="education">
+        <Leg id="education" cards>
           <Timeline of={EDUCATION} kind="Study" />
         </Leg>
         <Leg id="experience">
@@ -78,14 +78,20 @@ export default function SkipPage() {
         <Leg id="skills">
           <SkillGroups />
         </Leg>
+        {OWN.map((s) => (
+          <Leg key={s.id} id={s.id} cards>
+            <Timeline of={s.entries} kind={s.name} />
+          </Leg>
+        ))}
       </main>
     </div>
   );
 }
 
-function Leg({ id, children }: { id: SectionId; children: React.ReactNode }) {
+/** `cards`: one large and the rest beside it, and not one under the other. */
+function Leg({ id, cards, children }: { id: SectionId; cards?: boolean; children: React.ReactNode }) {
   return (
-    <section className="leg" id={id} aria-labelledby={`${id}-title`}>
+    <section className={cards ? 'leg leg--cards' : 'leg'} id={id} aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`} aria-label={TITLE[id]}>
         <Word text={TITLE[id]} />
       </h2>
