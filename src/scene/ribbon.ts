@@ -12,12 +12,17 @@ import { SHOWN_SKILLS } from '../content/portfolio';
  * goes by behind the aircraft and out past whoever looks. Each can be clicked. The corners are worked
  * out here and not in a shader, so that what is clicked is what is seen.
  */
-const CARD = { w: 3.75, h: 2.22 } as const; // m
-const PITCH = 4.02; // m, from one to the next
-/** It turns up small behind the tail and leaves large under the name. */
+const CARD = { w: 3.38, h: 2.0 } as const; // m
+const PITCH = 3.63; // m, from one to the next
+/**
+ * It turns up small behind the tail and leaves large under the name, and its top keeps much the same
+ * distance from the name all the way.
+ */
 const PATH = new CatmullRomCurve3([
-  new Vector3(25, 5.0, -44), new Vector3(15, 1.0, -36), new Vector3(6.5, -0.9, -30.5), new Vector3(0, -0.75, -28.5), new Vector3(-5.6, -0.25, -24.5), new Vector3(-9.2, -0.45, -19), new Vector3(-11.5, -0.2, -11),
+  new Vector3(25, 5.0, -44), new Vector3(15, 0.4, -36), new Vector3(6.5, -0.9, -30.5), new Vector3(0, -0.75, -28.5), new Vector3(-5.6, -0.45, -24.5), new Vector3(-9.2, -0.6, -19), new Vector3(-11.5, -0.4, -11),
 ]);
+/** m over the middle of the window, on average, as it would be at the distance the aircraft is at. */
+export const RIBBON_TOP = 0.28;
 const LONG = PATH.getLength(); // m
 const STEPS = 240;
 const TABLE = new Float32Array((STEPS + 1) * 3);
@@ -66,9 +71,8 @@ function printed(): CanvasTexture {
   canvas.width = CELL.w * COLUMNS;
   canvas.height = CELL.h * ROWS;
   const ctx = canvas.getContext('2d')!;
-  // One length for all of them, whatever the word, and one height: the letters give a little either way.
   const ROOM = CELL.w - 96;
-  const size = 132;
+  const size = 96;
   SHOWN.forEach(({ name, colours: [paper, ink] }, i) => {
     ctx.save();
     ctx.translate((i % COLUMNS) * CELL.w, Math.floor(i / COLUMNS) * CELL.h);
@@ -77,9 +81,9 @@ function printed(): CanvasTexture {
     ctx.fillStyle = ink;
     ctx.textBaseline = 'alphabetic';
     ctx.font = `800 ${size}px ${FACE}`;
-    ctx.translate(48, CELL.h / 2 + size * 0.34);
-    ctx.scale(ROOM / ctx.measureText(name).width, 1);
-    ctx.fillText(name, 0, 0);
+    ctx.textAlign = 'center';
+    // As wide as it comes, and only a long one is squeezed.
+    ctx.fillText(name, CELL.w / 2, CELL.h / 2 + size * 0.34, ROOM);
     ctx.restore();
   });
   const texture = new CanvasTexture(canvas);

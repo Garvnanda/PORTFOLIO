@@ -8,7 +8,7 @@ import { ENTRIES } from '../store/library';
 import { useSettings } from '../store/useSettings';
 import { useGame } from '../store/useGame';
 import { frameClock } from './frameClock';
-import { air, ribbon, stepRibbon } from './ribbon';
+import { air, RIBBON_TOP, ribbon, stepRibbon } from './ribbon';
 import { outlines } from './lettering';
 import { AWAY, halfAcross, raise, stage, stepStudio } from './stage';
 import { THEMES } from './themes';
@@ -141,8 +141,6 @@ const INK = new ShaderMaterial({
 const BEHIND_IT = 1.2;
 /** Of the window, at most: across, and up and down. */
 const FILLS = { wide: 0.885, tall: 0.9, high: 0.44 } as const;
-/** How far over the middle, in halves of the window's height, to be clear of the cabin. */
-const OVER = 0.4;
 
 export function Studio() {
   const back = useRef<Mesh>(null);
@@ -170,7 +168,8 @@ export function Studio() {
       const { w, h } = WORDS[i];
       const scale = Math.min((half * 2 * (across > 1 ? FILLS.wide : FILLS.tall)) / w, ((half * 2) / across) * FILLS.high / h);
       mesh.scale.setScalar(scale);
-      mesh.position.set(-0.18 * stage.pointerX, (half / across) * OVER + 0.06 * stage.pointerY, -far);
+      // As much room over it as there is under it, down to the band.
+      mesh.position.set(-0.18 * stage.pointerX, (half / across + (RIBBON_TOP * far) / AWAY) / 2 + 0.06 * stage.pointerY, -far);
     }
     ribbon.visible = inside && ribbon.visible;
     if (!inside && !stage.over) return;
