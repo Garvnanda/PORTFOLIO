@@ -316,11 +316,14 @@
     "ChromaDB",
     "Agents",
     "pandas",
-    "Pydantic",
-    "Three.js",
-    "Blender",
     "GitHub",
-    "Vercel"
+    "Vercel",
+    "CNN & LSTM",
+    "YOLOv8,v11",
+    "Scikit-learn",
+    "Tensorflow",
+    "Flutter Dart",
+    "LLMs, RAG"
   ],
   "contact": [
     {
