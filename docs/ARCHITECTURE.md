@@ -149,6 +149,10 @@ in a build. It writes `portfolio.json`, `public/resume.pdf` and `public/projects
   follow `STANDING` in `SECTIONS`, and with that they are on the lamps, the knob, the bar and in the search; the ones without are on
   the plain page only. The panel picks the pad (`quietest` in `check.ts`) and writes it down, so a section does not move to another
   helipad because something else has become longer.
+- **How the site was built** is in `src/built.ts` (the hour and the view of a first visit, the colours) and `content/story.ts` (the
+  pilot's lines). `start`, `colours` and `pilot` in the file have only what the owner has changed of it, so "as it was" is to take it out
+  again, and none of them is there as long as nothing is changed. `built.ts` also fills in `index.html`, for `vite.config.ts`, and must
+  not load `portfolio.json`: Vite would start again at every save.
 - **The door**: the server listens on 127.0.0.1, answers only requests that come from its own page, and wants the password. A
   scrambled copy of that is in `.env.admin.local`, which git ignores and Vite gives to nobody. Five wrong tries cost a minute.
 
@@ -177,7 +181,8 @@ The aircraft is a real model; the world it flies over is generated from code at 
 | `scene/Terminal.tsx` | Its flaps, its glass and its stone, and clicking a row |
 | `scene/stage.ts`, `Studio.tsx` | The start screen: what moves when, and the backdrop, the words and the two sides that close and open |
 | `scene/ribbon.ts` | The band of skills going by there, and which of them is under the pointer |
-| `palette.ts` | Every colour of the site, by hour. `TECHNICAL.md`, "Colour". Tested against `index.html` |
+| `palette.ts` | Every colour of the site, by hour. `TECHNICAL.md`, "Colour" |
+| `built.ts` | What the owner can have another way, as it was built, and `index.html` with the owner's words, hour and colours in it. Tested |
 | `letters.ts` | The extra-wide capitals, as paths, and how far apart they stand. No font is loaded |
 | `ui/Word.tsx`, `scene/lettering.ts` | The same letters as a title on a page, and as shapes for the start screen and the roofs. Tested |
 | `scene/PlaceNames.tsx`, `ui/Places.tsx` | The four names over the roofs |

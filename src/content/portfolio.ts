@@ -1,3 +1,4 @@
+import { FIRST } from '../built.ts';
 import data from './portfolio.json' with { type: 'json' };
 
 /**
@@ -116,6 +117,14 @@ export interface Content {
   readonly phone: string;
   /** After all the others, in this order. The file does not have it for as long as there are none. */
   readonly own?: readonly Own[];
+
+  // What the owner has changed of how the site was built: see `built.ts`. What is not in the file is as it was.
+  /** See `FIRST`. */
+  readonly start?: { readonly hour?: string; readonly view?: string };
+  /** By the names they have in `BUILT`. */
+  readonly colours?: Readonly<Record<string, string>>;
+  /** By where they are in `PILOT` in `story.ts`, like `leaving.2`. Empty, the pilot says nothing there. */
+  readonly pilot?: Readonly<Record<string, string>>;
 }
 
 const content: Content = data;
@@ -128,6 +137,9 @@ export const SKILLS = content.skills;
 export const SHOWN_SKILLS = content.band;
 export const CONTACT = content.contact;
 export const PHONE = content.phone;
+
+export const START = { ...FIRST, ...content.start };
+export const { colours: COLOURS = {}, pilot: LINES = {} } = content;
 
 /** What a first place is called. On a board it is the row in yellow. */
 export const WON = 'Winner';

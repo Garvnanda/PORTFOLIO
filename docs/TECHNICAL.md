@@ -254,7 +254,8 @@ aircraft with the terminal beyond it. With reduced motion there are no cuts.
 aircraft, in front of a hidden city. The backdrop is one quad whose shader draws a lighter middle between two
 round sides; the same shader once more, in front of everything and with the sides only, is the curtain into the
 city. The words are flat meshes from outlines in `lettering.ts`, 1.2 m behind the aircraft's middle, which is what
-puts the tail behind them. The band of skills is one mesh of cards with one texture, each name set to the same width; its corners are worked
+puts the tail behind them. The name hangs halfway between the top of the window and the band, whose top is `RIBBON_TOP`
+over the middle on average, and that holds in a window of any shape. The band of skills is one mesh of cards with one texture, in smaller letters than the card has room for; its corners are worked
 out on the processor each frame, without allocating, so that a click finds the card that is seen. The lights are
 the city's own, set differently: another number of lights would compile every material again.
 
@@ -346,9 +347,10 @@ with something in it that is not drawn is typed instead. A screen reader gets th
 
 ## Colour
 
-`palette.ts` is the only place a colour of the site is written, with two copies that cannot import it: the style
-in `index.html`, which has to be right before any script runs, and `public/favicon.svg`.
-`palette.test.ts` compares the first of them.
+The colours of the site are written in `built.ts`, and `palette.ts` says what each is for. The owner can change them in the
+panel, which warns when what is written in one cannot be read on another: 4.5 to 1 for text, 3 to 1 for large letters. The style in
+`index.html` has to be right before any script runs, so they are filled in there when the site is built. `public/favicon.svg` has a
+copy that does not follow. The buildings, the sky and the lamps have colours of their own, in `themes.ts` and in what draws them.
 
 An hour has two colours, `side` and `middle`. On the page they are `--side` and `--middle`, chosen by `data-hour`
 on `<html>` and registered with `@property`, so that everything using them fades from one hour to the next by

@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { FIRST } from '../built';
+import { START } from '../content/portfolio';
 import { DEFAULT_SENSITIVITY, DEFAULT_SPEED, PRESET_LEVELS, type PresetLevel } from '../sim/presets';
 import { oneOf, safeStorage } from './persistence';
 
@@ -26,7 +28,7 @@ export interface Settings {
 }
 
 const DEFAULTS: Settings = {
-  time: 'night',
+  time: oneOf(START.hour, TIMES, FIRST.hour),
   weather: 'clear',
   live: false,
   quality: 'auto',
@@ -60,7 +62,7 @@ export const useSettings = create<Settings>()(
     name: 'flight-settings',
     storage: createJSONStorage(() => safeStorage),
     merge: (saved) => readSettings(saved),
-    // Night, and no numbers on the window, also for whoever was here when it was dusk with them.
+    // The hour a visit starts with, and no numbers on the window, also for whoever was here when it was dusk with them.
     version: 1,
     migrate: (saved) => ({ ...readSettings(saved), time: DEFAULTS.time, live: false, hud: DEFAULTS.hud }),
   }),

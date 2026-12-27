@@ -1,8 +1,7 @@
 import { useEffect } from 'react';
-import { PILOT } from '../content/story';
 import { RAILS } from '../device';
 import { flight } from '../sim/state';
-import { ahead, fill, forReading, HOW_MANY, verdict } from '../store/pilot';
+import { ahead, fill, forReading, HOW_MANY, PILOT, verdict } from '../store/pilot';
 import { useCockpit } from '../store/useCockpit';
 import { useGame } from '../store/useGame';
 import { useLogbook } from '../store/useLogbook';
@@ -11,7 +10,7 @@ import { useSettings } from '../store/useSettings';
 /**
  * The pilot, who tells the story as it goes: where this is, where it is going, what is there, and
  * what else there is to try when nobody is doing anything. Says one thing at a time, and nothing
- * twice in a flight. The words are `content/story.ts`. Renders nothing: `ui/Hud.tsx` writes it down.
+ * twice in a flight. The words are `content/story.ts`, or the owner's. Renders nothing: `ui/Hud.tsx` writes it down.
  */
 
 /** Twice a second is as fast as anybody starts a sentence. Nothing here is per frame. */
@@ -102,7 +101,7 @@ export function Narrator() {
       } else if (view === 'first' && !RAILS && (quiet += dt) > QUIET && queue.length === 0 && suggested < PILOT.idle.length) {
         quiet = 0;
         const { tried } = useLogbook.getState();
-        const next = PILOT.idle.slice(suggested).findIndex((i) => !tried.includes(i.id));
+        const next = PILOT.idle.slice(suggested).findIndex((i) => i.says && !tried.includes(i.id));
         if (next < 0) return;
         const { says, id: about } = PILOT.idle[suggested + next];
         suggested += next + 1;

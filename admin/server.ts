@@ -236,6 +236,11 @@ if (import.meta.main) {
         enforce: 'pre',
         // The site beside the panel says what is typed, and not what is in the file.
         load: (id) => (id.endsWith(`/${CONTENT}`) ? panel.draft() : null),
+        configResolved({ plugins }) {
+          const { api } = plugins.find((p) => p.name === 'words')!;
+          const file = api.read;
+          api.read = () => panel.draft() ?? file();
+        },
         configureServer: ({ middlewares }) => void middlewares.use(panel.handle),
         // Vite's own script loads a page again when the server comes back after a stop. The panel has words in it that would be gone.
         transformIndexHtml: (html, { path }) => (path.startsWith('/admin/') ? html.replace(/<script[^>]*\/@vite\/client[^>]*><\/script>/, '') : html),

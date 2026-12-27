@@ -6,8 +6,9 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import file from '../src/content/portfolio.json?raw';
 import { CONTROLS } from '../src/content/cockpit';
+import { BUILT } from '../src/built';
 import type { Own } from '../src/content/portfolio';
-import { check, CITY_FITS, GROUP_KEYS, inspect, PROJECT_KEYS, quietest } from './check';
+import { check, CITY_FITS, COLOUR_NAMES, GROUP_KEYS, inspect, LINES, PROJECT_KEYS, quietest, SCRIPT } from './check';
 import { desk } from './server';
 
 const real = JSON.parse(file);
@@ -89,6 +90,33 @@ describe('what is wrong with it', () => {
     // It does not count itself, and nothing that is hidden or on the page only.
     expect(quietest({ ...bare, own: [talks] }, talks)).toBe(1);
     for (const as of [{ hidden: true }, { pad: null }]) expect(quietest({ ...bare, own: [{ ...talks, ...as }] })).toBe(1);
+  });
+
+  it('keeps of the pilot, the start and the colours only what is not as it was built', () => {
+    const kept = (c: object) => {
+      const { start, colours, pilot } = inspect(but((all) => Object.assign(all, c))).content as Record<string, unknown>;
+      return { start, colours, pilot };
+    };
+    const none = { start: undefined, colours: undefined, pilot: undefined };
+    expect(kept({ start: { hour: 'night', view: 'first' }, colours: { ...BUILT }, pilot: { ...LINES } })).toEqual(none);
+    expect(kept({ start: { hour: 'day', view: 'first' }, colours: { ...BUILT, sun: '#FF0000' }, pilot: { ...LINES, again: ' ', nobody: 'x' } })).toEqual({ start: { hour: 'day' }, colours: { sun: '#ff0000' }, pilot: { again: '' } });
+    for (const c of [{ start: { hour: 'noon' } }, { start: { view: 'stand' } }, { colours: { sun: 'red' } }]) expect(said(but((all) => Object.assign(all, c)))[0], JSON.stringify(c)).toMatch(/^stop look: /);
+  });
+
+  it('says so when a colour cannot be read on another, or a line has more than fits', () => {
+    const about = (part: string, c: object) => said(but((all) => Object.assign(all, { colours: undefined, pilot: undefined }, c))).filter((s) => s.includes(` ${part}: `));
+    expect(about('look', {})).toEqual([]);
+    expect(about('look', { colours: { ink: '#ddd8cc' } })[0]).toMatch(/^note look: "dark" on "light" is hard to read\. They are 1\.\d to 1 apart, and it takes 4\.5$/);
+    expect(about('look', { colours: { dayMiddle: '#c0ccd4' } })).toHaveLength(1);
+    expect(about('pilot', { pilot: { score: '{score} of 100', 'found.25': '{left} left' } })).toEqual([]);
+    expect(about('pilot', { pilot: { score: '{marks}', ride: 'a'.repeat(141) } })).toEqual([
+      'note pilot: "{marks}": nothing is filled in for {marks} here, so visitors see it like that', expect.stringMatching(/^note pilot: "a+\.\." has 141 letters\. Over 140 is a lot/),
+    ]);
+  });
+
+  it('has a field for every line of the pilot, and a name for every colour', () => {
+    expect(SCRIPT.flatMap(([, lines]) => Object.keys(lines)).sort()).toEqual(Object.keys(LINES).sort());
+    expect(Object.keys(COLOUR_NAMES)).toEqual(Object.keys(BUILT));
   });
 
   it('counts the keys there are', () => {

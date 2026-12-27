@@ -2,27 +2,29 @@ import { readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import glsl from 'vite-plugin-glsl';
+import { dressed } from './src/built.ts';
 
 const FILE = new URL('./src/content/portfolio.json', import.meta.url);
-const ENTITIES: Readonly<Record<string, string>> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
 
 /**
  * The owner's words on their way into the site. What is hidden is taken out here, before anything
- * is built from it, so it is in no download; and the page gets the title and description that
- * whoever does not run scripts will see.
+ * is built from it, so it is in no download; and the page gets its title and colours. The panel puts
+ * in another `read`, with what is typed and not saved.
  */
-const words = (): Plugin => ({
-  name: 'words',
-  enforce: 'pre',
-  transform(code, id) {
-    if (!id.endsWith('/src/content/portfolio.json')) return;
-    return JSON.stringify(JSON.parse(code, (_, value) => (Array.isArray(value) ? value.filter((v) => !v?.hidden) : value)));
-  },
-  transformIndexHtml(html) {
-    const { site } = JSON.parse(readFileSync(FILE, 'utf8'));
-    return html.replace(/%(title|description|share)%/g, (_, key) => site[key].replace(/[&<>"]/g, (c: string) => ENTITIES[c]));
-  },
-});
+const words = (): Plugin => {
+  const api = { read: () => readFileSync(FILE, 'utf8') };
+  return {
+    name: 'words',
+    enforce: 'pre',
+    api,
+    transform(code, id) {
+      if (!id.endsWith('/src/content/portfolio.json')) return;
+      return JSON.stringify(JSON.parse(code, (_, value) => (Array.isArray(value) ? value.filter((v) => !v?.hidden) : value)));
+    },
+    // Before the styles in it are read as styles.
+    transformIndexHtml: { order: 'pre', handler: (html) => dressed(html, JSON.parse(api.read())) },
+  };
+};
 
 export default defineConfig({
   plugins: [words(), react(), glsl()],

@@ -14,6 +14,31 @@ owner for four things, and on nothing else:
 
 ---
 
+## 2026-12-27: the name in the middle of its space
+
+- **"The space above my name and below my name is not equally distributed."** On the owner's laptop there were 164 px over it and
+  54 under it, and the band touched the G. The name now hangs halfway between the top of the window and the band: 116 and 114. It is
+  worked out and not set, so it holds from a phone to a wide screen; measured at nine sizes.
+- The two ends of the band came up towards the name. They are lower, so that the room under the name is much the same all along it.
+- **"The moving trail of skills has text too big."** The words are at about two thirds of the size, in the letters as they are drawn: a
+  short word is no longer stretched to the width of a long one. The cards are a tenth smaller, which keeps the band as far from the text under it as
+  it was.
+
+---
+
+## 2026-12-27: the pilot, the start and the colours, step 3
+
+- In the panel, under "pilot": all 38 lines, by when they are said. An empty one is not said. The words in braces are filled in, and the panel
+  says so when there is one that nothing is filled in for. The tower's lines are not in it: they are not on the site yet.
+- Under "look": the hour and the view of a first visit, and the ten colours of the site. Somebody who has been here finds the hour they left it at.
+- The panel warns when text gets hard to read on a colour. The buildings, the sky and the lamps keep theirs.
+- Each of them has "as it was" beside it once it is changed. What is as it was built is not written down, so the content file is
+  the same as before for as long as nothing is changed.
+- The winners' row on the board and the arrows to follow had the site's yellow written out a second time. They follow it now.
+- The browser tests go by the owner's start, sections and lines, and were run with all of them changed as well.
+
+---
+
 ## 2026-12-27: sections of the owner's own, step 2
 
 - **"Will add one more section even if possible."** In the panel, under "own sections": a name, and entries with title, place, date,

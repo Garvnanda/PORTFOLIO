@@ -1,5 +1,5 @@
-import type { ViewId } from '../scene/views';
-import type { Time } from '../store/useSettings';
+import type { Hour } from '../palette.ts';
+import type { ViewId } from '../scene/views.ts';
 
 /**
  * The story: what is told before setting off, and what the pilot says on the way. It is about
@@ -47,7 +47,7 @@ export const HANDS_OFF = 'Let go of everything and it hovers where it is.';
 
 /** What the pilot says. One or two short sentences at a time, and never which key is next. */
 export const PILOT = {
-  hello: { day: 'Good morning.', dusk: 'Good evening.', night: 'Good evening.' } as const satisfies Record<Time, string>,
+  hello: { day: 'Good morning.', dusk: 'Good evening.', night: 'Good evening.' } as const satisfies Record<Hour, string>,
   again: 'Good to have you back.',
   ride: 'Make yourself comfortable. This first pad is About. I will open the board for you in a moment.',
   guided: 'You have control. E takes us up and W takes us forward. The arrows know the way.',

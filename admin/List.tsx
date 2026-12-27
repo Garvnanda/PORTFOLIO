@@ -175,7 +175,27 @@ function Board({ row }: { row: { text: string; whole: boolean } }) {
 
 // --- Fields ---------------------------------------------------------------
 
-export function Text({ label, value, onChange, onDone, help, long, choices, focus }: {
+/** One of a few. */
+export function Choice<T extends string>({ label, value, options, onChange, help }: { label: string; value: T; options: Readonly<Record<T, string>>; onChange: (to: T) => void; help?: string }) {
+  return (
+    <div className="field">
+      <span className="field__label">{label}</span>
+      <div>
+        <div className="either" role="group" aria-label={label}>
+          {(Object.keys(options) as T[]).map((key) => (
+            <button key={key} type="button" className="act" aria-pressed={key === value} onClick={() => key !== value && onChange(key)}>{options[key]}</button>
+          ))}
+        </div>
+        {help && <p className="help" role="status">{help}</p>}
+      </div>
+    </div>
+  );
+}
+
+/** Back to what the site was built with. */
+export const Undo = ({ of, onClick }: { of: string; onClick: () => void }) => <button type="button" className="act undo" aria-label={`${of}: as it was`} onClick={onClick}>as it was</button>;
+
+export function Text({ label, value, onChange, onDone, help, long, choices, focus, onUndo }: {
   label: string;
   value: string;
   onChange: (to: string) => void;
@@ -185,6 +205,8 @@ export function Text({ label, value, onChange, onDone, help, long, choices, focu
   long?: boolean;
   choices?: readonly string[];
   focus?: boolean;
+  /** It is not what it was built with. */
+  onUndo?: () => void;
 }) {
   const id = useId();
   const from = useRef(value);
@@ -206,6 +228,7 @@ export function Text({ label, value, onChange, onDone, help, long, choices, focu
         {long ? <textarea {...shared} rows={1} onChange={(e) => onChange(e.target.value)} /> : <input {...shared} type="text" list={choices && `${id}-list`} spellCheck autoComplete="off" onChange={(e) => onChange(e.target.value)} />}
         {choices && <datalist id={`${id}-list`}>{choices.map((v) => <option key={v} value={v} />)}</datalist>}
         {help && <p className="help" id={`${id}-help`}>{help}</p>}
+        {onUndo && <Undo of={label} onClick={onUndo} />}
       </div>
     </div>
   );
@@ -326,16 +349,11 @@ const NTH = ['first', 'second', 'third', 'fourth'];
 function Where({ label, content, item, onChange }: { label: string; content: Content; item: Own; onChange: (to: number | null) => void }) {
   const { pad } = item;
   return (
-    <div className="field">
-      <span className="field__label">{label}</span>
-      <div>
-        <div className="either" role="group" aria-label="Where it is shown">
-          <button type="button" className="act" aria-pressed={pad === null} onClick={() => onChange(null)}>on the page only</button>
-          <button type="button" className="act" aria-pressed={pad !== null} onClick={() => pad === null && onChange(quietest(content, item))}>also in the city</button>
-        </div>
-        <p className="help" role="status">{pad === null ? 'On the plain page, after Skills' : `On the plain page, and at the ${NTH[pad]} helipad under ${PLACES[pad]}, which had the least to read`}</p>
-      </div>
-    </div>
+    <Choice
+      label={label} value={pad === null ? 'page' : 'city'} options={{ page: 'on the page only', city: 'also in the city' }}
+      onChange={(to) => onChange(to === 'page' ? null : quietest(content, item))}
+      help={pad === null ? 'On the plain page, after Skills' : `On the plain page, and at the ${NTH[pad]} helipad under ${PLACES[pad]}, which had the least to read`}
+    />
   );
 }
 

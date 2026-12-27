@@ -1,6 +1,10 @@
 import { z } from 'zod';
+import { BUILT, FIRST, type Colour } from '../src/built.ts';
 import { idOf, STANDING, type Content, type Own } from '../src/content/portfolio.ts';
+import { PILOT } from '../src/content/story.ts';
 import { drawn } from '../src/letters.ts';
+import { contrast, HOURS, type Hour } from '../src/palette.ts';
+import { VIEW_ORDER } from '../src/scene/views.ts';
 
 /**
  * What the panel may save. `SHAPE` is the form of the file, with the spaces round the words and
@@ -13,6 +17,27 @@ const hidden = z.boolean().optional().transform((is) => is || undefined);
 const post = z.object({ what: text, where: text, when: text, body: lines, hidden });
 const list = <T extends z.ZodType>(of: T) => z.array(of).max(100);
 const links = list(z.object({ label: text, href: text })).transform((all) => all.filter((l) => l.label || l.href));
+
+
+/** What the pilot was built to say, by where it is in `PILOT`: `leaving.2`. */
+const flat = (of: unknown, path: string[] = []): [string, string][] =>
+  typeof of === 'string' ? [[path.join('.'), of]] : typeof of === 'object' && of !== null ? Object.entries(of).flatMap(([key, v]) => flat(v, [...path, key])) : [];
+export const LINES: Readonly<Record<string, string>> = Object.fromEntries(flat(PILOT));
+
+/** What the pilot says, by when it is said. A test sees to it that none is missing. */
+export const SCRIPT: readonly (readonly [when: string, lines: Readonly<Record<string, string>>])[] = [
+  ['at the start', { 'hello.day': 'by day', 'hello.dusk': 'at dusk', 'hello.night': 'at night', again: 'been here before', ride: 'the pilot flies', guided: 'you fly, arrows', free: 'you fly, alone' }],
+  ['on the way', { 'leaving.0': 'to About', 'leaving.1': 'to Education', 'leaving.2': 'to Projects', 'leaving.3': 'to Achievements', ahead: 'what is there', near: 'nearly there', mine: 'pilot takes over', yours: 'you take over' }],
+  ['after landing', { 'landed.0': 'at About', 'landed.1': 'at Education', 'landed.2': 'at Projects', 'landed.3': 'at Achievements', roof: 'on some roof', 'marks.0.says': '90 and up', 'marks.1.says': '70 to 89', 'marks.2.says': 'under 70', score: 'the score', all: 'all four seen' }],
+  ['controls tried', { 'found.1': 'the first', 'found.25': '25 of them', 'found.75': '75 of them', 'found.150': '150 of them', 'found.196': 'all of them' }],
+  ['when it is quiet', { 'idle.0.says': 'CITY', 'idle.1.says': 'NVG', 'idle.2.says': 'FILM', 'idle.3.says': 'TIME', 'idle.4.says': 'EARS', 'idle.5.says': 'PACE', 'idle.6.says': 'SAY', 'idle.7.says': 'CABIN' }],
+];
+
+/** Only what is not as it was built goes into the file. So there is nothing in it once all is as it was. */
+const changes = (built: Readonly<Record<string, string>>) => (now: Readonly<Record<string, string>> | undefined) => {
+  const left = Object.entries(now ?? {}).filter(([key, value]) => key in built && value !== built[key]);
+  return left.length ? Object.fromEntries(left) : undefined;
+};
 
 export const SHAPE = z.object({
   site: z.object({ title: text, description: text, share: text }),
@@ -30,10 +55,13 @@ export const SHAPE = z.object({
   contact: list(z.object({ label: text, value: text, href: text, hidden })),
   phone: text,
   own: list(z.object({ name: text, pad: z.number().int().min(0).max(3).nullable(), entries: list(post.extend({ image: text, links })), hidden })).optional().transform((all) => (all?.length ? all : undefined)),
+  start: z.object({ hour: z.enum(Object.keys(HOURS)).optional(), view: z.enum(VIEW_ORDER).optional() }).optional().transform(changes(FIRST)),
+  colours: z.record(z.string(), z.string().toLowerCase().regex(/^#[0-9a-f]{6}$/)).optional().transform(changes(BUILT)),
+  pilot: z.record(z.string(), text).optional().transform(changes(LINES)),
 }) satisfies z.ZodType<Content>;
 
 /** The parts of the panel, in the order of the site. */
-export const PARTS = ['about', 'education', 'experience', 'projects', 'awards', 'skills', 'contact', 'own', 'google'] as const;
+export const PARTS = ['about', 'education', 'experience', 'projects', 'awards', 'skills', 'contact', 'own', 'google', 'pilot', 'look'] as const;
 export type Part = (typeof PARTS)[number];
 
 export interface Problem {
@@ -50,6 +78,20 @@ export const GROUP_KEYS = 4;
 /** For the sections the owner adds: a name has to go on a lamp and a button, and every one takes a row of a board. */
 const NAME_FITS = 24; // letters
 export const CITY_FITS = 4;
+
+/** Longer than this and it is still up when the next thing happens. */
+const LINE_FITS = 140; // letters
+
+/** What the colours are called in the panel. */
+export const COLOUR_NAMES: Readonly<Record<Colour, string>> = {
+  paper: 'light', ink: 'dark', slate: 'grey', sun: 'accent',
+  daySide: 'background', dayMiddle: 'light behind', duskSide: 'background', duskMiddle: 'light behind', nightSide: 'background', nightMiddle: 'light behind',
+};
+/** What is written on what, and how far apart they have to be: 4.5 for text and 3 for large letters, as WCAG has it. */
+const WRITTEN: readonly (readonly [text: Colour, on: Colour, least: number, when: Hour | ''])[] = [
+  ['ink', 'paper', 4.5, ''], ['paper', 'slate', 4.5, ''], ['ink', 'sun', 4.5, ''],
+  ...(Object.keys(HOURS) as Hour[]).flatMap((hour) => [['paper', `${hour}Side`, 4.5, hour], ['paper', `${hour}Middle`, 3, hour]] as const),
+];
 
 /** Six lines of it stand clear of the band of skills on a laptop. */
 const SUMMARY_FITS = 220; // letters
@@ -136,6 +178,18 @@ export function check(c: Content): Problem[] {
   const all = [...known].join('\n').toLowerCase();
   for (const s of c.band) if (!all.includes(s.toLowerCase())) note('skills', `"${s}" goes by on the start screen, but is not in Skills`);
   for (const a of shown(c.awards)) if (a.project && !projects.some((p) => p.name === a.project)) note('awards', `${a.event}: the project "${a.project}" is not on the site, so the card does not name it`);
+
+  const now = { ...BUILT, ...c.colours };
+  for (const [ink, on, least, when] of WRITTEN) {
+    const is = contrast(now[ink], now[on]);
+    if (is < least) note('look', `${when && `${when}: `}"${COLOUR_NAMES[ink]}" on "${COLOUR_NAMES[on]}" is hard to read. They are ${is.toFixed(1)} to 1 apart, and it takes ${least}`);
+  }
+  for (const [at, line] of Object.entries(c.pilot ?? {})) {
+    const of = `"${line.length > 30 ? `${line.slice(0, 28)}..` : line}"`;
+    if (line.length > LINE_FITS) note('pilot', `${of} has ${line.length} letters. Over ${LINE_FITS} is a lot to read while flying`);
+    const known = at.startsWith('found.') ? '{left}' : LINES[at];
+    for (const word of line.match(/\{\w+\}/g) ?? []) if (!known.includes(word)) note('pilot', `${of}: nothing is filled in for ${word} here, so visitors see it like that`);
+  }
   return found;
 }
 
@@ -144,6 +198,6 @@ export function inspect(typed: unknown): { readonly content: Content | null; rea
   const { data, error } = SHAPE.safeParse(typed);
   if (data) return { content: data, problems: check(data) };
   const [where] = error.issues[0].path;
-  const part = PARTS.find((p) => p === where) ?? (where === 'site' ? 'google' : where === 'band' ? 'skills' : where === 'phone' ? 'contact' : 'about');
+  const part = PARTS.find((p) => p === where) ?? (where === 'site' ? 'google' : where === 'band' ? 'skills' : where === 'phone' ? 'contact' : where === 'start' || where === 'colours' ? 'look' : 'about');
   return { content: null, problems: [{ part, text: 'Something here is too long', stop: true }] };
 }

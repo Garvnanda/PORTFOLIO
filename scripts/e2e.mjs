@@ -10,12 +10,13 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { build, preview } from 'vite';
+import { FIRST } from '../src/built.ts';
 import { CONTROLS as COCKPIT } from '../src/content/cockpit.ts';
 import { ASK, LOWER_PANEL, TOUR } from '../src/content/discover.ts';
-import { OWN, PLACES as NAMES, PROJECTS, SECTIONS, SKY_AT } from '../src/content/portfolio.ts';
-import { STORY, WAYS } from '../src/content/story.ts';
+import { LINES, OWN, PLACES as NAMES, PROJECTS, SECTIONS, SKY_AT, START } from '../src/content/portfolio.ts';
+import { PILOT, STORY, WAYS } from '../src/content/story.ts';
 import { PADS } from '../src/sim/pad.ts';
-import { SEAT, VIEWS } from '../src/scene/views.ts';
+import { SEAT, VIEW_ORDER, VIEWS } from '../src/scene/views.ts';
 
 const CHROME = [
   process.env.CHROME,
@@ -65,10 +66,18 @@ function pilot(page) {
         },
         [x, y, z, more],
       ),
+    /** The pilot's line, in the owner's words if there are any. One that is empty is not said. */
+    async hears(at, words = {}) {
+      const line = LINES[at] ?? at.split('.').reduce((o, key) => o[key], PILOT);
+      if (line) await page.getByText(line.replace(/\{(\w+)\}/g, (_, key) => words[key])).first().waitFor();
+    },
     /** Through the start screen, the story and the choice of view, and into the seat. `way` is one of `WAYS`. */
     async boot(way = 'guided') {
       await page.locator('.boot__enter').first().click();
-      for (let i = 0; i < 2; i++) await page.locator('.page__on').click();
+      await page.locator('.page__on').click();
+      // All of this is about the seat, also when the owner has a visit begin elsewhere.
+      if (START.view !== FIRST.view) await page.locator('.boot__seats button').first().click();
+      await page.locator('.page__on').click();
       await page.locator('.boot__ways button', { hasText: WAYS.find((w) => w.id === way).name }).click();
       await self.phase('landed');
       await page.waitForFunction(() => !document.querySelector('.boot'), null, { timeout: 5000 });
@@ -215,7 +224,7 @@ test('start: says whose site it is, tells the story, asks where to sit and who f
   ok((await p.game()).phase === 'boot', 'a key did something behind the start screen');
   await p.wait(1600);
   await p.wordSeen();
-  ok((await p.page.locator('.boot__turn > span').textContent()) === 'night', 'does not start at night');
+  ok((await p.page.locator('.boot__turn > span').textContent()) === START.hour, `does not start at ${START.hour}`);
   const pose = () => p.page.evaluate(() => { const o = window.__scene.getObjectByName('outer'); o.updateWorldMatrix(true, false); return o.matrixWorld.elements.slice(); });
   const a = await pose();
   await p.wait(500);
@@ -226,7 +235,8 @@ test('start: says whose site it is, tells the story, asks where to sit and who f
   const paint = () => p.page.evaluate(() => window.__cockpit.state.getState().choice.paint);
   const before = await paint();
   await p.page.keyboard.press('ArrowRight');
-  await p.page.waitForSelector('.boot__turn > span:text-is("day")');
+  const hours = ['day', 'dusk', 'night'];
+  await p.page.waitForSelector(`.boot__turn > span:text-is("${hours[(hours.indexOf(START.hour) + 1) % 3]}")`);
   await p.wait(1800);
   ok((await paint()) !== before, 'came back in the paint it left in');
   await p.wordSeen();
@@ -243,7 +253,7 @@ test('start: says whose site it is, tells the story, asks where to sit and who f
   await seats.nth(2).waitFor();
   const pictures = await p.page.evaluate(() => Promise.all([...document.querySelectorAll('.boot__seats img')].map((i) => i.decode().then(() => i.naturalWidth))));
   ok(pictures.length === 3 && pictures.every((w) => w > 300), `the pictures of the views are ${pictures} px wide`);
-  ok((await seats.nth(0).getAttribute('aria-checked')) === 'true', 'the seat is not what is chosen to begin with');
+  ok((await seats.nth(VIEW_ORDER.indexOf(START.view)).getAttribute('aria-checked')) === 'true', `${START.view} is not what is chosen to begin with`);
   await seats.nth(2).focus();
   await p.page.keyboard.press('Enter');
   await p.page.locator('.page__on').focus();
@@ -254,7 +264,7 @@ test('start: says whose site it is, tells the story, asks where to sit and who f
   await p.page.keyboard.press('Enter');
   await p.phase('landed');
   ok(!(await p.byHand()) && (await p.game()).view === 'third', 'not the way in, or the view, that was chosen');
-  await p.page.waitForSelector('text=Make yourself comfortable');
+  await p.hears('ride');
   await p.explore('about');
   const f = await p.flight();
   ok(f.onGround && f.pos.x === 0 && f.pos.z === 0 && f.pos.y < 3, 'the aircraft is not at the place the page belongs to');
@@ -330,7 +340,7 @@ test('loader: in front until all of it has been gone through once, and after it 
 test('start: you fly means in the seat with the controls, and nothing in front of the city', async (p) => {
   await p.boot();
   ok((await p.byHand()) && (await p.game()).view === 'first', 'should be in the seat, with the controls');
-  await p.page.waitForSelector('text=You have control');
+  await p.hears('guided');
   ok((await p.page.locator('.hud__strip').count()) === 0, 'numbers nobody asked for');
   await p.explore('about');
   await p.key('Space');
@@ -435,7 +445,7 @@ test('free: nobody says where to, nothing steers, and there are no arrows', asyn
   /** How much there is to be seen of the row of them. */
   const arrows = () => p.page.evaluate(() => window.__scene.getObjectByName('arrows').material.uniforms.at.value.reduce((sum, a) => sum + a.w, 0));
   await p.boot('free');
-  await p.page.waitForSelector('text=You have control');
+  await p.hears('free');
   await p.key('KeyE', 2500);
   await p.phase('flying');
   await p.put(60, 70, 180, { heading: 1 });
@@ -556,7 +566,7 @@ test('manual: chosen at the start, and flown from pad to pad by key along the ar
   await p.phase('landed');
   const after = await p.game();
   ok(after.pad === 1 && after.onPad && after.grade.score > 70, `came down at pad ${after.pad + 1} with ${after.grade?.score}`);
-  await p.page.waitForSelector(`text=${after.grade.score} out of 100`);
+  await p.hears('score', after.grade);
   await p.page.waitForFunction(() => window.__game.getState().view === 'first');
   ok(await p.byHand(), 'was put back on the autopilot');
 }, { slow: true });
@@ -958,7 +968,7 @@ test('landing: soft on the pad, scored, logged and announced', async (p) => {
   await p.phase('landed');
   const g = await p.game();
   ok(g.grade.onPad && g.grade.score >= 85, `soft landing scored ${g.grade.score}`);
-  await p.page.waitForSelector(`text=${g.grade.score} out of 100`);
+  await p.hears('score', g.grade);
   const book = await p.page.evaluate(() => JSON.stringify(localStorage));
   ok(book.includes('flights'), 'landing was not saved');
 });
@@ -1224,10 +1234,10 @@ test('menu: what is set applies, and survives a reload', async (p) => {
   ok((await width()) < high, 'the picture setting was forgotten');
 });
 
-test('menu: starts at night without numbers, also for whoever was here before it did', async (p) => {
+test('menu: starts at its hour without numbers, also for whoever was here before it did', async (p) => {
   await p.boot();
   const set = await p.page.evaluate(() => JSON.parse(localStorage.getItem('flight-settings')).state);
-  ok(set.time === 'night' && set.hud === false && set.sound === false, `it is ${set.time}, with numbers ${set.hud} and sound ${set.sound}`);
+  ok(set.time === START.hour && set.hud === false && set.sound === false, `it is ${set.time}, with numbers ${set.hud} and sound ${set.sound}`);
 }, {
   before: async (page) => {
     await page.evaluate(() => localStorage.setItem('flight-settings', JSON.stringify({ state: { time: 'dusk', hud: true, sound: false }, version: 0 })));

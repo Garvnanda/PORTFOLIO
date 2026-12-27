@@ -1,10 +1,11 @@
 import { useMemo } from 'react';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import {
-  BufferGeometry, CanvasTexture, DataTexture, LinearMipmapLinearFilter, MeshLambertMaterial, NearestFilter, NoColorSpace, PlaneGeometry, ShaderMaterial,
+  BufferGeometry, CanvasTexture, Color, DataTexture, LinearMipmapLinearFilter, MeshLambertMaterial, NearestFilter, NoColorSpace, PlaneGeometry, ShaderMaterial,
 } from 'three';
 import { playSwitch } from '../audio/sound';
 import { reducedMotion } from '../device';
+import { SUN } from '../palette';
 import { DECK, distanceTo, PADS } from '../sim/pad';
 import { flight } from '../sim/state';
 import { useGame } from '../store/useGame';
@@ -149,7 +150,7 @@ const flaps = (pad: number) => new ShaderMaterial({
       float tone = 0.75 + 0.5 * hash(cell + vec2(pad * 3.0, at.y > 0.5 ? 11.0 : 47.0));
       vec3 paint = side * tone * (0.65 + 0.6 * half1);
       vec3 white = mix(vec3(0.90, 0.88, 0.82), mix(side, vec3(0.90, 0.88, 0.82), 0.55), want.g);
-      paint = mix(paint, mix(white, vec3(1.0, 0.578, 0.013), want.b), letter);
+      paint = mix(paint, mix(white, vec3(${new Color(SUN).toArray()}), want.b), letter);
       vec2 rim = min(at, 1.0 - at) - vec2(0.045, 0.03);
       vec2 on = clamp(rim / px + 0.5, 0.0, 1.0);
       float slit = clamp((abs(at.y - 0.5) - 0.010) / px.y + 0.5, 0.0, 1.0);

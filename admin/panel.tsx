@@ -1,9 +1,13 @@
 import { StrictMode, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
+import { BUILT, FIRST, type Colour } from '../src/built';
 import { idOf, type Content } from '../src/content/portfolio';
-import { inspect, PARTS, type Part } from './check';
-import { boardRow, FileField, ID, List, LISTS, marked, Several, Text, Words, type Item, type ListPart } from './List';
+import { SEATS } from '../src/content/story';
+import type { Hour } from '../src/palette';
+import { safeStorage } from '../src/store/persistence';
+import { COLOUR_NAMES, inspect, LINES, PARTS, SCRIPT, type Part } from './check';
+import { boardRow, Choice, FileField, ID, List, LISTS, marked, Several, Text, Undo, Words, type Item, type ListPart } from './List';
 
 /** The panel: `server.ts` says what it is for. The words are here until they are saved, and the server has a copy. */
 
@@ -38,7 +42,7 @@ interface Kept {
 type State = ({ readonly open: true } & Kept) | { readonly open: false; readonly first: boolean };
 
 const NAMES: Readonly<Record<Part, string>> = {
-  about: 'about', education: 'education', experience: 'experience', projects: 'projects', awards: 'achievements', skills: 'skills', contact: 'contact', own: 'own sections', google: 'google',
+  about: 'about', education: 'education', experience: 'experience', projects: 'projects', awards: 'achievements', skills: 'skills', contact: 'contact', own: 'own sections', google: 'google', pilot: 'pilot', look: 'look',
 };
 const SAID: Readonly<Record<Part, string>> = {
   about: 'Who you are. Shown on the start screen, at the first helipad and at the top of the plain page.',
@@ -50,6 +54,15 @@ const SAID: Readonly<Record<Part, string>> = {
   contact: 'At the fourth helipad, and at the top of the plain page.',
   own: 'Sections you add yourself, laid out like Education. After all the others, in this order.',
   google: 'What Google shows, and what LinkedIn or WhatsApp show under a link to the site.',
+  pilot: 'What the pilot says during a flight. An empty line is left out. What is in {braces} is filled in on the way.',
+  look: 'How the site looks to somebody who has not been here before, and its colours. The buildings and the sky keep theirs.',
+};
+const HOUR_NAMES: Readonly<Record<Hour, string>> = { day: 'day', dusk: 'dusk', night: 'night' };
+const SWATCHES: readonly (readonly [where: string, hour: Hour | null, colours: readonly Colour[]])[] = [
+  ['everywhere', null, ['paper', 'ink', 'slate', 'sun']], ['by day', 'day', ['daySide', 'dayMiddle']], ['at dusk', 'dusk', ['duskSide', 'duskMiddle']], ['at night', 'night', ['nightSide', 'nightMiddle']],
+];
+const COLOUR_HELP: Partial<Readonly<Record<Colour, string>>> = {
+  paper: 'Text on the backgrounds, the main buttons, one card in three', ink: 'Text on light and on accent', slate: 'One card in three', sun: 'One card in three, the arrows, and what counts right now',
 };
 /** Google cuts what is longer than about this. */
 const TITLE_FITS = 60;
@@ -131,6 +144,8 @@ function Desk({ start, visit, onShut }: { start: Kept; visit: number; onShut: ()
   const [said, setSaid] = useState<{ text: string; bad?: boolean } | null>(null);
   const [more, setMore] = useState<'problems' | 'online' | 'discard' | null>(null);
   const [preview, setPreview] = useState(true);
+  /** Which hour the preview shows, if somebody picked one. */
+  const [picked, setPicked] = useState<Hour | null>(null);
 
   const { problems } = useMemo(() => inspect(c), [c]);
   const stop = problems.some((p) => p.stop);
@@ -194,7 +209,7 @@ function Desk({ start, visit, onShut }: { start: Kept; visit: number; onShut: ()
     try {
       const next = await ask<Kept>('save', { content: latest.current, base: kept.base });
       setKept(next);
-      setSaid({ text: 'saved on this laptop' });
+      setSaid({ text: 'on this laptop' });
       setMore(next.online.length ? 'online' : null);
     } catch (error) {
       failed(error);
@@ -245,6 +260,13 @@ function Desk({ start, visit, onShut }: { start: Kept; visit: number; onShut: ()
   };
   const profile = (to: Partial<Content['profile']>) => setC((all) => ({ ...all, profile: { ...all.profile, ...to } }));
   const site = (to: Partial<Content['site']>) => setC((all) => ({ ...all, site: { ...all.site, ...to } }));
+  const begin = { ...FIRST, ...c.start };
+  const starting = (to: Content['start']) => {
+    setC((all) => ({ ...all, start: { ...all.start, ...to } }));
+    setPicked(null);
+  };
+  const colour = (to: Content['colours']) => setC((all) => ({ ...all, colours: { ...all.colours, ...to } }));
+  const line = (at: string, to: string) => setC((all) => ({ ...all, pilot: { ...all.pilot, [at]: to } }));
   const rename = (what: 'project' | 'skill', from: string, to: string) =>
     setC((all) => what === 'project'
       ? { ...all, awards: all.awards.map((a) => (a.project === from ? { ...a, project: to } : a)) }
@@ -303,9 +325,38 @@ function Desk({ start, visit, onShut }: { start: Kept; visit: number; onShut: ()
             <Text label="when shared" long value={c.site.share} onChange={(share) => site({ share })} help="The line under the title in a chat or a post" />
           </>
         )}
+        {part === 'pilot' && SCRIPT.map(([when, lines]) => (
+          <section key={when} className="group">
+            <h2>{when}</h2>
+            {Object.entries(lines).map(([at, label]) => {
+              const now = c.pilot?.[at] ?? LINES[at];
+              return <Text key={at} label={label} long value={now} onChange={(to) => line(at, to)} onUndo={now === LINES[at] ? undefined : () => line(at, LINES[at])} />;
+            })}
+          </section>
+        ))}
+        {part === 'look' && (
+          <>
+            <section className="group">
+              <h2>a first visit starts</h2>
+              <Choice label="hour" value={begin.hour as Hour} options={HOUR_NAMES} onChange={(hour) => starting({ hour })} help="Whoever has been here before finds the hour they left it at" />
+              <Choice label="view" value={begin.view as keyof typeof SEATS} options={VIEW_NAMES} onChange={(view) => starting({ view })} help="The one that is picked already on the way in. Everybody can pick another" />
+            </section>
+            {SWATCHES.map(([where, hour, colours]) => (
+              <section key={where} className="group" onFocus={() => hour && setPicked(hour)}>
+                <h2>{where}</h2>
+                {colours.map((key) => {
+                  const now = c.colours?.[key] ?? BUILT[key];
+                  return <Swatch key={key} label={COLOUR_NAMES[key]} where={where} value={now} help={COLOUR_HELP[key]} onChange={(to) => colour({ [key]: to })} onUndo={now === BUILT[key] ? undefined : () => colour({ [key]: BUILT[key] })} />;
+                })}
+              </section>
+            ))}
+            {problems.filter((p) => p.part === 'look').map((p) => <p key={p.text} className="help help--mind" role="status">{p.text}</p>)}
+            <button type="button" className="act back" disabled={same({ ...c, colours: undefined }) === same(c)} onClick={() => setC((all) => ({ ...all, colours: undefined }))}>all colours as they were</button>
+          </>
+        )}
       </main>
 
-      {preview && <Preview version={version} at={part === 'google' || part === 'contact' ? '' : anchor(c, part, nth)} />}
+      {preview && <Preview version={version} hour={picked ?? (begin.hour as Hour)} onHour={part === 'look' ? setPicked : undefined} at={ELSEWHERE.has(part) ? '' : anchor(c, part, nth)} />}
 
       <footer className="bottom">
         {more === 'problems' && problems.length > 0 && (
@@ -332,7 +383,7 @@ function Desk({ start, visit, onShut }: { start: Kept; visit: number; onShut: ()
             </button>
           )}
           {kept.online.length > 0 && !changed && <button type="button" className="act" aria-expanded={more === 'online'} onClick={() => setMore(more === 'online' ? null : 'online')}>put it online</button>}
-          <span className="bar__said" role="status" data-bad={said?.bad}>{said?.text}</span>
+          <span className="bar__said" role="status" data-bad={said?.bad}>{(said?.bad || !changed) && said?.text}</span>
           {changed && (more === 'discard' ? (
             <span className="acts" role="group" aria-label="Throw away every change?">
               throw away every change?
@@ -343,6 +394,26 @@ function Desk({ start, visit, onShut }: { start: Kept; visit: number; onShut: ()
           <button type="button" className="act act--go" disabled={!changed || stop} onClick={() => void save()}>save <kbd>ctrl s</kbd></button>
         </div>
       </footer>
+    </div>
+  );
+}
+
+const VIEW_NAMES = Object.fromEntries(Object.entries(SEATS).map(([id, { name }]) => [id, name.toLowerCase()])) as Readonly<Record<keyof typeof SEATS, string>>;
+/** These have no place of their own on the plain page. */
+const ELSEWHERE: ReadonlySet<Part> = new Set(['google', 'contact', 'pilot', 'look']);
+
+function Swatch({ label, where, value, help, onChange, onUndo }: { label: string; where: string; value: string; help?: string; onChange: (to: string) => void; onUndo?: () => void }) {
+  return (
+    <div className="field">
+      <span className="field__label">{label}</span>
+      <div>
+        <label className="swatch">
+          <input type="color" aria-label={`${label}, ${where}`} value={value} onChange={(e) => onChange(e.target.value)} />
+          {value}
+        </label>
+        {help && <p className="help">{help}</p>}
+        {onUndo && <Undo of={`${label}, ${where}`} onClick={onUndo} />}
+      </div>
     </div>
   );
 }
@@ -365,9 +436,9 @@ const PHONE = 390; // px
 /**
  * The real pages, with what is typed on them. The plain page is loaded again behind the one that is
  * seen, and takes its place when it is there, at the height the other one was at. The city takes too
- * long for that and is loaded again by hand.
+ * long for that and is loaded again by hand. Both are what somebody sees who has not been here before.
  */
-function Preview({ version, at }: { version: number; at: string }) {
+function Preview({ version, at, hour, onHour }: { version: number; at: string; hour: Hour; onHour?: (to: Hour) => void }) {
   const [what, setWhat] = useState<'page' | 'city'>('page');
   const [wide, setWide] = useState(LAPTOP);
   const [box, setBox] = useState({ w: 0, h: 0 });
@@ -376,7 +447,11 @@ function Preview({ version, at }: { version: number; at: string }) {
   const room = useRef<HTMLDivElement>(null);
   const frames = [useRef<HTMLIFrameElement>(null), useRef<HTMLIFrameElement>(null)];
   /** `moved`: something else is being worked on than when this was loaded, so that is what to go to. */
-  const shown = useRef({ front: 0, at, moved: true });
+  const shown = useRef({ front: 0, at, hour, moved: true });
+  const load = () => {
+    safeStorage.removeItem('flight-settings');
+    setCityOf(version);
+  };
 
   useEffect(() => {
     const watch = new ResizeObserver(([e]) => setBox({ w: e.contentRect.width, h: e.contentRect.height }));
@@ -403,6 +478,7 @@ function Preview({ version, at }: { version: number; at: string }) {
       const page = frame.contentWindow!;
       // The titles come in letter by letter, which is for visitors and not for every word typed here.
       page.document.head.append(Object.assign(page.document.createElement('style'), { textContent: '.word path { animation: none !important; }' }));
+      page.document.documentElement.dataset.hour = shown.current.hour;
       if (shown.current.moved) find(page, shown.current.at)?.scrollIntoView();
       else page.scrollTo(0, now!.contentWindow!.scrollY);
       shown.current.front = next;
@@ -420,6 +496,13 @@ function Preview({ version, at }: { version: number; at: string }) {
     // oxlint-disable-next-line react/exhaustive-deps
   }, [at]);
 
+  useEffect(() => {
+    shown.current.hour = hour;
+    const page = frames[shown.current.front].current?.contentWindow?.document;
+    if (what === 'page' && page?.querySelector('.plate')) page.documentElement.dataset.hour = hour;
+    // oxlint-disable-next-line react/exhaustive-deps
+  }, [hour, what]);
+
   const by = Math.min(1, box.w / wide || 1);
   const size = { width: wide, height: box.h / by, transform: `translateX(${Math.max((box.w - wide * by) / 2, 0)}px) scale(${by})` };
   return (
@@ -427,13 +510,18 @@ function Preview({ version, at }: { version: number; at: string }) {
       <div className="preview__bar">
         <span role="group" aria-label="What to show">
           <button type="button" className="act" aria-pressed={what === 'page'} onClick={() => setWhat('page')}>page</button>
-          <button type="button" className="act" aria-pressed={what === 'city'} onClick={() => (setCityOf(version), setWhat('city'))}>city</button>
+          <button type="button" className="act" aria-pressed={what === 'city'} onClick={() => (load(), setWhat('city'))}>city</button>
         </span>
         <span role="group" aria-label="How wide">
           <button type="button" className="act" aria-pressed={wide === LAPTOP} onClick={() => setWide(LAPTOP)}>laptop</button>
           <button type="button" className="act" aria-pressed={wide === PHONE} onClick={() => setWide(PHONE)}>phone</button>
         </span>
-        {what === 'city' && cityOf !== version && <button type="button" className="act act--go" onClick={() => setCityOf(version)}>load the city again</button>}
+        {what === 'page' && onHour && (
+          <span role="group" aria-label="Hour">
+            {(Object.keys(HOUR_NAMES) as Hour[]).map((h) => <button key={h} type="button" className="act" aria-pressed={h === hour} onClick={() => onHour(h)}>{h}</button>)}
+          </span>
+        )}
+        {what === 'city' && cityOf !== version && <button type="button" className="act act--go" onClick={load}>load the city again</button>}
         <a className="act" href={what === 'city' ? '/' : '/portfolio'} target="_blank" rel="noreferrer">own tab</a>
       </div>
       <div className="preview__room" ref={room}>

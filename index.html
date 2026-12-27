@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-hour="%hour%">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#121417" />
+    <meta name="theme-color" content="%nightSide%" />
     <title>%title%</title>
     <meta name="description" content="%description%" />
     <meta property="og:type" content="website" />
@@ -13,17 +13,17 @@
     <style>
       /* In the document rather than the bundle, link included: on a slow connection
          the way out has to be there before the simulator is. */
-      /* All the colours there are, by the hour of the day: `src/palette.ts`, which a test keeps the same as this. */
-      @property --side { syntax: '<color>'; inherits: true; initial-value: #121417; }
-      @property --middle { syntax: '<color>'; inherits: true; initial-value: #41464e; }
+      /* All the colours there are, by the hour of the day: from `src/palette.ts`, by `src/document.ts`. */
+      @property --side { syntax: '<color>'; inherits: true; initial-value: %nightSide%; }
+      @property --middle { syntax: '<color>'; inherits: true; initial-value: %nightMiddle%; }
       html {
-        --side: #121417; --middle: #41464e;
-        --paper: #f4f1ea; --ink: #14120f; --slate: #282b31; --sun: #ffc81e;
+        --side: %nightSide%; --middle: %nightMiddle%;
+        --paper: %paper%; --ink: %ink%; --slate: %slate%; --sun: %sun%;
         background: var(--side);
         transition: --side 500ms, --middle 500ms;
       }
-      html[data-hour='day'] { --side: #36444e; --middle: #73889a; }
-      html[data-hour='dusk'] { --side: #33282a; --middle: #8d6558; }
+      html[data-hour='day'] { --side: %daySide%; --middle: %dayMiddle%; }
+      html[data-hour='dusk'] { --side: %duskSide%; --middle: %duskMiddle%; }
       .skip-link {
         position: fixed;
         bottom: 18px;
@@ -64,8 +64,8 @@
       // The hour it was left at, before anything is painted. Storage can hold anything, or be shut.
       try {
         const { state: { time }, version } = JSON.parse(localStorage.getItem('flight-settings'));
-        if (version && (time === 'day' || time === 'dusk')) document.documentElement.dataset.hour = time;
-      } catch { /* then it is night */ }
+        if (version && ['day', 'dusk', 'night'].includes(time)) document.documentElement.dataset.hour = time;
+      } catch { /* then it is the hour a visit starts with */ }
       document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.documentElement).getPropertyValue('--side');
     </script>
   </head>

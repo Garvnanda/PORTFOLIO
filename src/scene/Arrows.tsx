@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber';
-import { AddEquation, BufferAttribute, BufferGeometry, CustomBlending, CylinderGeometry, DoubleSide, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, Vector4 } from 'three';
+import { AddEquation, BufferAttribute, BufferGeometry, Color, CustomBlending, CylinderGeometry, DoubleSide, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, Vector4 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { SUN } from '../palette';
 import { clamp, damp, lerp } from '../sim/flightModel';
 import { PADS } from '../sim/pad';
 import { roofAt } from '../sim/site';
@@ -98,7 +99,7 @@ const MATERIAL = new ShaderMaterial({
         p = vec3(p.x * w.y + p.z * w.x, p.y, p.z * w.y - p.x * w.x);
         // As large as it is close by, further off as well.
         p *= max(1.0, distance(cameraPosition, to.xyz) / 95.0);
-        vec3 paint = kind.y > 0.5 ? vec3(1.0, 0.58, 0.012) * mix(1.15, 1.0, day) : vec3(0.004);
+        vec3 paint = kind.y > 0.5 ? vec3(${new Color(SUN).toArray()}) * mix(1.15, 1.0, day) : vec3(0.004);
         vLight = vec4(paint, kind.y > 0.5 ? 1.0 : mix(0.35, 0.6, day)) * to.w;
       } else {
         float up = p.y / ${BEAM.height.toFixed(1)};

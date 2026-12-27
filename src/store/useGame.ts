@@ -1,10 +1,12 @@
 import { create } from 'zustand';
-import type { SectionId } from '../content/portfolio';
+import { FIRST } from '../built';
+import { START, type SectionId } from '../content/portfolio';
 import type { ContextLabel, Phase } from '../sim/context';
 import type { Grade } from '../sim/grading';
 import { resetLook } from '../sim/look';
-import type { CameraId, ViewId } from '../scene/views';
+import { VIEW_ORDER, type CameraId, type ViewId } from '../scene/views';
 import { ENTRIES, sectionAt, padOf } from './library';
+import { oneOf } from './persistence';
 import { markRead } from './useLogbook';
 
 /**
@@ -91,7 +93,7 @@ export const useGame = create<GameState>((set, get) => ({
   item: 0,
   // From outside, which is how the start screen shows the aircraft.
   view: 'stand',
-  chosen: 'first',
+  chosen: oneOf(START.view, VIEW_ORDER, FIRST.view),
   overhead: false,
   ready: { airframe: false, site: false, terrain: false, audio: false, displays: false },
   autoTier: 'high',
@@ -120,6 +122,8 @@ export const useGame = create<GameState>((set, get) => ({
     if (!get().ready[stage]) set({ ready: { ...get().ready, [stage]: true } });
   },
   say: (caption, ms) => {
+    // The owner has left out what there was to say here.
+    if (!caption) return;
     clearTimeout(captionTimer);
     set({ caption, lastCaption: caption });
     captionTimer = setTimeout(() => set({ caption: null }), ms);

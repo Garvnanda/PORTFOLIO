@@ -24,7 +24,8 @@ with the same care as the sim.
 - The projects go by behind the helicopter. A click on one opens it on the plain page
 - Two arrows change the hour of the day, and with it the colour, the helicopter's paint and the city to come.
   The left and right keys do the same
-- The first screen asks Fly or Portfolio, which is the plain page. It starts at night
+- The first screen asks Fly or Portfolio, which is the plain page. It starts at night, unless the owner has
+  chosen another hour in the panel
 - Fly goes on to three sheets, one thing on each: the story, with what there is to do; where to watch from, 1st, 2nd or
   3rd person with a picture of each, and the sky; and who flies, with the keys. The last answer is the way in, and the
   gesture that lets sound play. A phone, which has nothing to fly with, has the first two and a Start button
